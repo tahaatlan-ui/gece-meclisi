@@ -51,7 +51,10 @@ BELL = ((1, 1.0), (2.01, 0.45), (2.98, 0.2), (4.2, 0.1))
 SOFT = ((1, 1.0), (2, 0.2))
 
 SOUNDS = {
-    'tap': (mix((0, tone(520, 0.07, decay=60, to=380)), (0, noise(0.02, 0.3, 200, 0.2))), 0.35),
+    # Tahta üstünde yumuşak bir tık
+    'tap': (mix((0, tone(740, 0.09, decay=45, attack=0.001, partials=((1, 1.0), (3.9, 0.28)))), (0, noise(0.012, 0.25, 320, 0.6))), 0.3),
+    # Seçim: iki kısa cam notası
+    'select': (mix((0, tone(659.3, 0.16, decay=22, partials=SOFT)), (0.07, tone(987.8, 0.3, decay=12, partials=BELL))), 0.34),
     # Gece: derin çan ve rüzgâr
     'night': (mix((0, tone(146.8, 2.2, 0.7, 1.6, partials=BELL)), (0.55, tone(110, 1.9, 0.6, 1.7, partials=BELL)),
                   (0, noise(2.4, 0.35, 1.0, 0.97, attack=0.6))), 0.6),
@@ -62,7 +65,14 @@ SOUNDS = {
     'stab': (mix((0, noise(0.18, 0.9, 16, 0.05, attack=0.05)), (0.12, tone(150, 0.25, 0.9, 16, to=60))), 0.65),
     'heal': (mix(*[(i * 0.09, tone(f, 0.6, 0.4, 5.5, partials=SOFT)) for i, f in enumerate((587.3, 740, 880, 1174.7, 1480))]), 0.5),
     'shield': (mix((0, tone(880, 0.8, 0.5, 6, partials=((1, 1.0), (1.48, 0.7), (2.66, 0.5)))), (0, noise(0.06, 0.6, 50, 0.1))), 0.55),
-    'trap': (mix((0, noise(0.07, 1.0, 45, 0.15)), (0.02, tone(310, 0.45, 0.7, 11, partials=BELL)), (0.09, noise(0.1, 0.7, 35, 0.4))), 0.7),
+    # Tahta kapak: ağır bir çarpma ve gıcırtı
+    'trap': (mix((0, noise(0.12, 1.0, 26, 0.8)), (0, tone(118, 0.35, 1.0, 14, to=55)), (0.03, noise(0.05, 0.5, 60, 0.35)),
+                 (0.16, tone(205, 0.6, 0.22, 4.5, attack=0.08, to=150, partials=((1, 1.0), (1.51, 0.7), (2.27, 0.45))))), 0.75),
+    # İdamdan önce hızlanıp yükselen davul
+    'drum': (mix(*[(t, mix((0, tone(92, 0.22, v, 18, attack=0.002, to=62)), (0, noise(0.04, v * 0.35, 80, 0.9))))
+                   for t, v in [(2.2 * (1 - (1 - i / 17) ** 1.7), 0.35 + 0.65 * i / 17) for i in range(18)]]), 0.62),
+    # Ağır, uzun çan
+    'toll': (mix((0, tone(196, 2.8, 0.9, 1.5, partials=BELL)), (0.02, tone(98, 2.8, 0.6, 1.3, partials=SOFT))), 0.6),
     'boom': (mix((0, noise(1.4, 1.0, 3.2, 0.93)), (0, tone(90, 1.0, 1.0, 4, to=30)), (0, noise(0.15, 0.8, 25, 0.3))), 0.9),
     'shot': (mix((0, noise(0.12, 1.0, 30, 0.1)), (0, tone(200, 0.2, 0.8, 20, to=60)), (0.1, noise(0.5, 0.25, 7, 0.85))), 0.8),
     'win': (mix(*[(i * 0.14, tone(f, 0.5 if i < 3 else 1.3, 0.5, 3.5 if i < 3 else 2.2, partials=BELL))

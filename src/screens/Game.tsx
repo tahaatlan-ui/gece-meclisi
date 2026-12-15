@@ -9,13 +9,13 @@ import { ROLES } from '../game/roles';
 import { useSettings } from '../store/settings';
 import { Credits } from '../ui/Credits';
 import { HangCard } from '../ui/HangCard';
+import { HouseLabels } from '../ui/HouseLabels';
 import type { RoomStore } from '../store/useRoom';
 import { Button, Card, Field, Label, Row, Title } from '../ui/components';
 import { Notebook } from '../ui/Notebook';
 import { useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
-import { palette } from '../three/models';
-import { SceneView } from '../three/SceneView';
+import { useStage } from '../three/SceneStage';
 import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, TRAPDOOR_AT, villageFrame } from '../three/stage';
 
 export function Game({ room }: { room: RoomStore }) {
@@ -23,7 +23,8 @@ export function Game({ room }: { room: RoomStore }) {
   const g = room.game!;
   const [seconds, setSeconds] = useState(0);
   const [draft, setDraft] = useState('');
-  const [notes, setNotes] = useState(g.myNotes);
+  const [note, setNote] = useState(g.myNote);
+  const [size, setSize] = useState({ width: 0, height: 0 });
   const { settings } = useSettings();
   /** Asılma kartı kapatıldıysa o günün numarası. */
   const [seenHang, setSeenHang] = useState(0);
@@ -73,24 +74,19 @@ export function Game({ room }: { room: RoomStore }) {
   const nightTime = g.phase === 'night' || g.phase === 'dawn';
   const walkTo = g.phase === 'night' && g.action?.done ? g.action.chosen : null;
 
-  // Eve ya da karaktere dokunmak da seçim yapar. Kendi evin: evde kal.
-  const tap = (id: string) => {
-    if (!g.action) return;
-    if (g.action.targets.includes(id)) choose(id);
-    else if (id === g.you.id && g.phase === 'night') choose(null);
-  };
-
+  // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
+  const village = (time: number) => villageFrame({
+    players: g.players, you: g.you.id, night: nightTime,
+    walkTo, selected: g.action?.chosen ?? null,
+  }, time);
   const scene = hanged
-    ? (time: number) => gallowsFrame(player(hanged).character, isDark, time)
+    ? (time: number) => gallowsFrame(player(hanged).character, false, time)
     : cutscene
-    ? (time: number) => cutsceneFrame(events, player(g.you.id).character, isDark, time)
-    : (time: number) => villageFrame({
-        players: g.players, you: g.you.id, isDark, night: nightTime,
-        walkTo, selected: g.action?.chosen ?? null,
-      }, time);
+    ? (time: number) => cutsceneFrame(events, player(g.you.id).character, true, time)
+    : village;
 
   const clip = hanged ? `hang-${g.day}-${replay}`
-    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${walkTo}`;
+    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${nightTime}-${walkTo}`;
 
   // Aşama değişince kısa bir işaret sesi.
   useEffect(() => {
@@ -105,7 +101,8 @@ export function Game({ room }: { room: RoomStore }) {
   // Gece animasyonunun sesleri görüntüyle aynı anda başlar.
   useEffect(() => {
     const cues = hanged
-      ? [{ at: TRAPDOOR_AT * 1000, sound: 'trap' as const }, { at: TRAPDOOR_AT * 1000 + 400, sound: 'death' as const }]
+      // Davul, kapak, ardından ağır bir çan.
+      ? [{ at: 100, sound: 'drum' as const }, { at: TRAPDOOR_AT * 1000, sound: 'trap' as const }, { at: TRAPDOOR_AT * 1000 + 700, sound: 'toll' as const }]
       : cutscene ? cutsceneCues(events) : [];
     const timers = cues.map((c) => setTimeout(() => play(c.sound), c.at));
     return () => timers.forEach(clearTimeout);
@@ -135,6 +132,23 @@ export function Game({ room }: { room: RoomStore }) {
     : g.phase === 'vote' ? t.tips.vote
     : null;
 
+  // Panel açıkken köy kalan alana sığar; isim levhaları aynı hesaba göre yerleşir.
+  const inset = open ? panelWidth : 0;
+  const nightAmount = hanged ? 0 : cutscene || nightTime ? 1 : 0;
+  useStage({ frame: scene, clip, night: nightAmount, inset });
+  const inVillage = !hanged && !cutscene;
+
+  // Gece seçimi köyde yapılır; yandaki listede yalnızca oylama ve atış vardır.
+  const atNight = g.phase === 'night' && !!g.action;
+  const special = atNight && (g.action!.kind === 'vest' || g.action!.kind === 'bomb') && g.action!.targets.includes(g.you.id);
+  const pick = (id: string) => {
+    if (!g.action) return;
+    // Kendi evine dokunmak yelek giymek ya da bomba patlatmak sayılmasın; bunların düğmesi var.
+    if (id === g.you.id && (special || !g.action.targets.includes(id))) choose(null);
+    else choose(id);
+  };
+  const tappable = g.action ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
+
   const send = () => {
     if (!draft.trim()) return;
     room.session.current?.send({ t: 'chat', text: draft });
@@ -142,9 +156,13 @@ export function Game({ room }: { room: RoomStore }) {
   };
 
   return (
-    <View style={styles.fill}>
-      <SceneView frame={scene} onPick={tap} inset={open ? panelWidth : 0} dark={isDark} sky={palette(isDark).sky}
-        clip={clip} />
+    <View style={styles.fill}
+      onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
+      {inVillage && (
+        <HouseLabels frame={village(0)} size={size} inset={inset}
+          names={Object.fromEntries(g.players.map((p) => [p.id, { name: p.name, mine: p.id === g.you.id, dead: !p.alive }]))}
+          targets={tappable} chosen={g.action?.chosen} onPick={g.action ? pick : undefined} />
+      )}
 
       <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]} pointerEvents="none">
         <Title>{t.game.phase[g.phase]}</Title>
@@ -154,16 +172,35 @@ export function Game({ room }: { room: RoomStore }) {
         </Label>
       </View>
 
+      {atNight && inVillage && (
+        <View style={[styles.actionBar, { right: inset + 50 }]} pointerEvents="box-none">
+          <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
+            <Label bold center>{pickTitle}</Label>
+            <Label muted center>
+              {!g.action!.done ? t.game.tapHouse
+                : g.action!.chosen === null ? t.game.stayed
+                : g.action!.chosen === g.you.id ? optionLabel(g.you.id)
+                : `✓ ${name(g.action!.chosen)}`}
+            </Label>
+            <Row>
+              {special && <Button small label={optionLabel(g.you.id)} selected={g.action!.chosen === g.you.id} onPress={() => choose(g.you.id)} />}
+              <Button small label={t.game.stay} selected={g.action!.done && g.action!.chosen === null} onPress={() => choose(null)} />
+            </Row>
+            {g.packPicks && Object.entries(g.packPicks).map(([id, target]) =>
+              target && <Label key={id} muted>{name(id)} → {player(id).role === 'engelleyici' ? '🔒 ' : ''}{name(target)}</Label>)}
+          </View>
+        </View>
+      )}
+
       <KeyboardAvoidingView style={styles.side} pointerEvents="box-none"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.buttons} pointerEvents="box-none">
-          {(cutscene || hanged) && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
+          {cutscene && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
           <Button small label={open ? '▶' : '◀'} onPress={() => setOpen(!open)} />
         </View>
         {open && (
           <ScrollView style={[styles.panel, { width: panelWidth, backgroundColor: theme.bg }]} contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled">
-      {g.action && !cutscene && <Label muted>{t.game.tapHouse}</Label>}
       {settings.tips && tip && <Label muted>💡 {tip}</Label>}
 
       <Card>
@@ -213,7 +250,7 @@ export function Game({ room }: { room: RoomStore }) {
         </Card>
       )}
 
-      {g.action && (
+      {g.action && !atNight && (
         <Card>
           <Label bold>{pickTitle}</Label>
           {g.action.targets.map((id) => (
@@ -258,19 +295,15 @@ export function Game({ room }: { room: RoomStore }) {
       {g.notes.length > 0 && (
         <Card>
           <Label bold>{t.game.notes}</Label>
-          {g.notes.map((n) => (
-            <Label key={n.player}>
-              {name(n.player)}: {n.lines.map((l) => `${l.about ? `${name(l.about)} — ` : ''}${l.text}`).join(' · ')}
-            </Label>
-          ))}
+          {g.notes.map((n) => <Label key={n.player}>{name(n.player)}: {n.text}</Label>)}
         </Card>
       )}
 
       {g.phase !== 'over' && (
-        <Notebook value={notes} alive={g.you.alive} people={g.players.filter((p) => p.id !== g.you.id)}
-          onChange={(about, text) => {
-            setNotes({ ...notes, [about]: text });
-            room.session.current?.send({ t: 'note', about, text });
+        <Notebook value={note} alive={g.you.alive}
+          onChange={(text) => {
+            setNote(text);
+            room.session.current?.send({ t: 'note', text });
           }} />
       )}
 
@@ -297,5 +330,7 @@ const styles = StyleSheet.create({
   side: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', justifyContent: 'flex-end' },
   buttons: { justifyContent: 'flex-end', alignItems: 'flex-end', gap: 8, padding: 10 },
   panel: { flexGrow: 0, borderTopLeftRadius: 18, borderBottomLeftRadius: 18 },
+  actionBar: { position: 'absolute', left: 0, bottom: 8, alignItems: 'center' },
+  action: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6, gap: 3, alignItems: 'center', opacity: 0.95 },
   content: { padding: 12, paddingRight: 36, gap: 10, paddingBottom: 24 },
 });

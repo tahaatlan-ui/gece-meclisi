@@ -1,23 +1,33 @@
-import { useColorScheme } from 'react-native';
+import { Platform, useColorScheme } from 'react-native';
 
+/** Başlıklarda kullanılan tırnaklı yazı (telefonda hazır bulunur). */
+export const SERIF = Platform.OS === 'ios' ? 'Georgia' : 'serif';
+
+// Karanlık: mor gece, kan kırmızısı ve eski altın. Aydınlık: parşömen, şarap ve altın.
 const dark = {
   isDark: true,
-  bg: '#0e0b14',
-  card: '#1a1524',
-  text: '#ece6f5',
-  muted: '#9a90ad',
-  accent: '#c4283d',
-  border: '#332a45',
+  bg: '#150c1d',
+  card: '#261530',
+  text: '#f4e9da',
+  muted: '#b39bab',
+  accent: '#f0536a',
+  border: '#5e3552',
+  gold: '#e6b85c',
+  primary: '#97192f',
+  onPrimary: '#ffefcc',
 };
 
 const light: typeof dark = {
   isDark: false,
-  bg: '#f3eee4',
-  card: '#fffaf1',
-  text: '#241b2e',
-  muted: '#6b6075',
-  accent: '#9e1b2f',
-  border: '#d8cdbd',
+  bg: '#f2e2bf',
+  card: '#fff4da',
+  text: '#3b1b22',
+  muted: '#84614f',
+  accent: '#a01d33',
+  border: '#c49a5a',
+  gold: '#a8741f',
+  primary: '#8e1b31',
+  onPrimary: '#fff0cc',
 };
 
 export type Theme = typeof dark;

@@ -17,6 +17,8 @@ export interface Rig {
   visible: boolean;
   /** Zemin gibi gölge düşürmeyen şeyler. */
   flat?: boolean;
+  /** Gece renkleri farklıysa (aynı şekil). */
+  night?: Part[];
 }
 
 export interface Camera {
@@ -36,15 +38,45 @@ export interface Scenery {
   rigs: Rig[];
   look: Look;
   glows: Glow[];
+  /** Ayrı ayrı hazırlanıp saklanan parçalar; yoksa `rigs` tek parçadır. */
+  layers?: { key: string; rigs: Rig[] }[];
 }
 
 export interface Frame {
   /** Değişmeyen kısım; aynı `key` için tek kez kurulur. */
   scenery: Scenery;
   rigs: Rig[];
-  /** Dokunma alanları. */
-  hits: { id: string; pos: Vec3; size: Vec3 }[];
+  /** Aynı köyün gece görünümü; verilirse gündüz ile gece arasında yumuşak geçiş yapılır. */
+  night?: Scenery;
+  /** Ev sahiplerinin adının yazılacağı noktalar; `body` dokunulacak ev gövdesidir. */
+  labels: { id: string; pos: Vec3; body: Vec3 }[];
   camera: Camera;
+}
+
+/** Kameranın ekrandaki yerleşimi; `inset` sağdaki panelin kapladığı genişliktir. */
+export function view({ target, width, height, center, yaw, pitch }: Camera, w: number, h: number, inset: number) {
+  // Panelin solunda kalan alana hem enine hem boyuna sığdır.
+  const zoom = Math.min((w - inset) / width, h / height);
+  // Kamerayı ekranda sağa (panel payı) ve yukarı kaydır.
+  const side = inset / 2 / zoom, flat = Math.cos(pitch);
+  const look: Vec3 = [
+    target[0] + Math.cos(yaw) * side - Math.sin(yaw) * Math.sin(pitch) * center,
+    target[1] + flat * center,
+    target[2] - Math.sin(yaw) * side - Math.cos(yaw) * Math.sin(pitch) * center,
+  ];
+  return { zoom, look };
+}
+
+/** Dünyadaki bir noktanın ekrandaki yeri. */
+export function project(camera: Camera, w: number, h: number, inset: number, p: Vec3) {
+  const { zoom, look } = view(camera, w, h, inset);
+  const { yaw, pitch } = camera;
+  const d = [p[0] - look[0], p[1] - look[1], p[2] - look[2]];
+  return {
+    x: w / 2 + (d[0] * Math.cos(yaw) - d[2] * Math.sin(yaw)) * zoom,
+    y: h / 2 - (-d[0] * Math.sin(yaw) * Math.sin(pitch) + d[1] * Math.cos(pitch) - d[2] * Math.cos(yaw) * Math.sin(pitch)) * zoom,
+    zoom,
+  };
 }
 
 const rig = (key: string, parts: Part[], pos: Vec3, extra: Partial<Rig> = {}): Rig =>
@@ -60,7 +92,6 @@ const noise = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311
 export interface VillageInput {
   players: { id: string; character: CharacterId; alive: boolean }[];
   you: string;
-  isDark: boolean;
   night: boolean;
   /** Gece gittiğin evin sahibi. */
   walkTo: string | null;
@@ -94,6 +125,7 @@ function lot(i: number, n: number) {
 }
 
 export const WALK = { go: 2.2, stay: 1.2 };
+const COMMUTE = 3;
 
 /** Kapıdan meydana, oradan hedefin kapısına ve geri. */
 function walkPos(from: Vec3, to: Vec3, t: number): { pos: Vec3; rotY: number } {
@@ -161,7 +193,24 @@ function ground(n: number): Part[] {
   });
   roads.push([plaza, [HALL[0] + 1.4, HALL[2] + 1.4]]);
 
-  const roadAt = (p: Point) => roads.reduce((best, [a, b]) => Math.min(best, toSegment(p, a, b)), 99);
+  // Her noktada bütün yol parçalarını taramamak için parçalar 2 birimlik kovalara dağıtılır.
+  const buckets = new Map<number, [Point, Point][]>();
+  const bucket = (x: number, z: number) => Math.floor(x / 2) * 1000 + Math.floor(z / 2);
+  for (const road of roads) {
+    const [[ax, az], [bx, bz]] = road;
+    for (let x = Math.floor((Math.min(ax, bx) - 3) / 2); x <= Math.floor((Math.max(ax, bx) + 3) / 2); x++) {
+      for (let z = Math.floor((Math.min(az, bz) - 3) / 2); z <= Math.floor((Math.max(az, bz) + 3) / 2); z++) {
+        const k = x * 1000 + z;
+        buckets.get(k)?.push(road) ?? buckets.set(k, [road]);
+      }
+    }
+  }
+  // 3 birimden uzaktaki yol renge de örgüye de etki etmez.
+  const roadAt = (p: Point) => {
+    let best = 99;
+    for (const [a, b] of buckets.get(bucket(p[0], p[1])) ?? []) best = Math.min(best, toSegment(p, a, b));
+    return best;
+  };
   const known = new Map<string, string>(); // komşu karolar köşeleri paylaşır
   const colorAt = (x: number, z: number): string => {
     const key = `${Math.round(x * 100)}:${Math.round(z * 100)}`;
@@ -202,6 +251,10 @@ function ground(n: number): Part[] {
   return parts;
 }
 
+const grounds = new Map<number, Part[]>();
+const groundOf = (n: number) => grounds.get(n) ?? grounds.set(n, ground(n)).get(n)!;
+let woods: Rig[] | null = null;
+
 /** Köyü saran çam ormanı; dışarı doğru seyrelip mor sise karışır. */
 function forest(): Rig[] {
   const rigs: Rig[] = [];
@@ -240,7 +293,7 @@ const WARM: Vec3 = [1.25, 0.72, 0.26];
 
 const sceneryCache = new Map<string, Scenery>();
 
-function scenery(input: VillageInput): Scenery {
+function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
   const p = m.palette(input.isDark);
   const key = `village:${input.isDark}:` + input.players.map((x) => `${x.character}${x.alive ? '' : '†'}`).join(',');
   const cached = sceneryCache.get(key);
@@ -252,7 +305,7 @@ function scenery(input: VillageInput): Scenery {
   const glow = (pos: Vec3, radius: number, strength: number, color = '#ff9a2e') => {
     if (p.dark) glows.push({ pos, radius, color, strength: strength * 0.6 });
   };
-  const rigs: Rig[] = [flat('ground', ground(n)), flat('firering', m.fireRing(), PLAZA), ...forest()];
+  const rigs: Rig[] = [flat('firering', m.fireRing(), PLAZA), ...(woods ??= forest())];
   DECOR.forEach(([model, u, v, rotY = 0], i) => rigs.push(rig(`d${i}`, model(), at(u * SPREAD, v * SPREAD), { rotY })));
   LAMPS.forEach(([u, v], i) => {
     const pos = at(u * SPREAD, v * SPREAD);
@@ -271,12 +324,17 @@ function scenery(input: VillageInput): Scenery {
   lights.push({ pos: [PLAZA[0], 1, PLAZA[2]], radius: 5.6, color: [1.5, 0.78, 0.24] });
   glow([PLAZA[0], 0.8, PLAZA[2]], 2, 0.8);
 
+  // Her ev ayrı bir parça: biri ölünce yalnızca onun evi ve zemin yeniden hazırlanır.
+  const shared = rigs.length;
+  const houses: { key: string; rigs: Rig[] }[] = [];
   input.players.forEach((pl, i) => {
     const s = lot(i, n);
+    const first = rigs.length;
     rigs.push(rig(`house-${pl.id}`, m.house(p, m.characterColor(pl.character), i), s.home, { rotY: s.rotY, scale: 0.94 }));
     if (!pl.alive) {
       rigs.push(rig(`grave-${pl.id}`, m.grave(), s.door, { rotY: s.rotY }));
     }
+    houses.push({ key: `house:${n}:${i}:${pl.character}:${pl.alive}`, rigs: rigs.slice(first) });
     const c = Math.cos(s.rotY), si = Math.sin(s.rotY);
     for (const [x, y, z, r, k] of HOUSE_GLOWS) {
       const pos: Vec3 = [s.home[0] + (x * c + z * si) * 0.94, y * 0.96, s.home[2] + (-x * si + z * c) * 0.94];
@@ -302,19 +360,29 @@ function scenery(input: VillageInput): Scenery {
     }
   }
 
+  const floor = flat('ground', groundOf(n));
+  const mask = input.players.map((x) => (x.alive ? 1 : 0)).join('');
+  const layers = [
+    { key: `ground:${n}:${mask}`, rigs: [floor] },
+    { key: `static:${n}`, rigs: rigs.slice(0, shared) },
+    ...houses,
+  ];
   const result: Scenery = {
-    key, rigs, glows,
+    key, rigs: [floor, ...rigs], glows, layers,
     look: {
       dark: p.dark, lights,
       fog: { color: p.sky, amount: (x, z) => { const [u, v] = toUV(x, z); return clamp((outward(u, v) - 1.45) / 1.1) * (p.dark ? 0.82 : 0.55); } },
     },
   };
-  sceneryCache.clear(); // yalnızca son köy tutulur
+  if (sceneryCache.size >= 6) sceneryCache.clear();
   sceneryCache.set(key, result);
   return result;
 }
 
 const MARK: Part[] = [m.cone(0.3, 0.6, [0, 0, 0], '#ff3b55', 4, [Math.PI, 0, 0], true)];
+/** Kendi evinin çevresindeki ince, soluk altın halka. */
+const HOME_RING: Part[] = Array.from({ length: 44 }, (_, i) =>
+  m.ball(0.045, [Math.sin((i / 44) * Math.PI * 2) * 1.8, 0, Math.cos((i / 44) * Math.PI * 2) * 1.8], '#d9b266', 5, true));
 const ME: Part[] = [m.cone(0.16, 0.3, [0, 0, 0], '#ffffff', 4, [Math.PI, 0, 0], true)];
 const puff = (tone: string): Part[] => [
   m.ball(0.34, [0, 0, 0], tone, 8), m.ball(0.24, [0.28, -0.06, 0.05], tone, 8), m.ball(0.2, [-0.26, -0.1, -0.04], tone, 8),
@@ -324,7 +392,7 @@ const PUFF = { dark: puff('#8b7478'), light: puff('#d9cbc4') };
 export function villageFrame(input: VillageInput, t: number): Frame {
   const n = input.players.length;
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
-  const hits: Frame['hits'] = [];
+  const labels: Frame['labels'] = [];
 
   // Meclis bacalarından yükselen duman
   [-1.5, 1.5].forEach((x, c) => {
@@ -332,7 +400,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const bz = HALL[2] - x * Math.sin(HALL_TURN) - 0.75 * Math.cos(HALL_TURN);
     for (let i = 0; i < 4; i++) {
       const k = (t * 0.16 + i / 4 + c * 0.13) % 1;
-      rigs.push(rig(`smoke${c}${i}`, input.isDark ? PUFF.dark : PUFF.light, [bx - k * 0.9, 4.4 + k * 2.1, bz + k * 0.5], { scale: 0.2 + Math.sin(k * Math.PI) * 0.65 }));
+      rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx - k * 0.9, 4.4 + k * 2.1, bz + k * 0.5], { scale: 0.2 + Math.sin(k * Math.PI) * 0.65, night: PUFF.dark }));
     }
   });
 
@@ -345,17 +413,30 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     let pos = input.night ? s.door : gather;
     let rotY = input.night ? s.rotY : Math.atan2(PLAZA[0] - gather[0], PLAZA[2] - gather[2]);
     const target = input.players.findIndex((x) => x.id === input.walkTo);
-    if (mine && input.night && target >= 0 && target !== i) ({ pos, rotY } = walkPos(s.door, lot(target, n).door, t));
+    const walking = mine && input.night && target >= 0 && target !== i && t < WALK.go * 2 + WALK.stay;
+    if (walking) ({ pos, rotY } = walkPos(s.door, lot(target, n).door, t));
 
-    const visible = pl.alive && (!input.night || mine);
+    // Akşam herkes meydandan evine, sabah evinden meydana yürür.
+    const commuting = input.walkTo === null && t < COMMUTE;
+    if (commuting) {
+      const k = smooth(t / COMMUTE);
+      const [from, to] = input.night ? [gather, s.door] : [s.door, gather];
+      pos = mix(from, to, k);
+      pos[1] = Math.abs(Math.sin(t * 11 + i)) * 0.12;
+      rotY = Math.atan2(to[0] - from[0], to[2] - from[2]);
+    }
+    // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
+    const visible = pl.alive && (!input.night || walking || commuting);
     rigs.push(rig(`player-${pl.id}`, m.character(pl.character), pos, { rotY, visible }));
-    rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 4.4 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
-    rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && pl.alive }));
-    hits.push({ id: pl.id, pos: [s.home[0], 1.4, s.home[2]], size: [2.3, 2.8, 2.3] });
-    if (visible) hits.push({ id: pl.id, pos: [pos[0], 0.9, pos[2]], size: [0.9, 1.8, 0.9] });
+    rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
+    rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
+    if (mine && pl.alive) {
+      rigs.push(rig('myhome', HOME_RING, [s.home[0], 0.06, s.home[2]]));
+    }
+    labels.push({ id: pl.id, pos: [s.home[0], 3.55, s.home[2]], body: [s.home[0], 1.3, s.home[2]] });
   });
 
-  return { scenery: scenery(input), rigs, hits, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
+  return { scenery: scenery({ players: input.players, isDark: false }), night: scenery({ players: input.players, isDark: true }), rigs, labels, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
 }
 
 // ---- Ana menü arka planı ----
@@ -363,8 +444,8 @@ export function villageFrame(input: VillageInput, t: number): Frame {
 const MENU_PLAYERS = CHARACTER_IDS.slice(0, 10).map((character) => ({ id: character, character, alive: true }));
 
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
-export function menuFrame(isDark: boolean, t: number): Frame {
-  const frame = villageFrame({ players: MENU_PLAYERS, you: '', isDark, night: false, walkTo: null, selected: null }, t);
+export function menuFrame(t: number): Frame {
+  const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, walkTo: null, selected: null }, t);
   const rigs = frame.rigs.map((r) => {
     const i = MENU_PLAYERS.findIndex((p) => r.key === `player-${p.id}`);
     if (i < 0) return r;
@@ -375,7 +456,7 @@ export function menuFrame(isDark: boolean, t: number): Frame {
   });
   const breathe = Math.sin(t * 0.09);
   const camera = { ...frame.camera, width: 25.6 + breathe * 1.1, height: 16.4 + breathe * 0.7, target: [Math.sin(t * 0.05) * 0.6, 0, 0] as Vec3 };
-  return { ...frame, rigs, hits: [], camera };
+  return { ...frame, rigs, labels: [], camera };
 }
 
 // ---- Gece olayları: yalnızca evinin penceresinden görünür ----
@@ -543,7 +624,7 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
       look: { dark: isDark, lights: [{ pos: [0, 2, 1.1], radius: 4.2, color: WARM }, { pos: [-2.9, 1.8, 1.4], radius: 3, color: WARM }] },
       glows: isDark ? [{ pos: [-2.9, 1.83, 1.4], radius: 0.8, color: '#ff9a2e', strength: 0.55 }, { pos: [0, 2, 0.7], radius: 2.6, color: '#ff8a26', strength: 0.16 }] : [],
     },
-    rigs, hits: [],
+    rigs, labels: [],
     camera: { target: [jitter * 0.5, 2.15, 0], width: 6.2, height: 4.7, center: 0, yaw: 0, pitch: 0.1 },
   };
 }
@@ -607,7 +688,7 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
       rig('rope', rope, [swing * 0.5, 0, -0.3]),
       rig('noose', noose, [swing, 0, -0.3]),
     ],
-    hits: [],
+    labels: [],
     camera: { target: [0, 2.15, 0], width: 8.4, height: 5.4, center: 0, yaw: 0, pitch: 0.2 },
   };
 }

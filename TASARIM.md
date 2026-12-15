@@ -7,7 +7,7 @@
 | İspanyolca | Consejo Nocturno |
 
 - Dil telefonun dilinden seçilir; Ayarlar'dan değiştirilebilir. Her oyuncu kendi dilinde oynar (kurucu metin değil kod gönderir).
-- Menü, arayüz ve 3D köy telefonun karanlık/aydınlık ayarını izler. Oyunun gece/sabah evreleri görünümü değiştirmez.
+- Menü, lobi ve arayüz telefonun karanlık/aydınlık ayarını izler. Oyun içindeki köyde ise gerçek gece–gündüz döngüsü vardır: sabah hava yumuşakça aydınlanır, meclis kararından sonra kararır.
 
 ## 1. Dosya yapısı
 
@@ -160,7 +160,7 @@ Sabah, etkilenen oyuncu (ölmüş olsa da) yalnızca kendi başına gelenleri g�
 
 ### 2,5D köy
 
-Oyun yatay ekranda oynanır. Sabit açılı izometrik kamera, tam ekran; sohbet ve oylama paneli sağdadır, kapatılınca köy ortalanır. Evler yuvarlak düzende meydanı çevreler, ortada dumanı tüten meclis binası vardır; köyü sık orman sarar. Dik, kıvrık saçaklı ahşap çatılar, sıcak pencere ışıkları, taş yollar. Telefon karanlık moddaysa gece havası ve mor sis, aydınlık moddaysa aynı köy gündüz tonlarında. Işık ve gölgeler modellere önceden işlenir. Serbest gezinme ve joystick yok: eve dokunulur, karakter kendisi gidip döner. Yürüyüşü yalnızca sahibi görür. Gündüz herkes meydanda toplanır.
+Oyun yatay ekranda oynanır. Sabit açılı izometrik kamera, tam ekran; sohbet ve oylama paneli sağdadır, kapatılınca köy ortalanır. Evler yuvarlak düzende meydanı çevreler, ortada dumanı tüten meclis binası vardır; köyü sık orman sarar. Dik, kıvrık saçaklı ahşap çatılar, sıcak pencere ışıkları, taş yollar. Gece mor sis ve yanan pencereler, gündüz aynı köy gündüz tonlarında; geçiş 5 saniyelik alacakaranlıkla olur. Işık ve gölgeler modellere önceden işlenir. Serbest gezinme ve joystick yok: eve ya da üstündeki isim levhasına dokunulur, karakter kendisi gidip döner. Yürüyüşü yalnızca sahibi görür. Kendi evin ince altın halka ve levhayla belli olur. Gece herkes evindedir, gündüz meydanda toplanır.
 
 ### Gece animasyonları
 
@@ -175,7 +175,7 @@ Olaylar yalnızca kendi evinin penceresinden, dışarıdan görünür (ev içi m
 
 ## 8. Not defteri
 
-- Her oyuncunun kendine özel not defteri vardır: genel not (500 karakter) ve her oyuncu için ayrı not (200 karakter). Yalnızca yaşarken yazılır.
+- Her oyuncunun kendine özel not defteri vardır: tek bir “Not defterim” alanı (500 karakter). Yalnızca yaşarken yazılır.
 - Not yazıldıkça kurucuya gider; kurucu, açılma koşulu oluşmadan kimseye göndermez.
 - Yalnızca **asılan** oyuncunun notları açılır: rolüyle birlikte herkesin ekranının ortasına gelir. Başka şekilde ölenin notu gizli kalır.
 

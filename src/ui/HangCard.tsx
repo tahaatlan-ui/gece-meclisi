@@ -9,8 +9,7 @@ export function HangCard({ game, player, onClose }: { game: GameView; player: st
   const { t } = useI18n();
   const c = useTheme();
   const hanged = game.players.find((p) => p.id === player)!;
-  const lines = game.notes.find((n) => n.player === player)?.lines ?? [];
-  const name = (id: string) => game.players.find((p) => p.id === id)?.name ?? '';
+  const note = game.notes.find((n) => n.player === player)?.text;
   return (
     <Modal transparent animationType="fade" supportedOrientations={['landscape']} onRequestClose={onClose}>
       <View style={styles.shade}>
@@ -18,10 +17,7 @@ export function HangCard({ game, player, onClose }: { game: GameView; player: st
           <ScrollView contentContainerStyle={styles.content}>
             <Title>{t.note.hanged.replace('{name}', hanged.name)}</Title>
             <Label bold>{t.characters[hanged.character]}{hanged.role ? ` · ${t.roles[hanged.role].name}` : ''}</Label>
-            {lines.length === 0 && <Label muted>{t.note.none}</Label>}
-            {lines.map((l) => (
-              <Label key={l.about ?? ''}>📝 {l.about ? name(l.about) : t.note.general}: {l.text}</Label>
-            ))}
+            {note ? <Label>📝 {note}</Label> : <Label muted>{t.note.none}</Label>}
             <Button small label={t.qr.close} onPress={onClose} />
           </ScrollView>
         </View>

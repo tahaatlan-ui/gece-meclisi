@@ -3,7 +3,7 @@ import type { CharacterId } from './characters';
 import { cutsceneSeconds } from '../three/cutscenes';
 import { eventsFor, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
 import type { LobbyPlayer } from './lobby';
-import { editNote, revealedNotes, type DeathCause, type NoteLine, type Notes } from './notes';
+import { editNote, revealedNote, type DeathCause } from './notes';
 import type { AttackResult, StoryEntry } from './story';
 import { ROLES, type RoleCounts, type RoleId } from './roles';
 
@@ -46,7 +46,7 @@ interface Player {
   role: RoleId;
   alive: boolean;
   online: boolean;
-  notes: Notes;
+  note: string;
   causes: DeathCause[];
   selfHealUsed: boolean;
   jesterWon: boolean;
@@ -94,8 +94,8 @@ export interface GameView {
   chat: ChatMessage[];
   canChat: boolean;
   /** Asılanların köye açılan notları. */
-  notes: { player: string; lines: NoteLine[] }[];
-  myNotes: Notes;
+  notes: { player: string; text: string }[];
+  myNote: string;
   /** Oyun bitince dolar: perde arkasında olan her şey. */
   story: StoryEntry[] | null;
   winner: Winner | null;
@@ -142,7 +142,7 @@ export class Game {
     }
     this.players = lobbyPlayers.map((p, i) => ({
       id: p.id, name: p.name, character: p.character, role: deck[i],
-      alive: true, online: true, notes: {}, causes: [], selfHealUsed: false,
+      alive: true, online: true, note: '', causes: [], selfHealUsed: false,
       jesterWon: false, lastChat: 0, seen: [], lockedDay: 0, lastTrap: null, vests: VESTS,
     }));
     this.enter('reveal');
@@ -171,10 +171,9 @@ export class Game {
   }
 
   /** about: hakkında not alınan oyuncu; '' = genel not. */
-  setNote(id: string, about: string, text: string): void {
+  setNote(id: string, text: string): void {
     const p = this.find(id);
-    if (!p || this.phase === 'over' || (about !== '' && !this.find(about))) return;
-    p.notes = editNote(p.notes, about, text, p.alive);
+    if (p) p.note = editNote(p.note, text, p.alive);
   }
 
   setOnline(id: string, online: boolean): void {
@@ -593,10 +592,10 @@ export class Game {
       chat: this.chat.filter((m) => m.channel === 'village' || isVampire(me) && me.alive || over),
       canChat: this.channelFor(me) !== null,
       notes: this.players.flatMap((p) => {
-        const lines = revealedNotes(p.notes, p.causes);
-        return lines.length ? [{ player: p.id, lines }] : [];
+        const text = revealedNote(p.note, p.causes);
+        return text ? [{ player: p.id, text }] : [];
       }),
-      myNotes: me.notes,
+      myNote: me.note,
       story: over ? this.story : null,
       winner: this.winner,
       winnerIds,

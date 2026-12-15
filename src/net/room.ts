@@ -46,7 +46,7 @@ export class Room {
       this.lobby = pickCharacter(this.lobby, id, message.id);
       this.broadcast();
     } else if (this.game) {
-      if (message.t === 'note') this.game.setNote(id, message.about, message.text);
+      if (message.t === 'note') this.game.setNote(id, message.text);
       else if (message.t === 'chat') { if (this.game.say(id, message.text)) this.broadcast(); }
       else if (this.game.act(id, message.target, message.phase, message.day)) this.broadcast();
     }

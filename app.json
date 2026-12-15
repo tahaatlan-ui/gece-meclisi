@@ -38,6 +38,18 @@
     },
     "plugins": [
       [
+        "expo-splash-screen",
+        {
+          "backgroundColor": "#000000",
+          "image": "./assets/bos.png",
+          "imageWidth": 10,
+          "dark": {
+            "backgroundColor": "#000000",
+            "image": "./assets/bos.png"
+          }
+        }
+      ],
+      [
         "expo-localization",
         {
           "supportedLocales": {
@@ -72,6 +84,7 @@
       ],
       "./plugins/kucultme-kapali"
     ],
-    "icon": "./assets/icon.png"
+    "icon": "./assets/icon.png",
+    "backgroundColor": "#000000"
   }
 }

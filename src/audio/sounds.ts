@@ -3,6 +3,9 @@ import type { SoundId } from './types';
 
 const FILES: Record<SoundId, number> = {
   tap: require('../../assets/sounds/tap.wav'),
+  select: require('../../assets/sounds/select.wav'),
+  drum: require('../../assets/sounds/drum.wav'),
+  toll: require('../../assets/sounds/toll.wav'),
   night: require('../../assets/sounds/night.wav'),
   morning: require('../../assets/sounds/morning.wav'),
   vote: require('../../assets/sounds/vote.wav'),

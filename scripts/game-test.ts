@@ -1,7 +1,7 @@
 // Oyun kurallarını bilgisayarda dener (telefon gerekmez).
 import { Game, DURATIONS, IMPLEMENTED, type Phase } from '../src/game/engine';
 import { validateRoles, ROLES, type RoleCounts, type RoleId } from '../src/game/roles';
-import type { LobbyPlayer } from '../src/game/lobby';
+import { addPlayer, createLobby, removePlayer, setSlot, type Lobby, type LobbyPlayer } from '../src/game/lobby';
 import { CHARACTER_IDS } from '../src/game/characters';
 import { dealRoles, SLOT_MAX, SLOTS, validateMix } from '../src/game/deal';
 import { Room, type Peer } from '../src/net/room';
@@ -46,7 +46,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const { game, who, skip, act } = setup(basic);
   const [v, d, k] = [who('vampir'), who('doktor'), who('koylu')];
   skip();
-  game.setNote(k, '', 'şüpheliyim');
+  game.setNote(k, 'şüpheliyim');
   act(v, k); skip();
   check(!game.viewFor(d).players.find((p) => p.id === k)!.alive, 'saldırı öldürdü');
   check(game.viewFor(d).notes.length === 0, 'gece ölenin notu gizli');
@@ -64,7 +64,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const { game, who, skip, act } = setup({ vampir: 1, katil: 1, koylu: 3 });
   const [v, sk, k] = [who('vampir'), who('katil'), who('koylu')];
   skip();
-  game.setNote(k, '', 'gizli');
+  game.setNote(k, 'gizli');
   act(v, sk); act(sk, k); skip();
   const view = game.viewFor(v);
   check(view.players.find((p) => p.id === sk)!.alive, 'Seri Katil vampir saldırısından etkilenmedi');
@@ -105,16 +105,14 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
     clock += 100_000; game.tick();
     if ((game.phase as Phase) === 'dawn') { clock += 100_000; game.tick(); }
   };
-  game.setNote(k, v, 'gece evinde değildi');
-  game.setNote(k, '', 'genel');
-  game.setNote(k, 'yok', 'sızmasın');
+  game.setNote(k, 'gece evinde değildi');
   skip(); skip(); skip(); skip();
   check(game.viewFor(other).notes.length === 0, 'asılmadan not görünmez');
   for (const id of ids) if (id !== k) game.act(id, k, game.phase, game.day);
   game.act(k, v, game.phase, game.day);
   const view = game.viewFor(other);
   check(view.players.find((p) => p.id === k)!.role === 'koylu', 'asılanın rolü açıklandı');
-  check(view.notes[0]?.lines.map((l) => `${l.about}:${l.text}`).join() === `null:genel,${v}:gece evinde değildi`, 'asılanın kişi notları açıldı');
+  check(view.notes[0]?.player === k && view.notes[0].text === 'gece evinde değildi', 'asılanın not defteri açıldı');
   skip();
   for (const id of ids) if (id !== k && id !== v) game.act(v, id, game.phase, game.day);
   for (let i = 0; i < 40 && game.phase !== 'over'; i++) skip();
@@ -307,4 +305,18 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
     for (let i = 0; i < bots; i++) room.removeBot();
     check(last?.t === 'lobby' && last.lobby.players.length === 1, 'botlar çıkarılabilir');
   }
+}
+
+// Rol sayısı odadaki oyuncu sayısını geçemez.
+{
+  const sum = (l: Lobby) => SLOTS.reduce((a, s) => a + l.mix[s], 0);
+  let lobby = createLobby();
+  for (let i = 0; i < 11; i++) lobby = addPlayer(lobby, `q${i}`, `O${i}`, i === 0) as Lobby;
+  check(sum(lobby) === 11 && lobby.mix.vampir === 1, '11 oyuncuda 11 rol');
+  for (const slot of SLOTS) lobby = setSlot(lobby, slot, 17);
+  check(sum(lobby) === 11, '"+" oyuncu sayısını aşamaz');
+  lobby = setSlot(setSlot(lobby, 'koy', 7), 'vampir', 9);
+  check(sum(lobby) <= 11, 'boşalan yer kadar eklenir');
+  for (let i = 10; i > 4; i--) lobby = removePlayer(lobby, `q${i}`);
+  check(sum(lobby) <= 5 && lobby.mix.vampir >= 1, 'oyuncu ayrılınca sayı düşer');
 }
