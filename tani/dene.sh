@@ -20,20 +20,29 @@ grep -m1 -A90 "handleHostException" tum.txt | cut -c1-400 > hata.txt
 grep -E "ReactNativeJS" tum.txt | head -60 >> hata.txt
 
 
-foto() { # ad: ekranı küçültüp not olarak yaz
+kapat() { for i in 1 2 3; do python3 tani/dokun.py dokun "Wait" > /dev/null; sleep 3; done; }
+foto() { # ad düzey: ekranı küçültüp not olarak yaz
   adb exec-out screencap -p > "$1.png"
-  convert "$1.png" -resize 560x560 -quality 40 "$1.jpg" 2>&1 | head -2
-  echo "foto $1: $(stat -c%s "$1.png" "$1.jpg" 2>&1 | tr '\n' ' ')"
+  python3 -c "from PIL import Image; im=Image.open('$1.png').convert('RGB'); im.thumbnail((520,520)); im.save('$1.jpg',quality=32)" 2> "$1.hata" \
+    || { pip install -q pillow > /dev/null 2>&1; python3 -c "from PIL import Image; im=Image.open('$1.png').convert('RGB'); im.thumbnail((520,520)); im.save('$1.jpg',quality=32)" 2> "$1.hata"; }
+  [ -f "$1.jpg" ] || { echo "::$2 title=foto-$1-hata::$(head -c 300 "$1.hata" | tr '\n' ' ')"; return; }
   base64 -w0 "$1.jpg" > "$1.b64"
-  split -b 3800 "$1.b64" "$1.parca-"
+  split -b 4000 "$1.b64" "$1.parca-"
   local n=0
-  for f in "$1".parca-*; do echo "::notice title=foto-$1-$n::$(cat "$f")"; n=$((n+1)); [ $n -ge 8 ] && break; done
+  for f in "$1".parca-*; do echo "::$2 title=foto-$1-$n::$(cat "$f")"; n=$((n+1)); [ $n -ge 8 ] && break; done
 }
-foto menu
+kapat
 python3 tani/dokun.py yaz "Your nickname" Ali
+kapat
+foto menu notice
 python3 tani/dokun.py dokun "Create Room"
 sleep 12
-foto lobi
-{ echo "pid: $(adb shell pidof com.gecemeclisi.oyun)"; adb logcat -d | grep -E "FATAL|E ReactNativeJS|Fatal signal" | head -20; } > son.txt
+kapat
+for i in 1 2 3 4 5; do python3 tani/dokun.py dokun "+ Add bot" > /dev/null; sleep 2; done
+python3 tani/dokun.py dokun "Start game"
+sleep 40
+kapat
+foto oyun error
+{ echo "pid: $(adb shell pidof com.gecemeclisi.oyun)"; adb logcat -d | grep -E "FATAL EXCEPTION|E ReactNativeJS|Fatal signal|THREE\." | head -20 | cut -c34-300; } > son.txt
 cat durum.txt son.txt | head -30 > ozet.txt
 note ozet ozet.txt

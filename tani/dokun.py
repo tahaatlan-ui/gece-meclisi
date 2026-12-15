@@ -5,7 +5,7 @@ mode, label = sys.argv[1], sys.argv[2]
 adb('uiautomator', 'dump', '/sdcard/u.xml')
 xml = adb('cat', '/sdcard/u.xml')
 for node in re.findall(r'<node [^>]*>', xml):
-    if f'text="{label}"' in node or f'content-desc="{label}"' in node or f'hint="{label}"' in node:
+    if any(label in v for v in re.findall(r'(?:text|content-desc|hint)="([^"]*)"', node)):
         x1, y1, x2, y2 = map(int, re.search(r'bounds="\[(\d+),(\d+)\]\[(\d+),(\d+)\]"', node).groups())
         adb('input', 'tap', str((x1 + x2) // 2), str((y1 + y2) // 2))
         break
