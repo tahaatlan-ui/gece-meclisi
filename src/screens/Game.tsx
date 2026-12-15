@@ -28,8 +28,8 @@ export function Game({ room }: { room: RoomStore }) {
   const [note, setNote] = useState(g.myNote);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { settings } = useSettings();
-  /** Asılma kartı kapatıldıysa o günün numarası. */
-  const [seenHang, setSeenHang] = useState(0);
+  /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
+  const [card, setCard] = useState<string | null>(null);
   const [credits, setCredits] = useState(false);
   const [replay, setReplay] = useState(0);
   const [sheet, setSheet] = useState<'role' | 'note' | null>(null);
@@ -79,17 +79,28 @@ export function Game({ room }: { room: RoomStore }) {
   const nightTime = g.phase === 'night' || g.phase === 'dawn';
   const walkTo = g.phase === 'night' && g.action?.done ? g.action.chosen : null;
 
+  const inVillage = !hanged && !cutscene;
+  // Eve/meydana yürüyüş yalnızca akşam ya da sabah ilk olduğunda oynar; bir eve gidince
+  // ya da gece biterken herkes yeniden dışarı çıkmaz.
+  const mood = `${g.day}-${nightTime}`;
+  const villageClip = `village-${mood}-${walkTo}`;
+  const depart = useRef({ mood: '', clip: '' });
+  if (!inVillage) depart.current.clip = '';
+  else if (depart.current.mood !== mood) depart.current = { mood, clip: villageClip };
+  else if (depart.current.clip !== villageClip) depart.current.clip = '';
+  const commute = depart.current.clip === villageClip;
+
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
     players: g.players, you: g.you.id, night: nightTime,
-    walkTo, selected: g.action?.chosen ?? null,
+    walkTo, selected: g.action?.chosen ?? null, commute,
   }, time);
   const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
   const window_ = (time: number) => cutsceneFrame(events.length ? events : ['died'], player(g.you.id).character, true, time);
   const scene = hanged ? gallows(hanged) : cutscene ? window_ : village;
 
   const clip = hanged ? `hang-${g.day}-${replay}`
-    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${nightTime}-${walkTo}`;
+    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : villageClip;
 
   // Aşama değişince kısa bir işaret sesi.
   useEffect(() => {
@@ -127,8 +138,20 @@ export function Game({ room }: { room: RoomStore }) {
     return () => clearTimeout(timer);
   }, [hanged]);
 
-  // Tartışma başlayınca sohbet kendiliğinden açılır, aşama değişince kapanır.
-  useEffect(() => setChatOpen(g.phase === 'day'), [g.phase]);
+  useEffect(() => {
+    if (!hanged || !hangShown) return;
+    setCard(hanged);
+  }, [hanged, hangShown]);
+  useEffect(() => {
+    if (!card) return;
+    const timer = setTimeout(() => setCard(null), 9000);
+    return () => clearTimeout(timer);
+  }, [card]);
+
+  // Sohbeti oyuncu açar; aşama değişince kapanır (tartışmadan oylamaya geçerken açık kalır).
+  useEffect(() => {
+    if (g.phase !== 'vote') setChatOpen(false);
+  }, [g.phase]);
   /** Bu gece öğrenilenleri sabah göstermek için. */
   const known = useRef(g.seen.length);
   if (g.phase === 'night') known.current = g.seen.length;
@@ -148,10 +171,11 @@ export function Game({ room }: { room: RoomStore }) {
     : undefined;
 
   // Sohbet açıkken köy kalan alana sığar; isim levhaları aynı hesaba göre yerleşir.
-  const inset = chatOpen ? chatWidth : 0;
+  const channel = g.phase === 'night' ? 'vampire' : 'village';
+  const hasChat = g.canChat || g.chat.some((m) => m.channel === channel);
+  const inset = chatOpen && hasChat ? chatWidth : 0;
   const nightAmount = hanged ? 0 : cutscene || nightTime ? 1 : 0;
   useStage({ frame: scene, clip, night: nightAmount, inset, next });
-  const inVillage = !hanged && !cutscene;
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
   const pick = (id: string) => {
@@ -201,12 +225,10 @@ export function Game({ room }: { room: RoomStore }) {
     ...(g.bombs ? [`${t.game.bombs.replace('{n}', String(g.bombs.length)).replace('{need}', String(BOMBS_NEEDED))}${g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}`] : []),
   ];
 
-  const channel = g.phase === 'night' ? 'vampire' : 'village';
   const messages = g.chat.filter((m) => m.channel === channel).slice(-30)
     .map((m) => ({ id: m.id, name: name(m.from), text: m.text, mine: m.from === g.you.id }));
   const last = messages.length ? messages[messages.length - 1].id : 0;
   if (chatOpen && last > readChat) setReadChat(last);
-  const hasChat = g.canChat || messages.length > 0;
 
   return (
     <View style={styles.fill}
@@ -292,8 +314,8 @@ export function Game({ room }: { room: RoomStore }) {
           onClose={() => setSheet(null)} onLeave={() => room.leave()} />
       )}
 
-      {hanged && hangShown && seenHang !== g.day && <HangCard game={g} player={hanged} onClose={() => setSeenHang(g.day)} />}
-      {credits && (
+      {card && <HangCard game={g} player={card} onClose={() => setCard(null)} />}
+      {credits && !card && (
         <Credits game={g} isHost={room.isHost} onMenu={() => room.leave()}
           onLobby={() => room.host.current?.backToLobby()} />
       )}

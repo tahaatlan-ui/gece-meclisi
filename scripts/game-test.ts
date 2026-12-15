@@ -56,7 +56,9 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   skip();
   for (const p of game.viewFor(d).players) if (p.alive && p.id !== v) act(p.id, v);
   act(v, d);
-  check((game.phase as Phase) === 'result', 'herkes oy verince sonuç');
+  check((game.phase as Phase) === 'vote' && act(v, null) && act(v, d), 'herkes oy verse de süre dolana kadar oy değiştirilebilir');
+  skip();
+  check((game.phase as Phase) === 'result', 'süre dolunca sonuç');
   skip();
   check(game.viewFor(d).winner === 'koy', 'köy kazandı');
 }
@@ -85,8 +87,20 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const j = who('soytari');
   skip(); skip(); skip(); skip();
   for (const p of game.viewFor(j).players) if (p.id !== j) act(p.id, j);
-  act(j, null); skip();
+  act(j, null); skip(); skip();
   check(game.phase === 'night', 'soytarı asıldı, oyun sürüyor');
+}
+{ // Gecede herkes seçince kısa bir süre daha beklenir (eve gidiş-dönüş tamamlansın)
+  const { game, who, skip, act } = setup(basic);
+  const [v, d, s, k] = [who('vampir'), who('doktor'), who('kahin'), who('koylu')];
+  skip();
+  act(v, k); act(d, k); act(s, v);
+  for (const p of game.viewFor(v).players) game.act(p.id, game.viewFor(p.id).action!.targets[0], 'night', 1);
+  game.tick();
+  const left = game.viewFor(v).remaining;
+  check(game.phase === 'night' && left > 5000 && left <= 6000, 'gece 6 sn sonra biter');
+  clock += 6000; game.tick();
+  check((game.phase as Phase) !== 'night', 'süre dolunca gece biter');
 }
 { // Kimse bir şey yapmazsa 3 sessiz turda berabere
   const { game, skip } = setup(basic);
@@ -110,6 +124,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   check(game.viewFor(other).notes.length === 0, 'asılmadan not görünmez');
   for (const id of ids) if (id !== k) game.act(id, k, game.phase, game.day);
   game.act(k, v, game.phase, game.day);
+  skip();
   const view = game.viewFor(other);
   check(view.players.find((p) => p.id === k)!.role === 'koylu', 'asılanın rolü açıklandı');
   check(view.notes[0]?.player === k && view.notes[0].text === 'gece evinde değildi', 'asılanın not defteri açıldı');

@@ -11,6 +11,8 @@ import { ROLES, type RoleCounts, type RoleId } from './roles';
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
 
 export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 5_000, hunter: 15_000 };
+/** Herkes seçince gece bu kadar sonra biter: eve gidip dönüş yarım kalmasın. */
+export const NIGHT_GRACE = 6_000;
 export const CHAT_LIMIT = 200;
 const CHAT_KEEP = 100;
 const CHAT_GAP = 700;
@@ -199,9 +201,12 @@ export class Game {
   }
 
   private finishEarly(): void {
-    if (this.phase !== 'night' && this.phase !== 'vote' && this.phase !== 'hunter') return;
+    // Oylama süresi dolana kadar sürer: herkes oy verse de fikir değiştirilebilir.
+    if (this.phase !== 'night' && this.phase !== 'hunter') return;
     const waiting = this.players.some((p) => p.online && this.targetsFor(p.id) && !this.picks.has(p.id));
-    if (!waiting) this.advance();
+    if (waiting) return;
+    if (this.phase === 'night') this.endsAt = Math.min(this.endsAt, this.now() + NIGHT_GRACE);
+    else this.advance();
   }
 
   private advance(): void {

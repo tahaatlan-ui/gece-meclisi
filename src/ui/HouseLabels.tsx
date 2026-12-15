@@ -25,7 +25,9 @@ interface Props {
   onPick?: (id: string) => void;
 }
 
-const WIDTH = 104;
+const WIDTH = 136;
+/** Levhanın iki yanındaki eşit boşluk: solda sembol, sağda oy sayısı. */
+const SIDE = 20;
 
 export function HouseLabels({ frame, size, inset, names, targets = [], chosen, onPick }: Props) {
   const c = useTheme();
@@ -44,13 +46,11 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
         const plate = (
           <View style={[
             styles.plate,
-            { backgroundColor: picked ? c.primary : c.bg, borderColor: who.mine ? c.gold : target ? c.accent : c.border },
-            who.mine && styles.mine,
+            { backgroundColor: picked ? c.primary : c.bg, borderColor: who.mine ? c.gold : target ? c.accent : 'transparent' },
           ]}>
             <Text numberOfLines={1} style={[styles.name, { color: picked ? c.onPrimary : who.dead ? c.muted : who.mine ? c.gold : c.text }]}>
               {who.mine ? '⌂ ' : who.dead ? '✝ ' : ''}{who.name}
             </Text>
-            {who.votes ? <Text style={[styles.votes, { backgroundColor: c.primary, color: c.onPrimary }]}>{who.votes}</Text> : null}
           </View>
         );
         return (
@@ -62,9 +62,14 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
                 {null}
               </Press>
             )}
-            <View style={[styles.spot, { left: tag.x - WIDTH / 2, top: tag.y - 11 }]} pointerEvents="box-none">
-              {who.icon ? <Image source={who.icon} style={styles.icon} /> : null}
+            <View style={[styles.spot, { left: tag.x - WIDTH / 2, top: tag.y - 9 }]} pointerEvents="box-none">
+              <View style={styles.side} pointerEvents="none">
+                {who.icon ? <Image source={who.icon} style={styles.icon} /> : null}
+              </View>
               {target ? <Press sound="select" label={who.name} onPress={press}>{plate}</Press> : plate}
+              <View style={styles.side} pointerEvents="none">
+                {who.votes ? <Text style={[styles.votes, { backgroundColor: c.primary, color: c.onPrimary }]}>{who.votes}</Text> : null}
+              </View>
             </View>
           </View>
         );
@@ -74,11 +79,10 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
 }
 
 const styles = StyleSheet.create({
-  // Sembol levhanın solunda durur.
   spot: { position: 'absolute', width: WIDTH, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 2 },
-  icon: { width: 22, height: 22 },
-  votes: { fontSize: 11, fontWeight: '800', borderRadius: 8, overflow: 'hidden', minWidth: 16, textAlign: 'center' },
-  plate: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, maxWidth: WIDTH - 22, opacity: 0.93, flexDirection: 'row', alignItems: 'center', gap: 4 },
-  mine: { borderWidth: 2.5 },
-  name: { flexShrink: 1, fontSize: 11.5, fontWeight: '700', fontFamily: SERIF },
+  side: { width: SIDE, alignItems: 'center' },
+  icon: { width: 18, height: 18 },
+  votes: { fontSize: 11, fontWeight: '800', borderRadius: 9, overflow: 'hidden', minWidth: 18, lineHeight: 18, textAlign: 'center' },
+  plate: { borderWidth: 1, borderRadius: 7, paddingHorizontal: 5, maxWidth: WIDTH - SIDE * 2 - 4, opacity: 0.72 },
+  name: { fontSize: 10, fontWeight: '600', fontFamily: SERIF },
 });
