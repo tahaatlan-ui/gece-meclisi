@@ -603,10 +603,24 @@ export const bush = (): Part[] => once('bush', () => textured(SURF.leaves, [
 export const rock = (): Part[] => once('rock', () => [
   ball(0.34, [0, 0.14, 0], '#9d9b97', 6), ball(0.22, [0.32, 0.08, 0.12], '#b6b3ad', 5), ball(0.14, [-0.3, 0.06, 0.18], '#85837f', 5),
 ]);
-export const flowerPatch = (): Part[] => once('flowers', () => Array.from({ length: 9 }, (_, i) => {
-  const a = i * 2.4, r = 0.1 + (i % 4) * 0.12;
-  return ball(0.065, [Math.sin(a) * r, 0.08, Math.cos(a) * r], ['#ff6f91', '#ffe066', '#ffffff', '#b98cff'][i % 4], 5);
-}));
+/** Çiçek öbeği: saplı, yapraklı, taç yapraklı çiçekler ve çim tutamları. */
+export const flowerPatch = (): Part[] => once('flowers', () => {
+  const colors = ['#ff6f91', '#ffe066', '#ffffff', '#b98cff', '#ff9a3a', '#8fd0ff'];
+  const out: Part[] = Array.from({ length: 6 }, (_, i) => ball(0.13, [Math.sin(i * 1.05) * 0.3, 0.02, Math.cos(i * 1.05) * 0.3], '#5c8f2c', 5));
+  for (let i = 0; i < 11; i++) {
+    const a = i * 2.4 + 0.3, r = 0.06 + (i % 5) * 0.085, h = 0.2 + (i % 4) * 0.045, c = colors[i % colors.length];
+    const x = Math.sin(a) * r, z = Math.cos(a) * r;
+    out.push(cyl(0.012, h, [x, h / 2, z], '#3f8a2a', 4));
+    out.push(box([0.1, 0.012, 0.05], [x + 0.04, h * 0.45, z], '#4fa634', [0, a, 0.5]));
+    for (let k = 0; k < 5; k++) out.push(ball(0.036, [x + Math.sin(k * 1.2566) * 0.05, h + 0.01, z + Math.cos(k * 1.2566) * 0.05], c, 5));
+    out.push(ball(0.032, [x, h + 0.025, z], i % 3 === 1 ? '#c8641e' : '#ffd23a', 5));
+  }
+  for (let i = 0; i < 7; i++) {
+    const a = i * 0.9, r = 0.25 + (i % 3) * 0.1;
+    out.push(cone(0.04, 0.2 + (i % 2) * 0.06, [Math.sin(a) * r, 0.1, Math.cos(a) * r], i % 2 ? '#4fa634' : '#3f8a2a', 4));
+  }
+  return out;
+});
 export const stump = (): Part[] => once('stump', () => [
   cyl(0.27, 0.3, [0, 0.15, 0], WOOD, 9), cyl(0.21, 0.02, [0, 0.31, 0], '#e0b276', 9), cyl(0.09, 0.025, [0, 0.315, 0], '#b98245', 8),
 ]);
@@ -618,19 +632,56 @@ export const hay = (): Part[] => once('hay', () => [
   cyl(0.36, 0.55, [0, 0.36, 0], '#e8bc44', 12, [0, 0, Math.PI / 2]), cyl(0.37, 0.07, [-0.14, 0.36, 0], '#a9742c', 12, [0, 0, Math.PI / 2]),
   cyl(0.37, 0.07, [0.14, 0.36, 0], '#a9742c', 12, [0, 0, Math.PI / 2]), box([0.5, 0.08, 0.4], [0.1, 0.04, 0.35], '#f0cf62', [0, 0.5, 0]),
 ]);
-export const stall = (): Part[] => once('stall', () => [
-  box([1.5, 0.55, 0.6], [0, 0.28, 0], WOOD), box([1.6, 0.08, 0.72], [0, 0.6, 0], '#b37a45'),
-  ...[-0.72, 0.72].map((x) => cyl(0.045, 1.5, [x, 0.75, -0.3], DARK_WOOD, 6)),
-  ...Array.from({ length: 6 }, (_, i) => box([0.29, 0.07, 1.0], [-0.72 + i * 0.29, 1.56, 0], i % 2 ? '#fff0d8' : '#d8483a', [0.25, 0, 0])),
-  ...[-0.45, -0.25, -0.05].map((x) => ball(0.11, [x, 0.74, 0.08], '#e8452f', 6)), ...[0.22, 0.44].map((x) => ball(0.12, [x, 0.74, 0.05], '#f2b02a', 6)),
-  box([0.34, 0.3, 0.34], [1.05, 0.15, 0.1], '#b98245'), ball(0.12, [1.05, 0.36, 0.1], '#6cb03a', 6),
-]);
-export const well = (): Part[] => once('well', () => [
-  cyl(0.62, 0.5, [0, 0.25, 0], STONE, 12), cyl(0.68, 0.1, [0, 0.52, 0], '#d0cdc5', 12), cyl(0.46, 0.03, [0, 0.58, 0], '#3b8fc4', 12),
-  box([0.1, 1.3, 0.1], [-0.55, 0.9, 0], DARK_WOOD), box([0.1, 1.3, 0.1], [0.55, 0.9, 0], DARK_WOOD), cyl(0.05, 1.1, [0, 1.3, 0], WOOD, 6, [0, 0, Math.PI / 2]),
-  cyl(0.012, 0.45, [0.1, 1.07, 0], '#d8c49a', 4), taper(0.13, 0.1, 0.18, [0.1, 0.8, 0], WOOD, 8),
-  gable([1.55, 0.5, 1.0], [0, 1.82, 0], '#b8493a'), box([0.1, 0.09, 1.08], [0, 2.09, 0], '#7c2c24'),
-]);
+export const stall = (): Part[] => once('stall', () => {
+  const fruit = (x: number, z: number, color: string, r = 0.095): Part => ball(r, [x, 0.78, z], color, 6);
+  return [
+    // Tezgâh: tahta gövde, örtü ve ön yazı tahtası
+    box([1.6, 0.6, 0.66], [0, 0.3, 0], WOOD), ...[-0.55, -0.18, 0.18, 0.55].map((x) => box([0.03, 0.56, 0.02], [x, 0.3, 0.335], DARK_WOOD)),
+    box([1.7, 0.08, 0.78], [0, 0.64, 0], '#b37a45'), box([1.72, 0.02, 0.5], [0, 0.69, 0.14], '#f4ead2'), box([1.72, 0.2, 0.025], [0, 0.57, 0.4], '#2f7a8a'),
+    // Direkler ve kiriş
+    ...[-0.8, 0.8].flatMap((x) => [cyl(0.045, 1.55, [x, 0.78, -0.34], DARK_WOOD, 6), cyl(0.045, 1.3, [x, 0.65, 0.34], DARK_WOOD, 6)]),
+    box([1.8, 0.07, 0.08], [0, 1.52, -0.34], DARK_WOOD),
+    // Çizgili tente ve etekleri
+    ...Array.from({ length: 8 }, (_, i) => box([0.22, 0.07, 1.05], [-0.77 + i * 0.22, 1.5 - 0.0, 0.0], i % 2 ? '#fff0d8' : '#d8483a', [0.28, 0, 0])),
+    ...Array.from({ length: 8 }, (_, i) => ball(0.12, [-0.77 + i * 0.22, 1.4, 0.46], i % 2 ? '#fff0d8' : '#d8483a', 6)),
+    // Meyveler: kasa kasa
+    box([0.56, 0.1, 0.34], [-0.45, 0.74, 0.05], '#a9743a'), ...[[-0.62, 0.05], [-0.45, 0.14], [-0.28, 0.04], [-0.54, -0.06], [-0.36, -0.07]].map(([x, z], i) => fruit(x, z + 0.0, i % 2 ? '#e8452f' : '#c9382a')),
+    box([0.5, 0.1, 0.34], [0.12, 0.74, 0.08], '#a9743a'), ...[[0.0, 0.08], [0.15, 0.16], [0.26, 0.05], [0.07, -0.02], [0.2, -0.02]].map(([x, z]) => fruit(x, z, '#f2a52a')),
+    ...[[0.55, 0.1], [0.68, 0.04], [0.62, 0.18]].map(([x, z]) => ball(0.1, [x, 0.77, z], '#7ab83c', 6)),
+    // Sepet, çuval ve fıçı
+    box([0.36, 0.3, 0.36], [1.12, 0.15, 0.12], '#b98245'), ball(0.13, [1.12, 0.38, 0.12], '#6cb03a', 6), ball(0.11, [1.08, 0.36, 0.16], '#8bc34a', 6),
+    taper(0.12, 0.26, 0.4, [-1.1, 0.2, 0.15], '#d8c49a', 7), box([0.1, 0.04, 0.04], [-1.1, 0.4, 0.16], '#8a6a3a'),
+    // Asılı fener ve tabela
+    cyl(0.01, 0.2, [0.7, 1.28, 0.42], IRON, 4), box([0.1, 0.12, 0.1], [0.7, 1.12, 0.42], '#ffdf7a', undefined, true),
+    box([0.42, 0.18, 0.03], [-0.2, 1.22, 0.45], '#f4ead2'), box([0.3, 0.03, 0.04], [-0.2, 1.22, 0.47], '#a33a2a'),
+  ];
+});
+export const well = (): Part[] => once('well', () => {
+  const stones = Array.from({ length: 14 }, (_, i) => {
+    const a = i * (Math.PI * 2 / 14);
+    return box([0.3, 0.26, 0.22], [Math.sin(a) * 0.62, 0.15 + (i % 2) * 0.03, Math.cos(a) * 0.62], i % 3 === 0 ? '#c8c5bd' : i % 3 === 1 ? STONE : '#a29f98', [0, a, 0]);
+  });
+  const rim = Array.from({ length: 14 }, (_, i) => {
+    const a = i * (Math.PI * 2 / 14) + 0.11;
+    return box([0.3, 0.22, 0.24], [Math.sin(a) * 0.62, 0.4 + (i % 2) * 0.02, Math.cos(a) * 0.62], i % 3 === 0 ? '#d0cdc5' : '#bab7af', [0, a, 0]);
+  });
+  return [
+    cyl(0.78, 0.08, [0, 0.04, 0], '#8d8a82', 14), ...stones, ...rim, 
+    cyl(0.54, 0.05, [0, 0.545, 0], '#2f7fb8', 14), ball(0.12, [0.1, 0.52, 0.1], '#8fcdf0', 6),
+    // Yosun ve çalılık
+    ball(0.1, [0.5, 0.12, 0.45], '#4a8a3a', 5), ball(0.08, [-0.55, 0.1, 0.4], '#5a9a3a', 5), ball(0.09, [0.1, 0.1, -0.68], '#4a8a3a', 5),
+    // Direkler, kiriş ve makara
+    box([0.12, 1.45, 0.12], [-0.6, 0.98, 0], DARK_WOOD), box([0.12, 1.45, 0.12], [0.6, 0.98, 0], DARK_WOOD),
+    box([0.07, 0.07, 0.8], [-0.6, 0.4, 0], DARK_WOOD), box([0.07, 0.07, 0.8], [0.6, 0.4, 0], DARK_WOOD),
+    cyl(0.055, 1.32, [0, 1.35, 0], WOOD, 7, [0, 0, Math.PI / 2]), cyl(0.09, 0.3, [0, 1.35, 0], '#6b3f26', 8, [0, 0, Math.PI / 2]),
+    cyl(0.03, 0.34, [0.62, 1.35, 0.22], IRON, 4, [Math.PI / 2, 0, 0]), box([0.04, 0.04, 0.2], [0.68, 1.35, 0.34], IRON),
+    // Halat ve kova
+    cyl(0.012, 0.5, [0.12, 1.08, 0], '#d8c49a', 4), taper(0.14, 0.11, 0.2, [0.12, 0.74, 0], WOOD, 8), cyl(0.15, 0.02, [0.12, 0.84, 0], IRON, 8),
+    // Çatı: iki yüzlü kiremit, mahya ve saçak
+    ...textured(SURF.shingle, [gable([1.7, 0.56, 1.1], [0, 1.88, 0], '#b8493a')]), box([0.12, 0.1, 1.18], [0, 2.17, 0], '#7c2c24'),
+    box([1.72, 0.05, 0.1], [0, 1.58, 0.55], DARK_WOOD), box([1.72, 0.05, 0.1], [0, 1.58, -0.55], DARK_WOOD),
+  ];
+});
 export const cart = (): Part[] => once('cart', () => [
   box([1.0, 0.1, 0.62], [0, 0.42, 0], WOOD), box([1.0, 0.24, 0.07], [0, 0.56, 0.3], '#b37a45'), box([1.0, 0.24, 0.07], [0, 0.56, -0.3], '#b37a45'),
   ...[-0.36, 0.36].flatMap((z) => [cyl(0.28, 0.08, [-0.15, 0.28, z], DARK_WOOD, 12, [Math.PI / 2, 0, 0]), cyl(0.07, 0.1, [-0.15, 0.28, z], GOLD, 8, [Math.PI / 2, 0, 0])]),

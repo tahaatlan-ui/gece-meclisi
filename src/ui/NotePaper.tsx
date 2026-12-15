@@ -1,5 +1,4 @@
 // Ekranın köşesinde duran not kâğıdı; dokununca büyüyüp üzerine yazılır.
-import { useEffect } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { play } from '../audio/sounds';
 import { useI18n } from '../i18n';
@@ -36,13 +35,6 @@ interface Props {
 
 export function NotePaper({ value, saved, onChange, alive, day, others, onClose }: Props) {
   const { t } = useI18n();
-  // Kâğıt açılınca o günün satırı hazır olur: "Gün 3: " ve imleç hemen sonunda.
-  useEffect(() => {
-    if (!alive || day < 1 || day > 7) return;
-    const head = t.note.day.replace('{n}', String(day));
-    if (value.split('\n').some((line) => line.startsWith(head))) return;
-    onChange(`${value}${value && !value.endsWith('\n') ? '\n' : ''}${head}`);
-  }, []);
   return (
     <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />

@@ -20,7 +20,7 @@ import { ROLE_ICONS } from '../ui/roleIcons';
 import { SERIF, useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
 import { useStage } from '../three/SceneStage';
-import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, replayFrame, TRAPDOOR_AT, villageFrame } from '../three/stage';
+import { BLAST_GAP, BLAST_START, cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, replayFrame, TRAPDOOR_AT, villageFrame } from '../three/stage';
 import { windowScenes } from '../game/events';
 import { replayCues, timeline } from '../game/replay';
 
@@ -30,6 +30,15 @@ export function Game({ room }: { room: RoomStore }) {
   const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState(g.myNote);
   const [size, setSize] = useState({ width: 0, height: 0 });
+  // Oyunda yeni bir gün başlayınca notta hazır bir "Gün N: " satırı açılır (7. güne kadar); kâğıt açık olmasa da.
+  useEffect(() => {
+    if (!g.you.alive || g.day < 1 || g.day > 7) return;
+    const head = t.note.day.replace('{n}', String(g.day));
+    if (note.split('\n').some((line) => line.startsWith(head))) return;
+    const next = `${note}${note && !note.endsWith('\n') ? '\n' : ''}${head}`;
+    setNote(next);
+    room.session.current?.send({ t: 'note', text: next });
+  }, [g.day, g.you.alive]);
   const { settings } = useSettings();
   /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
   const [card, setCard] = useState<string | null>(null);
@@ -103,9 +112,27 @@ export function Game({ room }: { room: RoomStore }) {
   else if (depart.current.clip !== villageClip) depart.current.clip = '';
   const commute = depart.current.clip === villageClip;
 
+  // Sabah bombayla yıkılan evler tek tek patlar: her patlamada ses çalar, ev yıkık hâline geçer.
+  const [blasted, setBlasted] = useState({ key: '', count: 0 });
+  const blastKey = `${g.day}-${g.blasts.join()}`;
+  const blastsNow = g.phase === 'morning' && inVillage ? g.blasts : [];
+  useEffect(() => {
+    if (!blastsNow.length) return;
+    const timers = blastsNow.flatMap((_, n) => [
+      setTimeout(() => play('boom'), (BLAST_START + n * BLAST_GAP) * 1000),
+      setTimeout(() => setBlasted({ key: blastKey, count: n + 1 }), (BLAST_START + n * BLAST_GAP + 0.3) * 1000),
+    ]);
+    return () => timers.forEach(clearTimeout);
+  }, [g.phase, g.day, blastsNow.length > 0]);
+  const shown = blasted.key === blastKey ? blasted.count : 0;
+  const players = g.players.map((p) => {
+    const n = blastsNow.indexOf(p.id);
+    return n >= 0 && n < shown ? { ...p, ruined: true } : p;
+  });
+
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
-    players: g.players, you: g.you.id, night: nightTime,
+    players, you: g.you.id, night: nightTime, blasts: blastsNow,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
@@ -287,7 +314,7 @@ export function Game({ room }: { room: RoomStore }) {
       {g.phase !== 'over' && (
         <View style={styles.note}>
           {g.seen.length > 0 && <Button small label={`🔎 ${t.game.findings}`} onPress={() => setSheet('findings')} />}
-          <NoteTab written={note.length > 0} onPress={() => setSheet('note')} />
+          <NoteTab written={note.replace(/^.*?\d+:\s*$/gm, '').trim().length > 0} onPress={() => setSheet('note')} />
         </View>
       )}
 

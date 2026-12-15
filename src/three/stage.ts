@@ -183,6 +183,8 @@ export interface VillageInput {
   selected: string | null;
   /** Akşam eve / sabah meydana yürüyüş oynasın mı; yalnızca aşama yeni başladığında. */
   commute?: boolean;
+  /** Bu sabah bombayla yıkılacak evlerin sahipleri; sırayla (BLAST_GAP aralıkla) patlar. */
+  blasts?: string[];
 }
 
 /** Yerleşim ekrana göre verilir: u sağa, v yukarı (uzağa). */
@@ -245,7 +247,7 @@ function soft(x: number, z: number): number {
 }
 const rgb = (c: string) => [1, 3, 5].map((i) => parseInt(c.slice(i, i + 2), 16));
 const blend = (a: number[], b: number[], k: number) => a.map((v, i) => v + (b[i] - v) * k);
-const GRASS = [rgb('#64822a'), rgb('#7b942f')], DIRT = [rgb('#a98d66'), rgb('#bea17a')], STONE_EDGE = rgb('#8f7a5d');
+const GRASS = [rgb('#64822a'), rgb('#7b942f')], DIRT = [rgb('#b6aea1'), rgb('#a79f92')], STONE_EDGE = rgb('#7d776c');
 
 /** Noktanın doğru parçasına uzaklığı. */
 function toSegment([px, pz]: Point, [ax, az]: Point, [bx, bz]: Point): number {
@@ -261,11 +263,10 @@ function curve(a: Point, b: Point, c: Point, d: Point, steps = 8): [Point, Point
   return Array.from({ length: steps }, (_, k) => [at4(k / steps), at4((k + 1) / steps)] as [Point, Point]);
 }
 
-/**
- * Zemin tek bir renk alanıdır: çimen, patikalar ve meydan köşe renkleriyle birbirine karışır,
- * hiçbir yerde karo kenarı görünmez. Köyün içi ince, dışı seyrek örülür.
- */
-function ground(): Part[] {
+/** Yol ağı: bir noktanın en yakın yola uzaklığını verir (zemin boyanırken ve süsler yerleştirilirken kullanılır). */
+let networkCache: ((p: Point) => number) | null = null;
+function network(): (p: Point) => number {
+  if (networkCache) return networkCache;
   const flat2 = (p: Vec3): Point => [p[0], p[2]];
   const doors = Array.from({ length: LOTS }, (_, i) => flat2(lot(i).door));
   const plaza = flat2(PLAZA);
@@ -297,6 +298,17 @@ function ground(): Part[] {
     for (const [a, b] of buckets.get(bucket(p[0], p[1])) ?? []) best = Math.min(best, toSegment(p, a, b));
     return best;
   };
+  networkCache = roadAt;
+  return roadAt;
+}
+
+/**
+ * Zemin tek bir renk alanıdır: çimen, patikalar ve meydan köşe renkleriyle birbirine karışır,
+ * hiçbir yerde karo kenarı görünmez. Köyün içi ince, dışı seyrek örülür.
+ */
+function ground(): Part[] {
+  const plaza = [PLAZA[0], PLAZA[2]] as Point;
+  const roadAt = network();
   const known = new Map<string, string>(); // komşu karolar köşeleri paylaşır
   const colorAt = (x: number, z: number): string => {
     const key = `${Math.round(x * 100)}:${Math.round(z * 100)}`;
@@ -382,6 +394,29 @@ const DECOR: Deco[] = [
   [m.flowerPatch, -3.6, 2.6], [m.flowerPatch, 3.6, 2.2], [m.flowerPatch, -1.4, -6.1], [m.flowerPatch, 1.2, -6.3], [m.flowerPatch, 0, 5.4], [m.flowerPatch, 5.6, 1.6],
   [m.fence, -2.4, 5.2, 0.78], [m.fence, 2.4, 5.2, -0.78], [m.fence, -5.8, -2, -0.78], [m.fence, 5.8, -2.1, 0.78],
 ];
+/** Kuyu ve tezgâh biraz geri çekilir; her süs yolun, meydanın ve evlerin dışında kalacak şekilde kaydırılır. */
+const CLEAR = new Map<() => Part[], number>([[m.well, 1.5], [m.stall, 1.7], [m.flowerPatch, 1.0], [m.bush, 0.8], [m.cart, 1.2], [m.hay, 0.8]]);
+const PUSHED = new Set<() => Part[]>([m.well, m.stall]);
+function placeDecor(model: () => Part[], home: Vec3): Vec3 {
+  const road = network();
+  const clear = CLEAR.get(model) ?? 0.6;
+  let [x, z] = [home[0], home[2]];
+  if (PUSHED.has(model)) {
+    const d = Math.hypot(x - PLAZA[0], z - PLAZA[2]) || 1;
+    x += ((x - PLAZA[0]) / d) * 0.7; z += ((z - PLAZA[2]) / d) * 0.7;
+  }
+  const free = (px: number, pz: number) => road([px, pz]) >= clear && Math.hypot(px - PLAZA[0], pz - PLAZA[2]) > 3.6 + clear
+    && Array.from({ length: LOTS }, (_, k) => lot(k).home).every((h) => Math.hypot(px - h[0], pz - h[2]) > 2.1)
+    && Math.hypot(px - HALL[0], pz - HALL[2]) > 3.4;
+  if (free(x, z)) return [x, 0, z];
+  for (let r = 0.25; r <= 3; r += 0.25) {
+    for (let k = 0; k < 16; k++) {
+      const a = k * 0.3927, px = x + Math.sin(a) * r, pz = z + Math.cos(a) * r;
+      if (free(px, pz)) return [px, 0, pz];
+    }
+  }
+  return [x, 0, z];
+}
 const LAMPS: [number, number][] = [[-3.6, -0.6], [3.6, -4.4], [-3.6, -4.4], [3.6, -0.6], [0, -7.2], [-5.6, 3.2], [5.6, 3.2]];
 
 /** Evin kendi koordinatındaki ışık veren noktalar: [x, y, z, yarıçap, parıltı]. */
@@ -416,7 +451,7 @@ function shared(isDark: boolean) {
     if (p.dark) glows.push({ pos, radius, color, strength: strength * 0.6 });
   };
   const rigs: Rig[] = [flat('firering', m.fireRing(), PLAZA), ...(woods ??= forest())];
-  DECOR.forEach(([model, u, v, rotY = 0], i) => rigs.push(rig(`d${i}`, model(), at(u * SPREAD, v * SPREAD), { rotY })));
+  DECOR.forEach(([model, u, v, rotY = 0], i) => rigs.push(rig(`d${i}`, model(), placeDecor(model, at(u * SPREAD, v * SPREAD)), { rotY })));
   LAMPS.forEach(([u, v], i) => {
     const pos = at(u * SPREAD, v * SPREAD);
     rigs.push(rig(`lamp${i}`, m.lamp(p), pos));
@@ -522,6 +557,36 @@ const puff = (tone: string): Part[] => [
 ].map((part) => ({ ...part, glow: true }));
 const PUFF = { dark: puff('#8b7478'), light: puff('#d9cbc4') };
 
+/** Sabah patlamaları: ilki BLAST_START sn'de, sonrakiler BLAST_GAP sn arayla. */
+export const BLAST_START = 1.2, BLAST_GAP = 1.5;
+const boomFlash: Part[] = [m.ball(1.5, [0, 0, 0], '#fff2b8', 9, true), m.ball(1.0, [0, 0.1, 0], '#ffffff', 8, true)];
+const boomFire: Part[] = [m.cone(0.45, 1.3, [0, 0, 0], '#ff8a2a', 6, undefined, true), m.cone(0.3, 0.9, [0, 0.1, 0], '#ffd24a', 5, undefined, true)];
+const boomPlank: Part[] = [m.box([0.8, 0.1, 0.16], [0, 0, 0], '#3a251b'), m.box([0.3, 0.1, 0.1], [0.3, 0.05, 0], '#2b1b14')];
+
+/** Bir evin patlaması: parlama, fırlayan alevler ve tahtalar, ardından yükselen duman. */
+function boom(key: string, at: Vec3, u: number): Rig[] {
+  const out: Rig[] = [];
+  const on = u >= 0 && u < 3.2;
+  const home: Vec3 = [at[0], 1.1, at[2]];
+  out.push(rig(`${key}-flash`, boomFlash, home, { visible: on && u < 0.32, scale: (0.25 + Math.min(1, u / 0.14) * 0.75) * (1 - Math.max(0, u - 0.14) / 0.3) }));
+  for (let j = 0; j < 8; j++) {
+    const a = j * 0.785 + 0.3, r = 0.3 + Math.min(1, u / 0.7) * (1.2 + (j % 3) * 0.45);
+    out.push(rig(`${key}-fire${j}`, boomFire, [at[0] + Math.sin(a) * r, 0.5 + Math.min(1, u / 0.5) * (1.4 + (j % 2)) - Math.max(0, u - 0.5) * 0.9, at[2] + Math.cos(a) * r],
+      { visible: on && u < 1.6, scale: Math.max(0.05, 1.1 - u * 0.65) }));
+  }
+  for (let j = 0; j < 7; j++) {
+    const a = j * 0.9 + 1.1, v = 2.6 + (j % 3) * 1.2, d = (1.8 + (j % 2)) * u;
+    out.push(rig(`${key}-d${j}`, boomPlank, [at[0] + Math.sin(a) * d, Math.max(0.1, 1.1 + v * u - 4.9 * u * u), at[2] + Math.cos(a) * d],
+      { visible: on && u < 1.7, rotY: a + u * 6, tilt: u * 7 }));
+  }
+  for (let j = 0; j < 5; j++) {
+    const k = clamp((u - 0.25 - j * 0.12) / 2.4);
+    out.push(rig(`${key}-smoke${j}`, PUFF.dark, [at[0] + Math.sin(j * 2.1) * 0.7 * k, 1.2 + k * 3.4, at[2] + Math.cos(j * 2.1) * 0.7 * k],
+      { visible: on && k > 0 && k < 1, scale: 0.5 + Math.sin(k * Math.PI) * 1.5, night: PUFF.dark }));
+  }
+  return out;
+}
+
 export function villageFrame(input: VillageInput, t: number): Frame {
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 0.8, scale: 1 + Math.sin(t * 4.5) * 0.08 })];
   const labels: Frame['labels'] = [];
@@ -535,6 +600,11 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       const k = (t * 0.09 + i / 4 + c * 0.13) % 1;
       rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx - k * 0.9, 4.4 + k * 2.1, bz + k * 0.5], { scale: 0.2 + Math.sin(k * Math.PI) * 0.65, night: PUFF.dark }));
     }
+  });
+
+  (input.blasts ?? []).forEach((id, n) => {
+    const idx = input.players.findIndex((p) => p.id === id);
+    if (idx >= 0) rigs.push(...boom(`boom${n}`, lot(SEATS[idx]).home, t - BLAST_START - n * BLAST_GAP));
   });
 
   input.players.forEach((pl, i) => {
@@ -742,17 +812,21 @@ interface State {
   killer: boolean; raise: number; stab: number;
   /** Gölgenin adımları ve sağ kolu; kurbanın kolları. */
   walking: boolean; reach: number; fright: number;
+  /** Yanımdaki dikenli tuzak görünür mü; gölge ona basıp geri çekilir. */
+  trapOn: boolean; hop: number;
 }
 
 const fresh = (): State => ({
   me: HOME, meTilt: 0, meTurn: -0.45, tremble: 0, shade: OUTSIDE, shadeOn: false, vampire: false,
   cape: 0, swarm: -1, scatter: -1, bite: -1, bolt: -1, shield: -1,
   jaws: -1, plus: -1, halo: -1, blast: -1, bar: false, shake: 0, soul: -1, lightOut: false, rising: -1,
-  killer: false, raise: -1, stab: -1, walking: false, reach: 0, fright: 0,
+  killer: false, raise: -1, stab: -1, walking: false, reach: 0, fright: 0, trapOn: false, hop: 0,
 });
 
 /** Vampirin durduğu yer: kurbanın hemen arkasında, solunda. */
 const LURK: Vec3 = [-0.52, -0.04, -0.6];
+/** Penceredeki tuzak: benim yanımda, ön tarafta. */
+const TRAP_SPOT: Vec3 = [-0.4, 0, -0.45];
 
 function apply(s: State, b: Beat, p: number, running: boolean): void {
   switch (b.action) {
@@ -818,7 +892,20 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
     }
     case 'yesilArtilar': s.plus = p; if (p > 0.5) s.shadeOn = false; break;
     case 'engelle': s.bar = true; s.reach = -1.6; s.shade = mix(NEAR, [-0.15, 0, -0.5], p); break;
-    case 'tuzakKapan': s.jaws = clamp(p * 3); if (running && p > 0.3 && p < 0.7) s.shake = 0.08; break;
+    case 'tuzakKapan': {
+      // Tuzak benim yanımda durur. Gölge yaklaşıp ona basar, tuzak kapanır, gölge sıçrayıp geri çekilir.
+      s.trapOn = true;
+      const toward = smooth(p / 0.34) * (1 - smooth((p - 0.7) / 0.3));
+      if (s.shadeOn) {
+        s.shade = [LURK[0] + (TRAP_SPOT[0] + 0.02 - LURK[0]) * toward, LURK[1], LURK[2] + (TRAP_SPOT[2] - 0.12 - LURK[2]) * toward];
+        s.walking = running && (p < 0.34 || p > 0.7) && !s.vampire;
+        if (p > 0.36 && p < 0.6) s.hop = Math.sin(((p - 0.36) / 0.24) * Math.PI) * 0.45;
+      }
+      s.jaws = clamp((p - 0.34) / 0.1);
+      if (running && p > 0.34 && p < 0.62) s.shake = 0.07;
+      s.fright = p > 0.36 ? smooth((p - 0.36) * 4) * 0.7 : 0;
+      break;
+    }
     case 'kalkan':
       s.shield = p;
       // Kalkana çarpan gölge geri savrulur.
@@ -865,7 +952,7 @@ export function cutsceneFrame(events: SceneId[], character: CharacterId, isDark:
   const jitter = Math.sin(t * 70) * s.shake;
   const shiver = Math.sin(t * 46) * s.tremble;
   // Tuzak gölgeye kapanır; gölge yoksa (yakalanan sensen) sana.
-  const caught = s.shadeOn ? s.shade : HOME;
+  const caught = TRAP_SPOT;
   const gap = 1.1 - 0.75 * s.jaws;
   const biting = s.bite >= 0 && s.bite < 0.8;
   const stabbed = s.stab > 0.3;
@@ -882,22 +969,22 @@ export function cutsceneFrame(events: SceneId[], character: CharacterId, isDark:
     ...figure('me', m.figure(character), [s.me[0] + jitter + shiver, s.me[1], s.me[2]], s.meTurn,
       { legL: 0, legR: 0, armL: s.fright * (-2.3 + Math.sin(t * 17) * 0.2) + Math.sin(t * 1.6) * 0.05, armR: s.fright * (-2.3 - Math.sin(t * 15) * 0.2) - Math.sin(t * 1.6) * 0.05 },
       { scale: BIG, visible: s.me[1] > -2.2, tilt: s.meTilt }),
-    ...figure('shade', m.shadowFigure(), [s.shade[0], s.shade[1] + (s.walking ? bob(t * 6.5) : 0), s.shade[2]], s.vampire ? 0.55 : 0.8,
+    ...figure('shade', m.shadowFigure(), [s.shade[0], s.shade[1] + s.hop + (s.walking ? bob(t * 6.5) : 0), s.shade[2]], s.vampire ? 0.55 : 0.8,
       s.walking ? stride(t * 6.5, 0.8) : { legL: 0, legR: 0, armL: s.vampire ? -1.1 : 0, armR: s.vampire ? -1.1 : s.reach },
       { visible: s.shadeOn, scale: s.vampire ? BIG * 1.08 : BIG }),
     // Katilin yüzünde boş, soluk bir maske; elinde büyük bıçak.
     rig('mask', killerMask, [s.shade[0], s.shade[1] + (s.walking ? bob(t * 6.5) : 0), s.shade[2]], { rotY: 0.8, scale: BIG, visible: s.shadeOn && s.killer }),
     rig('knife', blade, knifeAt, { rotY: Math.PI / 2, tilt: s.stab >= 0 ? -0.5 + smooth((s.stab - 0.1) / 0.25) * 2.4 : -0.5, scale: 1.5, visible: s.shadeOn && s.killer }),
     rig('slash', slash, [HOME[0] - 0.25, 1.75, 0.15], { rotY: 0, scale: 0.8 + Math.max(0, s.stab - 0.25) * 1.2, visible: s.stab > 0.25 && s.stab < 0.75 }),
-    rig('fiend', fiend, s.shade, { rotY: 0.55, visible: s.shadeOn && s.vampire, scale: BIG * 1.08 }),
-    rig('capeL', capeL, s.shade, { rotY: 0.55 - (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
-    rig('capeR', capeR, s.shade, { rotY: 0.55 + (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
+    rig('fiend', fiend, [s.shade[0], s.shade[1] + s.hop, s.shade[2]], { rotY: 0.55, visible: s.shadeOn && s.vampire, scale: BIG * 1.08 }),
+    rig('capeL', capeL, [s.shade[0], s.shade[1] + s.hop, s.shade[2]], { rotY: 0.55 - (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
+    rig('capeR', capeR, [s.shade[0], s.shade[1] + s.hop, s.shade[2]], { rotY: 0.55 + (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
     rig('marks', marks, [HOME[0] - 0.16 + jitter, 1.74, 0.02], { visible: biting, scale: 0.8 + Math.sin(t * 20) * 0.2 }),
     rig('bolt', bolt, mix([s.shade[0] + 0.5, 1.55, -0.3], [HOME[0], 1.55, -0.3], clamp(s.bolt)), { visible: s.bolt >= 0 }),
     rig('muzzle', flash, [s.shade[0] + 0.55, 1.55, -0.3], { visible: s.bolt >= 0 && s.bolt < 0.3, scale: 0.22 }),
     rig('shield', shieldParts, [0.02, 1.55, -0.15], { visible: s.shield >= 0, scale: s.shield >= 0 ? 0.6 + 0.6 * smooth(s.shield * 4) + Math.sin(t * 18) * 0.03 : 1 }),
-    rig('jawA', jaw, [caught[0] + 0.05, 1.35 - gap * 0.7, -0.12], { visible: s.jaws >= 0 }),
-    rig('jawB', jaw, [caught[0] + 0.05, 1.7 + gap * 0.7, -0.12], { visible: s.jaws >= 0, rotY: Math.PI, tilt: Math.PI }),
+    rig('trap', trapWin, [TRAP_SPOT[0] + jitter, 1.0 + (s.jaws >= 0.5 ? Math.sin(clamp((s.jaws - 0.5) * 2) * Math.PI) * 0.3 : 0), TRAP_SPOT[2]],
+      { visible: s.trapOn, scale: 2.1 - 0.8 * clamp(s.jaws) }),
     rig('halo', halo, [HOME[0], 1.55 + Math.sin(t * 8) * 0.25, HOME[2] + 0.2], { visible: s.halo >= 0 }),
     rig('bar', bar, [0, 2.0, 0.34], { visible: s.bar }),
     rig('flash', flash, [0.2, 2.0, 0], { visible: s.blast >= 0 && s.blast < 0.6, scale: 0.3 + clamp(s.blast) * 2.4 }),
@@ -1041,6 +1128,11 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
 const snare: Part[] = [
   m.cyl(0.55, 0.06, [0, 0.04, 0], '#4a4550', 14), m.cyl(0.2, 0.09, [0, 0.07, 0], '#c9a86a', 10),
   ...Array.from({ length: 10 }, (_, i) => m.cone(0.09, 0.3, [Math.sin(i * 0.628) * 0.55, 0.2, Math.cos(i * 0.628) * 0.55], '#e4e7ef', 4, undefined, true)),
+];
+/** Pencerede yanımda duran dikenli tuzak: koyu demir taban, çelik dikenler. */
+const trapWin: Part[] = [
+  m.cyl(0.55, 0.07, [0, 0.03, 0], '#2f2b33', 14), m.cyl(0.2, 0.1, [0, 0.08, 0], '#c9a86a', 10),
+  ...Array.from({ length: 12 }, (_, i) => m.cone(0.085, 0.38, [Math.sin(i * 0.5236) * 0.46, 0.25, Math.cos(i * 0.5236) * 0.46], i % 2 ? '#aab0bf' : '#8a90a0', 4)),
 ];
 const blade: Part[] = [
   m.cone(0.13, 0.8, [0, 0.35, 0], '#eef1f7', 4, undefined, true), m.box([0.42, 0.09, 0.12], [0, -0.08, 0], '#e9bd5f', undefined, true),
@@ -1214,11 +1306,14 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
       fx('hammer', hammer, rightHand, { rotY, tilt: -pose.armR * 0.3 });
       fx('barred', bar, overDoor, { scale: smooth((u - 0.6) * 4) * 0.6 }, u > 0.6);
     } else if (go.deed === 'bomb') {
-      const set: Vec3 = fwd(0.8, 0.95 - smooth(u * 2.2) * 0.62);
-      fx('bomb', bombBall, set, { scale: 1.1 + (u > 0.6 ? Math.sin(t * 24) * 0.08 : 0) });
+      // Bomba elinden kapının önüne, yere bırakılır; kıvılcımlı fitil yanar.
+      const rest: Vec3 = [to[0], 0.42, to[2]];
+      const lay = smooth(u * 2.2);
+      const set: Vec3 = [rightHand[0] + (rest[0] - rightHand[0]) * lay, rightHand[1] + (rest[1] - rightHand[1]) * lay + Math.sin(lay * Math.PI) * 0.25, rightHand[2] + (rest[2] - rightHand[2]) * lay];
+      fx('bomb', bombBall, set, { scale: 1.4 + (u > 0.6 ? Math.sin(t * 24) * 0.05 : 0) });
       for (let i = 0; i < 5; i++) {
         const k = (t * 3 + i / 5) % 1;
-        fx(`fuse${i}`, star, [set[0] + Math.sin(i * 2.5) * k * 0.35, set[1] + 0.52 + k * 0.3, set[2] + Math.cos(i * 2.5) * k * 0.35], { scale: (1 - k) * 0.9 }, u > 0.45);
+        fx(`fuse${i}`, star, [set[0] + Math.sin(i * 2.5) * k * 0.35, set[1] + 0.75 + k * 0.35, set[2] + Math.cos(i * 2.5) * k * 0.35], { scale: (1 - k) * 0.9 }, u > 0.45);
       }
     } else if (go.deed === 'trap') {
       for (let i = 0; i < 4; i++) fx(`set${i}`, star, [to[0] + Math.sin(t * 5 + i * 1.57) * 0.7, 0.3 + (i % 2) * 0.2, to[2] + Math.cos(t * 5 + i * 1.57) * 0.7], { scale: 0.8 }, u > 0.4);

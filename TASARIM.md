@@ -191,3 +191,8 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Bombacı patlatınca bombalanan evler şafaktan sonra yıkık (kömürleşmiş, közlü) modelle görünür.
 - Ayarlar > Çizim hızı: Pil dostu 30 / Akıcı 60.
 - Oylama sonucu kartı (kim kime oy verdi) 10 sn gösterilir; notlarda "Gün N:" satırı otomatik.
+- Bombalı evler sabahın ilk anlarında tek tek patlar (ses + ateş/duman/tahta efekti), ardından "Çöken iskelet" yıkığına dönüşür.
+- Zemin: taş döşeli yol (kaldırım taşı deseni shader'da); kuyu, tezgâh ve çiçekler yoldan uzak durur (placeDecor); kuyu ve tezgâh biraz geri çekildi.
+- Pencere sahnesinde tuzak benim yanımda dikenli tuzak olarak durur; gölge ona basıp sıçrar ve geri çekilir.
+- Bomba bırakma: bomba elden kapının önüne yere bırakılır, fitili yanar.
+- Notlar: yeni gün başlayınca "Gün N: " satırı kâğıt açılmadan otomatik eklenir; asılınca tüm satırlar köye açılır.

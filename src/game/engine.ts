@@ -101,6 +101,8 @@ export interface GameView {
   /** Gece sonunda oynayan canlandırma: yalnızca kendi gördüklerin. */
   replay: Step[];
   seen: Clue[];
+  /** Sabah bombayla yıkılacak evler (sahibinin kimliği); köy bunları tek tek patlatır. */
+  blasts: string[];
   deaths: string[];
   votes: Record<string, string | null> | null;
   chat: ChatMessage[];
@@ -677,7 +679,7 @@ export class Game {
       bombs: me.role === 'bombaci' ? [...this.bombs] : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, character: p.character, alive: p.alive || hidden.has(p.id), online: p.online,
-        ruined: this.ruins.has(p.id) && !(this.phase === 'dawn' && this.freshRuins.has(p.id)),
+        ruined: this.ruins.has(p.id) && !((this.phase === 'dawn' || this.phase === 'morning') && this.freshRuins.has(p.id)),
         role: sees(p) ? p.role : null,
       })),
       action: targets && { kind: this.kindFor(me), targets, chosen: this.picks.get(id) ?? null, done: this.picks.has(id) },
@@ -687,6 +689,7 @@ export class Game {
       events: this.phase === 'night' || this.phase === 'reveal' ? [] : eventsFor(id, this.log),
       replay: this.phase === 'dawn' ? this.replays.get(id) ?? [] : [],
       seen: me.seen,
+      blasts: this.phase === 'morning' ? [...this.freshRuins] : [],
       deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,
       chat: this.chat.filter((m) => over || m.channel === 'village'

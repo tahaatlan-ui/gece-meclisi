@@ -37,6 +37,7 @@ export const uniforms = { uNight: { value: 0 }, uTint: { value: new Color(1, 1, 
 const DETAIL = `
 varying vec3 vAt;
 varying float vSurf;
+varying float vRoad;
 uniform float uDetail;
 float hash(vec2 p) { vec3 q = fract(vec3(p.xyx) * 0.1031); q += dot(q, q.yzx + 33.33); return fract((q.x + q.y) * q.z); }
 float noise(vec2 p) {
@@ -88,6 +89,21 @@ float detail(vec3 base) {
     /* Zemin: geniş lekeler, üstünde çim tutamları ya da toprakta çakıl. */
     vec2 p = vAt.xz;
     float wide = 0.82 + 0.36 * (noise(p * 0.55) * 0.6 + noise(p * 1.7) * 0.4);
+    if (vRoad > 0.02) {
+      /* Taş yol: şaşırtmalı kaldırım taşları, aralarında koyu derz. */
+      vec2 q = p * 3.7;
+      q.x += 0.5 * mod(floor(q.y), 2.0) + 0.18 * (hash(vec2(floor(q.y), 4.0)) - 0.5);
+      vec2 cell = floor(q);
+      vec2 f = fract(q) - 0.5 - 0.09 * vec2(hash(cell + 3.0) - 0.5, hash(cell + 11.0) - 0.5);
+      vec2 a3 = abs(f) * vec2(1.0, 1.18);
+      float rim = pow(pow(a3.x, 3.0) + pow(a3.y, 3.0), 0.3333);
+      float body = 1.0 - smoothstep(0.36, 0.47, rim);
+      float tone = 0.7 + 0.5 * hash(cell + 7.0);
+      float shine = 1.0 + 0.28 * clamp(-f.y * 1.5 - f.x * 0.5, -0.5, 0.5) * body;
+      float cobble = mix(0.42, tone * shine * (0.92 + 0.16 * noise(p * 20.0)), body);
+      float kind = mix(1.0, cobble, fine(0.17, pixel));
+      return mix(wide, kind * (0.92 + 0.12 * noise(p * 0.8)), vRoad);
+    }
     if (base.g > base.r * 1.12) {
       vec2 q = vec2(p.x * 13.0 + noise(p * 6.0) * 1.6, p.y * 7.0);
       float blade = noise(q) * 0.7 + noise(p * 24.0) * 0.3;
@@ -121,8 +137,8 @@ export const setTextures = (on: boolean) => { uniforms.uDetail.value = on ? 1 : 
 export const solidMaterial = new MeshBasicMaterial({ vertexColors: true, side: DoubleSide, toneMapped: false });
 solidMaterial.onBeforeCompile = (shader) => {
   Object.assign(shader.uniforms, uniforms);
-  shader.vertexShader = 'attribute vec3 color2;\nattribute float surf;\nuniform float uNight;\nuniform vec3 uTint;\nvarying vec3 vAt;\nvarying float vSurf;\n'
-    + shader.vertexShader.replace(/}\s*$/, '  vColor.rgb = mix(color.rgb, color2, uNight) * uTint;\n  vAt = position;\n  vSurf = surf;\n}');
+  shader.vertexShader = 'attribute vec3 color2;\nattribute float surf;\nuniform float uNight;\nuniform vec3 uTint;\nvarying vec3 vAt;\nvarying float vSurf;\nvarying float vRoad;\n'
+    + shader.vertexShader.replace(/}\s*$/, '  vColor.rgb = mix(color.rgb, color2, uNight) * uTint;\n  vAt = position;\n  vSurf = surf;\n  float hi = max(color.r, max(color.g, color.b)), lo = min(color.r, min(color.g, color.b));\n  vRoad = 1.0 - smoothstep(0.55, 0.8, (hi - lo) / max(hi, 1e-4));\n}');
   shader.fragmentShader = DETAIL + shader.fragmentShader.replace('#include <color_fragment>', '#include <color_fragment>\n  diffuseColor.rgb *= detail(diffuseColor.rgb);');
 };
 
