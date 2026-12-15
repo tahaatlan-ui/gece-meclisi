@@ -12,6 +12,8 @@ export interface HouseName {
   icon?: number;
   /** Aldığı oy. */
   votes?: number;
+  /** Gece defterindeki son sonucun işareti. */
+  mark?: string;
 }
 
 interface Props {
@@ -49,7 +51,7 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
             { backgroundColor: picked ? c.primary : c.bg, borderColor: who.mine ? c.gold : target ? c.accent : 'transparent' },
           ]}>
             <Text numberOfLines={1} style={[styles.name, { color: picked ? c.onPrimary : who.dead ? c.muted : who.mine ? c.gold : c.text }]}>
-              {who.mine ? '⌂ ' : who.dead ? '✝ ' : ''}{who.name}
+              {who.mine ? '⌂ ' : who.dead ? '✝ ' : ''}{who.name}{who.mark ? ` ${who.mark}` : ''}
             </Text>
           </View>
         );

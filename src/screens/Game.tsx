@@ -15,6 +15,7 @@ import { Button, Label, Press } from '../ui/components';
 import { ChatPanel } from '../ui/ChatPanel';
 import { NotePaper, NoteTab } from '../ui/NotePaper';
 import { RoleCard } from '../ui/RoleCard';
+import { Findings, findingSign } from '../ui/Findings';
 import { ROLE_ICONS } from '../ui/roleIcons';
 import { SERIF, useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
@@ -33,7 +34,7 @@ export function Game({ room }: { room: RoomStore }) {
   const [card, setCard] = useState<string | null>(null);
   const [credits, setCredits] = useState(false);
   const [replay, setReplay] = useState(0);
-  const [sheet, setSheet] = useState<'role' | 'note' | null>(null);
+  const [sheet, setSheet] = useState<'role' | 'note' | 'findings' | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [readChat, setReadChat] = useState(0);
   const theme = useTheme();
@@ -63,7 +64,9 @@ export function Game({ room }: { room: RoomStore }) {
     return `🏠 ${name(id)}${id === g.you.id ? ` (${t.game.you})` : ''}`;
   };
   const clue = (c: Clue) => {
-    const text = c.kind === 'vampire' ? (c.yes ? t.game.seenYes : t.game.seenNo)
+    const text = c.kind === 'went' ? t.game.wentTo : c.kind === 'failed' ? t.game.failed
+      : c.kind === 'snare' ? (c.yes ? t.game.snareYes : t.game.snareNo)
+      : c.kind === 'vampire' ? (c.yes ? t.game.seenYes : t.game.seenNo)
       : c.kind === 'trace' ? (c.yes ? t.game.traceYes : t.game.traceNo)
       : c.kind === 'visitors' ? (c.ids.length ? t.game.visitors.replace('{list}', c.ids.map(name).join(', ')) : t.game.noVisitors)
       : c.to ? t.game.trackTo.replace('{house}', name(c.to)) : t.game.trackHome;
@@ -201,9 +204,16 @@ export function Game({ room }: { room: RoomStore }) {
 
   const tally: Record<string, number> = {};
   for (const target of Object.values(g.votes ?? {})) if (target) tally[target] = (tally[target] ?? 0) + 1;
+  const marks: Record<string, string> = {};
+  for (const c of g.seen) {
+    const sign = findingSign(c);
+    if (sign) marks[c.target] = sign;
+  }
   const names = Object.fromEntries(g.players.map((p) => [p.id, {
     name: p.online ? p.name : `${p.name} ⚠`, mine: p.id === g.you.id, dead: !p.alive, votes: tally[p.id],
     icon: p.role && p.id !== g.you.id ? ROLE_ICONS[p.role] : undefined,
+    // Daha önce baktığın evler işaretli kalır (en son sonuç).
+    mark: marks[p.id],
   }]));
 
   // Kimin kime oy verdiği; geceleri vampirlerin seçimleri.
@@ -225,7 +235,7 @@ export function Game({ room }: { room: RoomStore }) {
     }
     for (const e of g.events) notices.push(t.events[e.kind]);
   }
-  if (g.phase === 'morning') notices.push(...g.seen.slice(known.current).map(clue));
+  if (g.phase === 'morning') notices.push(...g.seen.slice(known.current).filter((c) => c.kind !== 'went' && c.kind !== 'failed').map(clue));
   if (g.phase === 'hunter' && !g.action) notices.push(t.game.hunterWait);
   if (g.phase === 'over' && g.winner) notices.push(t.game.win[g.winner]);
   if (g.phase === 'night' && g.you.locked) notices.push(t.game.locked);
@@ -233,7 +243,6 @@ export function Game({ room }: { room: RoomStore }) {
   const roleLines = [
     ...(!g.you.alive ? [t.game.dead] : []),
     ...(isVampire ? [t.game.packHint] : []),
-    ...g.seen.map(clue),
     ...(g.you.vests !== null ? [t.game.vests.replace('{n}', String(g.you.vests))] : []),
     ...(g.bombs ? [`${t.game.bombs.replace('{n}', String(g.bombs.length)).replace('{need}', String(BOMBS_NEEDED))}${g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}`] : []),
   ];
@@ -265,6 +274,7 @@ export function Game({ room }: { room: RoomStore }) {
 
       {g.phase !== 'over' && (
         <View style={styles.note}>
+          {g.seen.length > 0 && <Button small label={`🔎 ${t.game.findings}`} onPress={() => setSheet('findings')} />}
           <NoteTab written={note.length > 0} onPress={() => setSheet('note')} />
         </View>
       )}
@@ -295,6 +305,7 @@ export function Game({ room }: { room: RoomStore }) {
                   : `✓ ${name(g.action.chosen)}`}
               </Label>
               {special && <Button small label={optionLabel(g.you.id)} selected={g.action.chosen === g.you.id} onPress={() => choose(g.you.id)} />}
+              {g.phase === 'vote' && <Button small label={t.game.voteSelf} selected={g.action.chosen === g.you.id} onPress={() => choose(g.you.id)} />}
               <Button small label={g.phase === 'night' ? t.game.stay : t.game.skip}
                 selected={g.action.done && g.action.chosen === null} onPress={() => choose(null)} />
             </View>
@@ -332,6 +343,10 @@ export function Game({ room }: { room: RoomStore }) {
             room.session.current?.send({ t: 'note', text });
           }} />
       )}
+      {sheet === 'findings' && (
+        <Findings onClose={() => setSheet(null)}
+          rows={[...g.seen].reverse().map((c) => ({ day: c.day, sign: findingSign(c), text: clue(c) }))} />
+      )}
       {sheet === 'role' && (
         <RoleCard role={g.you.role} goal={t.goals[ROLES[g.you.role].goal]} lines={roleLines}
           onClose={() => setSheet(null)} onLeave={() => room.leave()} />
@@ -354,7 +369,7 @@ const styles = StyleSheet.create({
   emblem: { width: 58, height: 58 },
   faded: { opacity: 0.45 },
   role: { fontSize: 13, fontWeight: '800', fontFamily: SERIF, textAlign: 'center' },
-  note: { position: 'absolute', left: 40, bottom: 14 },
+  note: { position: 'absolute', left: 40, bottom: 14, gap: 8, alignItems: 'flex-start' },
   column: { position: 'absolute', top: 8, bottom: 8, justifyContent: 'space-between' },
   stack: { gap: 6 },
   notice: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 6, fontWeight: '700', fontSize: 13, textAlign: 'center', overflow: 'hidden' },

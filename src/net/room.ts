@@ -132,7 +132,8 @@ export class Room {
           ? new Set(players.filter((p) => p.role && ROLES[p.role].team === 'vampir').map((p) => p.id))
           : new Set<string>();
         // "Hazırım" tek seçeneklidir: kendi kimliği elenmesin.
-        const choices = action.targets.filter((t) => action.kind === 'ready' || !pack.has(t));
+        // Bot kendini astırmaya çalışmaz.
+        const choices = action.targets.filter((t) => action.kind === 'ready' || (!pack.has(t) && !(action.kind === 'vote' && t === bot.id)));
         const target = choices[Math.floor(this.random() * choices.length)] ?? null;
         changed = game.act(bot.id, target, phase, day) || changed;
       }

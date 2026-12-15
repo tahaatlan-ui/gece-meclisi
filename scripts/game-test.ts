@@ -367,6 +367,21 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
   check(new Set(DEFAULT_LOOKS.map((c) => parseLook(c)!.top)).size === 12, 'hazır görünümlerin üst renkleri ayrı');
 }
 
+// Gece defteri ve asma oylamasında kendine oy.
+{
+  const t = setup({ vampir: 1, kahin: 1, tuzakci: 1, koylu: 3 });
+  const [v, s_, tz] = [t.who('vampir'), t.who('kahin'), t.who('tuzakci')];
+  const [a, b, c] = many(t.game, 'koylu');
+  t.skip(); t.act(a, b); t.act(s_, v); t.act(tz, b); t.act(v, c); t.skip();
+  const log = (id: string) => viewOf(t.game, id).seen;
+  check(log(s_)[0].kind === 'vampire' && log(s_)[0].day === 1 && log(s_)[0].target === v, 'kahin defterinde gece ve hedef var');
+  check(log(a)[0].kind === 'failed' && log(a)[0].target === b, 'tuzağa yakalanan sonuç alamadığını görüyor');
+  check(log(tz)[0].kind === 'snare' && (log(tz)[0] as { yes: boolean }).yes, 'tuzakçı kapanın çalıştığını görüyor');
+  check(log(v).length === 0, 'vampire defter tutulmuyor');
+  for (let i = 0; i < 3 && (t.game.phase as Phase) !== 'vote'; i++) t.skip();
+  check(viewOf(t.game, v).action!.targets.includes(v), 'asma oylamasında kendine oy verilebiliyor');
+}
+
 // Rol sayısı odadaki oyuncu sayısını geçemez.
 {
   const sum = (l: Lobby) => SLOTS.reduce((a, s) => a + l.mix[s], 0);

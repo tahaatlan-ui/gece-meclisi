@@ -26,12 +26,18 @@ export type Winner = 'koy' | 'vampir' | 'katil' | 'bombaci' | 'draw';
 /** Gece seçiminin ne işe yaradığı; ekran başlığı ve düğmeler için. */
 export type ActionKind = 'visit' | 'attack' | 'block' | 'trap' | 'guard' | 'bomb' | 'vest' | 'vote' | 'shot' | 'ready';
 
-/** Bilgi rollerinin gece sonuçları; yalnızca sahibine gönderilir. */
-export type Clue =
-  | { kind: 'vampire'; target: string; yes: boolean }
-  | { kind: 'trace'; target: string; yes: boolean }
-  | { kind: 'visitors'; target: string; ids: string[] }
-  | { kind: 'track'; target: string; to: string | null };
+/** Oyuncunun gece defteri: nereye gittiği ve ne öğrendiği. Yalnızca sahibine gönderilir. */
+export type Clue = { day: number; target: string } & (
+  | { kind: 'vampire'; yes: boolean }
+  | { kind: 'trace'; yes: boolean }
+  | { kind: 'visitors'; ids: string[] }
+  | { kind: 'track'; to: string | null }
+  /** Tuzakçı: kapana biri yakalandı mı. */
+  | { kind: 'snare'; yes: boolean }
+  /** Sonuç vermeyen roller: yalnızca gittiğin ev. */
+  | { kind: 'went' }
+  /** Engellendin ya da tuzağa yakalandın. */
+  | { kind: 'failed' });
 
 export interface ChatMessage {
   id: number;
@@ -437,18 +443,30 @@ export class Game {
       if (!t) continue;
       if (p.role === 'kahin') {
         const yes = isVampire(this.find(t)!) && role(t) !== 'lider';
-        p.seen.push({ kind: 'vampire', target: t, yes });
+        p.seen.push({ day: this.day, kind: 'vampire', target: t, yes });
         this.tell({ t: 'vampireCheck', actor: p.id, target: t, yes });
       }
       if (p.role === 'dedektif') {
         const yes = attacked.has(visits.get(t) ?? '');
-        p.seen.push({ kind: 'trace', target: t, yes });
+        p.seen.push({ day: this.day, kind: 'trace', target: t, yes });
         this.tell({ t: 'traceCheck', actor: p.id, target: t, yes });
       }
       if (p.role === 'gozcu') {
-        p.seen.push({ kind: 'visitors', target: t, ids: [...visits].filter(([who, house]) => house === t && who !== p.id).map(([who]) => who) });
+        p.seen.push({ day: this.day, kind: 'visitors', target: t, ids: [...visits].filter(([who, house]) => house === t && who !== p.id).map(([who]) => who) });
       }
-      if (p.role === 'izsurucu') p.seen.push({ kind: 'track', target: t, to: visits.get(t) ?? null });
+      if (p.role === 'izsurucu') p.seen.push({ day: this.day, kind: 'track', target: t, to: visits.get(t) ?? null });
+    }
+
+    // Gece defteri: bilgi rolü olmayanlar da nereye gittiğini hatırlar.
+    const informed: RoleId[] = ['kahin', 'dedektif', 'gozcu', 'izsurucu'];
+    for (const p of alive.filter((x) => !isVampire(x) && x.role !== 'hayatta')) {
+      const t = pickOf(p);
+      // Tuzakçı kendi evine de kapan kurabilir; diğerlerinde kendini seçmek bir eve gitmek değildir.
+      if (!t || (t === p.id && p.role !== 'tuzakci')) continue;
+      const day = this.day;
+      if (!able(p)) p.seen.push({ day, kind: 'failed', target: t });
+      else if (p.role === 'tuzakci') p.seen.push({ day, kind: 'snare', target: t, yes: [...caught].some((who) => visits.get(who) === t) });
+      else if (!informed.includes(p.role)) p.seen.push({ day, kind: 'went', target: t });
     }
 
     // 9) Canlandırma: herkes kendi gidişini, sonra kendisine görünen gölgeleri izler.
@@ -564,7 +582,8 @@ export class Game {
     const others = alive.filter((p) => p.id !== id).map((p) => p.id);
     if (this.phase === 'hunter') return this.hunters[0] === id ? others : null;
     if (!me.alive) return null;
-    if (this.phase === 'vote') return others;
+    // Asma oylamasında kendine de oy verebilirsin.
+    if (this.phase === 'vote') return alive.map((p) => p.id);
     if (this.phase === 'day') return [id];
     if (this.phase !== 'night' || me.lockedDay === this.day) return null;
     if (isVampire(me)) return alive.filter((p) => !isVampire(p)).map((p) => p.id);
