@@ -18,10 +18,16 @@ grep -m1 -A90 "handleHostException" tum.txt | cut -c1-400 > hata.txt
 grep -E "ReactNativeJS" tum.txt | head -60 >> hata.txt
 note kayit hata.txt
 
-# Makine adreslerini dosya ve satıra çevir
-map=$(find android -name 'index.android.bundle.map' -path '*release*' | head -1)
-echo "harita: $map" > cozum.txt
-for adres in $(grep -oE "anonymous@1:[0-9]+" hata.txt | awk '!gorulen[$0]++' | cut -d: -f2 | head -20); do
-  echo "$adres -> $(npx metro-symbolicate "$map" 1 "$adres" 2>&1 | tr '\n' ' ')" >> cozum.txt
-done
-note cozum cozum.txt
+
+foto() { # ad: ekranı küçültüp not olarak yaz
+  adb exec-out screencap -p > "$1.png"
+  convert "$1.png" -resize 800x800 -quality 55 "$1.jpg"
+  echo "::notice title=foto-$1::$(base64 -w0 "$1.jpg" | head -c 60000)"
+}
+foto menu
+python3 tani/dokun.py yaz "Your nickname" Ali
+python3 tani/dokun.py dokun "Create Room"
+sleep 12
+foto lobi
+{ echo "pid: $(adb shell pidof com.gecemeclisi.oyun)"; adb logcat -d | grep -E "FATAL|E ReactNativeJS|Fatal signal" | head -20; } > son.txt
+note son son.txt
