@@ -1,19 +1,20 @@
 export const tr = {
   appName: 'Gece Meclisi',
   tagline: 'Gece herkes susar. Meclis sabah toplanır.',
-  menu: { create: 'Oda Kur', join: 'Odaya Katıl', guide: 'Roller Rehberi', settings: 'Ayarlar', language: 'Dil' },
+  menu: { createHint: 'Bu telefon kurucu olur', joinHint: "Aynı Wi-Fi'deki odayı bul", create: 'Oda Kur', join: 'Odaya Katıl', guide: 'Roller Rehberi', settings: 'Ayarlar', language: 'Dil' },
   guide: {
     howTitle: 'Nasıl oynanır?',
     how: [
       'Aynı Wi-Fi ağında 5-12 kişi. Biri oda kurar, diğerleri katılır.',
       'Gece herkes bir eve gider; yeteneğini gittiği evde kullanır.',
       'Sabah neler olduğu duyurulur. Başına gelenleri yalnızca sen görürsün.',
-      'Gündüz tartışılır ve bir kişinin asılması için oy verilir.',
+      'Gündüz tartışılır ve oy verilir. En çok oyu alan savunma yapar; sonra asılsın mı affedilsin mi seçilir.',
       'Asılan kişinin rolü ve not defteri herkesin ekranına gelir.',
     ],
     goal: 'Kazanma: {goal}',
   },
   settings: {
+    music: 'Müzik ve ortam sesi',
     sound: 'Ses efektleri',
     animated: 'Hareketli menü arka planı',
     tips: 'Oyun ipuçları',
@@ -78,6 +79,15 @@ export const tr = {
     menu: 'Ana menü',
     hostDecides: 'Lobiye dönüşü kurucu başlatır.',
     end: 'Son',
+  },
+  tutorial: {
+    skip: 'Geç', next: 'İleri', done: 'Başla', replay: 'Anlatımı izle',
+    pages: [
+      { title: 'Köye hoş geldin', text: '5-12 kişi, aynı Wi-Fi. Biri oda kurar, diğerleri katılır. Herkesin gizli bir rolü var.' },
+      { title: 'Gece', text: 'Bir eve dokunarak seç. Seçimlerden sonra karakterinin gidişini ve seni ilgilendiren gri gölgeleri izlersin.' },
+      { title: 'Gündüz', text: 'Sabah olanlar duyurulur. Tartışın; hazır olunca "Hazırım"a bas. İstersen not defterine yaz.' },
+      { title: 'Meclis', text: 'Oy ver. En çok oyu alan kendini savunur, sonra asılsın mı affedilsin mi karar verilir.' },
+    ],
   },
   teams: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız' },
   goals: {

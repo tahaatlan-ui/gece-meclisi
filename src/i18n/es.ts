@@ -3,19 +3,20 @@ import type { Dict } from './tr';
 export const es: Dict = {
   appName: 'Consejo Nocturno',
   tagline: 'De noche todos callan. Al alba, el pueblo decide.',
-  menu: { create: 'Crear sala', join: 'Unirse a una sala', guide: 'Guía de roles', settings: 'Ajustes', language: 'Idioma' },
+  menu: { createHint: 'Este teléfono será el anfitrión', joinHint: 'Busca una sala en tu Wi-Fi', create: 'Crear sala', join: 'Unirse a una sala', guide: 'Guía de roles', settings: 'Ajustes', language: 'Idioma' },
   guide: {
     howTitle: 'Cómo se juega',
     how: [
       'De 5 a 12 personas en la misma Wi-Fi. Una crea la sala y las demás se unen.',
       'De noche cada uno va a una casa y usa allí su habilidad.',
       'Por la mañana se anuncian las noticias. Solo tú ves lo que te pasó.',
-      'De día se debate y se vota a quién ahorcar.',
+      'De día se debate y se vota. El más votado se defiende y luego se decide: ahorcar o perdonar.',
       'El rol y el cuaderno del ahorcado aparecen en la pantalla de todos.',
     ],
     goal: 'Para ganar: {goal}',
   },
   settings: {
+    music: 'Música y ambiente',
     sound: 'Efectos de sonido',
     animated: 'Fondo de menú animado',
     tips: 'Consejos de juego',
@@ -80,6 +81,15 @@ export const es: Dict = {
     menu: 'Menú principal',
     hostDecides: 'El anfitrión devuelve a todos a la sala.',
     end: 'Fin',
+  },
+  tutorial: {
+    skip: 'Saltar', next: 'Siguiente', done: 'Empezar', replay: 'Ver el tutorial',
+    pages: [
+      { title: 'Bienvenido a la aldea', text: 'De 5 a 12 jugadores en la misma Wi-Fi. Uno crea la sala y los demás entran. Cada uno tiene un rol secreto.' },
+      { title: 'Noche', text: 'Toca una casa para elegir. Después verás a tu personaje ir y las sombras grises que te afectan.' },
+      { title: 'Día', text: 'Se anuncia lo ocurrido. Debatid y pulsa "Listo" al terminar. Puedes usar tu cuaderno.' },
+      { title: 'El consejo', text: 'Vota. El más votado se defiende y luego se decide: ahorcar o perdonar.' },
+    ],
   },
   teams: { koy: 'Pueblo', vampir: 'Vampiros', tarafsiz: 'Neutral' },
   goals: {

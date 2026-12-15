@@ -87,6 +87,61 @@ SOUNDS = {
                  *[(t, tone(58, 0.2, 1.0, 20, attack=0.004)) for t in (0.55, 0.8)]), 0.8),
 }
 
+# ---- Döngüler: baştan sona kesintisiz tekrar eder ----
+
+def looped(sec, events):
+    """Süreyi aşan kuyruklar başa sarılır; döngü dikişsiz olur."""
+    size = int(sec * RATE)
+    out = [0.0] * size
+    for at, samples in events:
+        start = int(at * RATE)
+        for i, v in enumerate(samples):
+            out[(start + i) % size] += v
+    return out
+
+def wind(sec, vol):
+    """Yavaşça kabarıp inen rüzgâr; iki ucu aynı seviyede."""
+    low, out = 0.0, []
+    n = int(sec * RATE)
+    for i in range(n):
+        low += (random.uniform(-1, 1) - low) * 0.025
+        out.append(vol * low * (0.7 + 0.3 * math.sin(2 * math.pi * 2 * i / n)))
+    return out
+
+def note(semi, base=220.0):
+    return base * 2 ** (semi / 12)
+
+def music():
+    events = []
+    beat = 0.5
+    # La minör: Am - F - C - E, müzik kutusu gibi kırık akorlar
+    for bar, chord in enumerate([(0, 3, 7), (-4, 0, 3), (-9, -5, -2), (-5, -1, 2)]):
+        at = bar * 8 * beat
+        events.append((at, tone(note(chord[0] - 12), 3.9, 0.35, 0.7, attack=0.4, partials=SOFT)))
+        for i, step in enumerate((0, 1, 2, 1, 0, 2, 1, 2)):
+            events.append((at + i * beat, tone(note(chord[step] + (12 if i % 4 == 2 else 0), 440), 1.4, 0.22, 3.2, partials=((1, 1.0), (3, 0.12)))))
+    return looped(32 * beat, events)
+
+def night_air():
+    events = [(0, wind(12, 0.9))]
+    for k in range(24):  # cırcır böcekleri
+        at = k * 0.5 + (0.07 if k % 3 == 0 else 0)
+        for j in range(3):
+            events.append((at + j * 0.055, tone(4300 if k % 5 else 3900, 0.035, 0.05, 20, attack=0.006)))
+    for at in (2.3, 8.1):  # baykuş
+        events.append((at, tone(390, 0.35, 0.22, 3, attack=0.08, to=370, partials=SOFT)))
+        events.append((at + 0.5, tone(330, 0.8, 0.26, 2.2, attack=0.1, to=300, partials=SOFT)))
+    return looped(12, events)
+
+def day_air():
+    events = [(0, wind(12, 0.5))]
+    for at, base in ((0.8, 2600), (2.9, 3300), (3.3, 3300), (5.4, 2200), (7.9, 2900), (9.6, 3500), (10.0, 3100)):
+        for j in range(3):  # kuş cıvıltısı
+            events.append((at + j * 0.11, tone(base, 0.08, 0.14, 14, attack=0.01, to=base * (1.25 if j % 2 else 0.85))))
+    return looped(12, events)
+
+SOUNDS.update({'music': (music(), 0.45), 'ambient_night': (night_air(), 0.4), 'ambient_day': (day_air(), 0.35)})
+
 os.makedirs(OUT, exist_ok=True)
 for name, (samples, peak) in SOUNDS.items():
     save(name, samples, peak)

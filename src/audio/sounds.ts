@@ -22,6 +22,57 @@ const FILES: Record<SoundId, number> = {
   bite: require('../../assets/sounds/bite.wav'),
 };
 
+export type AmbienceId = 'music' | 'night' | 'day';
+const LOOPS: Record<AmbienceId, number> = {
+  music: require('../../assets/sounds/music.wav'),
+  night: require('../../assets/sounds/ambient_night.wav'),
+  day: require('../../assets/sounds/ambient_day.wav'),
+};
+
+let ambienceOn = true;
+let wanted: AmbienceId | null = null;
+let paused = false;
+let loop: { id: AmbienceId; player: AudioPlayer } | null = null;
+const loops = new Map<AmbienceId, AudioPlayer>();
+
+function syncLoop(): void {
+  const next = ambienceOn && !paused ? wanted : null;
+  if (loop && loop.id === next) return;
+  try {
+    loop?.player.pause();
+    loop = null;
+    if (!next) return;
+    let player = loops.get(next);
+    if (!player) {
+      player = createAudioPlayer(LOOPS[next]);
+      player.loop = true;
+      player.volume = 0.5;
+      loops.set(next, player);
+    }
+    player.play();
+    loop = { id: next, player };
+  } catch {
+    // ses olmadan da oynanır
+  }
+}
+
+/** Arkada dönen müzik ya da ortam sesi. */
+export function ambience(id: AmbienceId | null): void {
+  wanted = id;
+  syncLoop();
+}
+
+export function setAmbienceEnabled(on: boolean): void {
+  ambienceOn = on;
+  syncLoop();
+}
+
+/** Uygulama arka plandayken susar. */
+export function setAmbiencePaused(value: boolean): void {
+  paused = value;
+  syncLoop();
+}
+
 let enabled = true;
 const players = new Map<SoundId, AudioPlayer>();
 

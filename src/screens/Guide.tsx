@@ -4,13 +4,15 @@ import { Button, Card, Label, Title } from '../ui/components';
 
 const TEAMS: Team[] = ['koy', 'vampir', 'tarafsiz'];
 
-export function Guide({ onBack }: { onBack: () => void }) {
+export function Guide({ onBack, onTutorial }: { onBack: () => void; onTutorial: () => void }) {
   const { t } = useI18n();
   const ids = Object.keys(ROLES) as RoleId[];
   return (
     <>
       <Title>{t.menu.guide}</Title>
       <Button small label={t.ui.back} onPress={onBack} />
+
+      <Button small primary label={`▶ ${t.tutorial.replay}`} onPress={onTutorial} />
 
       <Card>
         <Label bold>{t.guide.howTitle}</Label>

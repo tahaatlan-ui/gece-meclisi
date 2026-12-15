@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { File, Paths } from 'expo-file-system';
-import { setSoundEnabled } from '../audio/sounds';
+import { setAmbienceEnabled, setSoundEnabled } from '../audio/sounds';
 import type { Lang } from '../i18n';
 
 export interface Settings {
@@ -11,14 +11,20 @@ export interface Settings {
   animatedMenu: boolean;
   /** Oyunda aşamaya göre kısa ipuçları. */
   tips: boolean;
+  /** Müzik ve ortam sesi. */
+  music: boolean;
+  /** "Nasıl oynanır" bir kez gösterildi. */
+  seenTutorial: boolean;
   name: string;
 }
 
-const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, name: '' };
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, seenTutorial: false, name: '' };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {
   settings: Settings;
+  /** Kayıtlı ayarlar okundu. */
+  loaded: boolean;
   update: (change: Partial<Settings>) => void;
 }
 
@@ -28,6 +34,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const [settings, setSettings] = useState<Settings>(DEFAULTS);
   // Dosya okunmadan yapılan değişiklikler okununca silinmesin.
   const changed = useRef<Partial<Settings>>({});
+  const [loaded, setLoaded] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
 
   useEffect(() => {
@@ -39,11 +46,14 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         setSettings({ ...DEFAULTS, ...stored, ...changed.current });
       } catch {
         // bozuk ya da okunamayan dosya: varsayılanlarla devam
+      } finally {
+        setLoaded(true);
       }
     })();
   }, []);
 
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
+  useEffect(() => setAmbienceEnabled(settings.music), [settings.music]);
 
   const update = (change: Partial<Settings>) => {
     changed.current = { ...changed.current, ...change };
@@ -62,7 +72,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
     });
   };
 
-  return <Context.Provider value={{ settings, update }}>{children}</Context.Provider>;
+  return <Context.Provider value={{ settings, loaded, update }}>{children}</Context.Provider>;
 }
 
 export function useSettings(): Store {

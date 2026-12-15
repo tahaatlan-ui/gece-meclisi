@@ -3,19 +3,20 @@ import type { Dict } from './tr';
 export const en: Dict = {
   appName: 'Crimson Village',
   tagline: 'At night, all fall silent. At dawn, the village decides.',
-  menu: { create: 'Create Room', join: 'Join Room', guide: 'Role Guide', settings: 'Settings', language: 'Language' },
+  menu: { createHint: 'This phone becomes the host', joinHint: 'Find a room on your Wi-Fi', create: 'Create Room', join: 'Join Room', guide: 'Role Guide', settings: 'Settings', language: 'Language' },
   guide: {
     howTitle: 'How to play',
     how: [
       '5-12 people on the same Wi-Fi. One creates a room, the others join.',
       'At night everyone walks to a house and uses their ability there.',
       'In the morning the news is announced. Only you see what happened to you.',
-      'By day you discuss and vote on who to hang.',
+      'By day you discuss and vote. The top suspect speaks in defence, then you choose to hang or spare.',
       'A hanged player\'s role and notebook appear on everyone\'s screen.',
     ],
     goal: 'To win: {goal}',
   },
   settings: {
+    music: 'Music and ambience',
     sound: 'Sound effects',
     animated: 'Animated menu background',
     tips: 'Game tips',
@@ -80,6 +81,15 @@ export const en: Dict = {
     menu: 'Main menu',
     hostDecides: 'The host takes everyone back to the lobby.',
     end: 'The End',
+  },
+  tutorial: {
+    skip: 'Skip', next: 'Next', done: 'Start', replay: 'Show the tutorial',
+    pages: [
+      { title: 'Welcome to the village', text: '5-12 players on the same Wi-Fi. One creates a room, the others join. Everyone has a secret role.' },
+      { title: 'Night', text: 'Tap a house to choose. Then watch your character go, and the grey shadows that concern you.' },
+      { title: 'Day', text: 'The morning news is announced. Discuss, and press "Ready" when done. Use your notebook if you like.' },
+      { title: 'The council', text: 'Vote. The top suspect speaks in defence, then you decide to hang or spare.' },
+    ],
   },
   teams: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral' },
   goals: {

@@ -1,4 +1,6 @@
-import { StyleSheet, View } from 'react-native';
+import { useEffect } from 'react';
+import { AppState, StyleSheet, View } from 'react-native';
+import { ambience, setAmbiencePaused, type AmbienceId } from './src/audio/sounds';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { I18nProvider } from './src/i18n';
@@ -13,6 +15,15 @@ import { SceneStage } from './src/three/SceneStage';
 function Root() {
   const c = useTheme();
   const room = useRoom();
+
+  // Menü ve lobide müzik; oyunda gece ve gündüz sesleri.
+  const phase = room.game?.phase;
+  const air: AmbienceId = !phase || phase === 'over' ? 'music' : phase === 'night' || phase === 'dawn' ? 'night' : 'day';
+  useEffect(() => ambience(air), [air]);
+  useEffect(() => {
+    const sub = AppState.addEventListener('change', (state) => setAmbiencePaused(state !== 'active'));
+    return () => sub.remove();
+  }, []);
 
   let screen;
   if (room.status === 'lobby' && room.game) {
