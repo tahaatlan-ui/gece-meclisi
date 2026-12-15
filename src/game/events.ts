@@ -35,9 +35,9 @@ export function eventsFor(playerId: string, log: NightLogEntry[]): NightEvent[] 
 }
 
 /** Pencere sahnesinin adı: Seri Katil'in saldırıları ayrı sahneyle oynar. */
-export type SceneId = NightEventKind | 'bladeDied' | 'bladeGuard' | 'bladeTrap' | 'bladeVest' | 'bladeGuarding';
+export type SceneId = NightEventKind | 'bladeDied' | 'bladeGuard' | 'bladeTrap' | 'bladeVest' | 'bladeGuarding' | 'bladeDoctor';
 const BLADE: Partial<Record<NightEventKind, SceneId>> = {
-  died: 'bladeDied', savedGuard: 'bladeGuard', savedTrap: 'bladeTrap', savedVest: 'bladeVest', diedGuarding: 'bladeGuarding',
+  died: 'bladeDied', savedGuard: 'bladeGuard', savedTrap: 'bladeTrap', savedVest: 'bladeVest', diedGuarding: 'bladeGuarding', savedDoctor: 'bladeDoctor',
 };
 
 /**

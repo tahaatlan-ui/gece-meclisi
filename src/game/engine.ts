@@ -402,7 +402,7 @@ export class Game {
     }
     const hit = (kind: NightEventKind, id: string, actor: string, cause: DeathCause, blade = cause === 'serialKiller') => {
       if (healed.has(id)) {
-        this.log.push({ kind: 'savedDoctor', target: id, actor: healed.get(id) });
+        this.log.push({ kind: 'savedDoctor', target: id, actor: healed.get(id), blade });
       } else {
         this.log.push({ kind, target: id, actor, blade });
         this.kill(id, cause);

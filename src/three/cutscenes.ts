@@ -35,6 +35,7 @@ const stab = b('golge', 'sapla', 1100);
 
 export const CUTSCENES: Record<SceneId, Beat[]> = {
   bladeDied: [...creep, stab, fall, b('golge', 'kac', 900), soul],
+  bladeDoctor: [...creep, stab, fall, b('golge', 'kac', 900), enter, b('golge', 'iyilestir', 1200), b('sen', 'yesilArtilar', 1800), b('sen', 'kalk', 1000)],
   bladeGuard: [...creep, b('golge', 'kalkan', 1100), b('golge', 'kac', 900)],
   bladeTrap: [...creep, b('ev', 'tuzakKapan', 1300), b('golge', 'kac', 900)],
   bladeVest: [...creep, stab, b('sen', 'yelek', 1200), b('golge', 'kac', 900)],

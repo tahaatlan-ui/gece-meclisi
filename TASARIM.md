@@ -201,3 +201,4 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Final jeneriği kendiliğinden akar, sonda durur; dokununca elle yukarı kaydırılabilir.
 - Doktor iyileştirmesi: evin çevresinde büyük yeşil artılar + yeşil halka.
 - Doktor kurtarma sahnesi: yarasalar, ısırık, yere düşüş, Doktor gölgesi, yeşil artılar/ışık, ayağa kalkış.
+- Seri Katil + Doktor: bıçak saldırısı, düşüş, Doktor gölgesi, yeşil artılar, ayağa kalkış (bladeDoctor).

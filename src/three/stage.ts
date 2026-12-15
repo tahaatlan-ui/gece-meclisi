@@ -859,7 +859,7 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
       break;
     case 'ruh': s.soul = p; break;
     case 'kapidanGir':
-      s.shadeOn = true;
+      s.shadeOn = true; s.killer = false; s.stab = -1; s.raise = -1;
       s.shade = mix(OUTSIDE, NEAR, smooth(p));
       s.walking = running;
       break;
