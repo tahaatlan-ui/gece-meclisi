@@ -9,7 +9,8 @@ import type { NightEventKind } from '../game/events';
 export type Actor = 'sen' | 'golge' | 'ev';
 
 export type Action =
-  | 'kapidanGir' | 'bicakla' | 'iyilestir' | 'yesilArtilar' | 'engelle'
+  | 'yarasalar' | 'belir' | 'isir' | 'dagil' | 'ruh'
+  | 'kapidanGir' | 'iyilestir' | 'yesilArtilar' | 'engelle'
   | 'tuzakKapan' | 'kalkan' | 'yelek' | 'patlama' | 'atesEt' | 'yereDus' | 'kac';
 
 export interface Beat {
@@ -21,26 +22,31 @@ export interface Beat {
 const b = (actor: Actor, action: Action, ms: number): Beat => ({ actor, action, ms });
 const enter = b('golge', 'kapidanGir', 1200);
 const fall = b('sen', 'yereDus', 900);
+const soul = b('sen', 'ruh', 1100);
+/** Vampir baskını: yarasalar dolar, arkanda pelerinli gölge yükselir. */
+const swarm = [b('golge', 'yarasalar', 1300), b('golge', 'belir', 1000)];
+const bite = b('golge', 'isir', 1300);
+const flee = b('golge', 'dagil', 1000);
 
 export const CUTSCENES: Record<NightEventKind, Beat[]> = {
   blocked: [enter, b('golge', 'engelle', 1500)],
-  trapped: [b('ev', 'tuzakKapan', 1200)],
+  trapped: [b('ev', 'tuzakKapan', 1300)],
   savedDoctor: [enter, b('golge', 'iyilestir', 1200), b('sen', 'yesilArtilar', 1800)],
-  savedGuard: [enter, b('golge', 'kalkan', 1000), b('golge', 'kac', 900)],
-  savedTrap: [enter, b('ev', 'tuzakKapan', 1200)],
-  savedVest: [enter, b('golge', 'bicakla', 700), b('sen', 'yelek', 1200), b('golge', 'kac', 900)],
-  died: [enter, b('golge', 'bicakla', 900), fall, b('golge', 'kac', 900)],
-  diedBlast: [b('ev', 'patlama', 1600), fall],
-  diedGuarding: [enter, b('golge', 'bicakla', 900), fall],
-  diedByGuard: [enter, b('golge', 'bicakla', 900), fall],
-  hunterShot: [enter, b('golge', 'atesEt', 800), fall],
+  savedGuard: [...swarm, b('golge', 'kalkan', 1100), flee],
+  savedTrap: [...swarm, b('ev', 'tuzakKapan', 1300), flee],
+  savedVest: [...swarm, bite, b('sen', 'yelek', 1200), flee],
+  died: [...swarm, bite, fall, flee, soul],
+  diedBlast: [b('ev', 'patlama', 1600), fall, soul],
+  diedGuarding: [...swarm, bite, fall, soul],
+  diedByGuard: [...swarm, bite, fall, soul],
+  hunterShot: [enter, b('golge', 'atesEt', 800), fall, soul],
 };
 
 /** Sahneler arasındaki boşluk (ms). Görüntü ve ses aynı değeri kullanır. */
 export const EVENT_GAP = 600;
 
 const CUES: Partial<Record<Action, SoundId>> = {
-  bicakla: 'stab', yesilArtilar: 'heal', kalkan: 'shield', yelek: 'shield',
+  yarasalar: 'wings', isir: 'bite', dagil: 'wings', yesilArtilar: 'heal', kalkan: 'shield', yelek: 'shield',
   tuzakKapan: 'trap', patlama: 'boom', atesEt: 'shot', yereDus: 'death',
 };
 

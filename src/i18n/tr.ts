@@ -142,6 +142,8 @@ export const tr = {
     server: "Oda kurulamadı. Uygulamayı kapatıp yeniden aç.",
   },
   game: {
+    packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli.',
+    noteShort: 'Notlar',
     stayed: 'Evde kalıyorsun.',
     replay: "▶ Tekrar izle",
     tapHouse: "Seçmek için bir eve dokun.",

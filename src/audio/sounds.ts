@@ -18,6 +18,8 @@ const FILES: Record<SoundId, number> = {
   shot: require('../../assets/sounds/shot.wav'),
   win: require('../../assets/sounds/win.wav'),
   lose: require('../../assets/sounds/lose.wav'),
+  wings: require('../../assets/sounds/wings.wav'),
+  bite: require('../../assets/sounds/bite.wav'),
 };
 
 let enabled = true;

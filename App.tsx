@@ -1,5 +1,6 @@
 import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
+import { NavigationBar } from 'expo-navigation-bar';
 import { I18nProvider } from './src/i18n';
 import { SettingsProvider } from './src/store/settings';
 import { useTheme } from './src/ui/theme';
@@ -25,7 +26,9 @@ function Root() {
   return (
     // Köy hazır olana kadar ekran siyahtır.
     <View style={styles.root}>
-      <StatusBar style="light" />
+      {/* Tam ekran: saat, şarj ve gezinme çubuğu gizli (kenardan kaydırınca kısa süre görünür). */}
+      <StatusBar hidden />
+      <NavigationBar hidden />
       <SceneStage />
       {screen}
     </View>

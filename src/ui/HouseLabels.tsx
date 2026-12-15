@@ -1,5 +1,5 @@
 // Evlerin üstündeki isim levhaları. Gece bir eve gitmek için levhaya ya da eve dokunulur.
-import { StyleSheet, Text, View } from 'react-native';
+import { Image, StyleSheet, Text, View } from 'react-native';
 import { project, type Frame } from '../three/stage';
 import { Press } from './components';
 import { SERIF, useTheme } from './theme';
@@ -8,6 +8,10 @@ export interface HouseName {
   name: string;
   mine?: boolean;
   dead?: boolean;
+  /** Rolünü görme hakkın varsa sembolü (vampir arkadaşın, asılan...). */
+  icon?: number;
+  /** Aldığı oy. */
+  votes?: number;
 }
 
 interface Props {
@@ -46,6 +50,7 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
             <Text numberOfLines={1} style={[styles.name, { color: picked ? c.onPrimary : who.dead ? c.muted : who.mine ? c.gold : c.text }]}>
               {who.mine ? '⌂ ' : who.dead ? '✝ ' : ''}{who.name}
             </Text>
+            {who.votes ? <Text style={[styles.votes, { backgroundColor: c.primary, color: c.onPrimary }]}>{who.votes}</Text> : null}
           </View>
         );
         return (
@@ -58,6 +63,7 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
               </Press>
             )}
             <View style={[styles.spot, { left: tag.x - WIDTH / 2, top: tag.y - 11 }]} pointerEvents="box-none">
+              {who.icon ? <Image source={who.icon} style={styles.icon} /> : null}
               {target ? <Press sound="select" label={who.name} onPress={press}>{plate}</Press> : plate}
             </View>
           </View>
@@ -68,8 +74,11 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
 }
 
 const styles = StyleSheet.create({
-  spot: { position: 'absolute', width: WIDTH, alignItems: 'center' },
-  plate: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, maxWidth: WIDTH, opacity: 0.93 },
+  // Sembol levhanın solunda durur.
+  spot: { position: 'absolute', width: WIDTH, flexDirection: 'row', justifyContent: 'center', alignItems: 'center', gap: 2 },
+  icon: { width: 22, height: 22 },
+  votes: { fontSize: 11, fontWeight: '800', borderRadius: 8, overflow: 'hidden', minWidth: 16, textAlign: 'center' },
+  plate: { borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 1, maxWidth: WIDTH - 22, opacity: 0.93, flexDirection: 'row', alignItems: 'center', gap: 4 },
   mine: { borderWidth: 2.5 },
-  name: { fontSize: 11.5, fontWeight: '700', fontFamily: SERIF },
+  name: { flexShrink: 1, fontSize: 11.5, fontWeight: '700', fontFamily: SERIF },
 });

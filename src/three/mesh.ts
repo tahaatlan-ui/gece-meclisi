@@ -288,18 +288,23 @@ export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look 
 export function halos(glows: Glow[], yaw: number, pitch: number): Soup {
   const right: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
   const up: Vec3 = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
+  const toEye: Vec3 = [Math.sin(yaw) * Math.cos(pitch), Math.sin(pitch), Math.cos(yaw) * Math.cos(pitch)];
   const soup = { pos: [] as number[], col: [] as number[] };
   const N = 14;
   for (const g of glows) {
     const c = hex(g.color);
+    // Daire zemine saplanıp düz bir kenarla kesilmesin diye kameraya doğru çekilir
+    // (dikey izdüşümde ekrandaki yeri değişmez).
+    const lift = Math.max(0, g.radius * Math.cos(pitch) - g.pos[1]) / Math.sin(Math.max(pitch, 0.35));
+    const middle = g.pos.map((v, k) => v + toEye[k] * lift) as Vec3;
     const ring = (i: number, r: number): Vec3 => {
       const a = (i / N) * Math.PI * 2;
-      return g.pos.map((v, k) => v + (right[k] * Math.cos(a) + up[k] * Math.sin(a)) * r * g.radius) as Vec3;
+      return middle.map((v, k) => v + (right[k] * Math.cos(a) + up[k] * Math.sin(a)) * r * g.radius) as Vec3;
     };
     const tone = (k: number) => c.map((v) => v * g.strength * k) as Vec3;
     const push = (p: Vec3, k: number) => { soup.pos.push(...p); soup.col.push(...tone(k)); };
     for (let i = 0; i < N; i++) {
-      push(g.pos, 1); push(ring(i, 0.5), 0.45); push(ring(i + 1, 0.5), 0.45);
+      push(middle, 1); push(ring(i, 0.5), 0.45); push(ring(i + 1, 0.5), 0.45);
       push(ring(i, 0.5), 0.45); push(ring(i, 1), 0); push(ring(i + 1, 1), 0);
       push(ring(i, 0.5), 0.45); push(ring(i + 1, 1), 0); push(ring(i + 1, 0.5), 0.45);
     }
