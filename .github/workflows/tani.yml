@@ -26,7 +26,6 @@ jobs:
           set -o pipefail
           (cd android && ./gradlew assembleRelease -PreactNativeArchitectures=x86_64 2>&1 | tee ../derleme.log)
           mkdir -p apk && cp android/app/build/outputs/apk/release/app-release.apk apk/
-          echo "::notice title=kucultme::$(grep -nE 'minifyEnabled|shrinkResources' android/app/build.gradle | tr '\n' ' ')"
       - name: Hatayı yaz
         if: failure()
         run: |
@@ -50,5 +49,5 @@ jobs:
         with:
           name: tani
           path: |
-            ekran.png
+            menu.png
             tum.txt
