@@ -1,7 +1,7 @@
 // Özelleştirme sekmesi: üstte parça sekmeleri ve rastgele tuşu, altta o parçanın seçenekleri.
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
-import { LOOK_COUNTS, LOOK_PARTS, lookCode, parseLook, randomLook, type CharacterId, type LookPart } from '../game/characters';
+import { LOOK_COUNTS, LOOK_ORDER, LOOK_PARTS, lookCode, parseLook, randomLook, type CharacterId, type LookPart } from '../game/characters';
 import { useI18n } from '../i18n';
 import { itemColor } from '../three/models';
 import { Button, Press } from './components';
@@ -9,7 +9,7 @@ import { useTheme } from './theme';
 
 /** En çok seçeneği olan parçaya göre sabit yükseklik: sekmeler arasında menü boyutu değişmez. */
 const ROW = 40; // 36 + 4 aralık
-const ROWS = Math.ceil(Math.max(...Object.values(LOOK_COUNTS)) / 4);
+const ROWS = Math.ceil(Math.max(...Object.values(LOOK_COUNTS)) / 4); // 5 satır, hepsi dolu
 
 export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: CharacterId) => void }) {
   const { t } = useI18n();
@@ -30,7 +30,7 @@ export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: C
         ))}
       </View>
       <View style={[styles.grid, { minHeight: ROWS * ROW }]}>
-        {Array.from({ length: LOOK_COUNTS[part] }, (_, i) => {
+        {LOOK_ORDER[part].map((i) => {
           const chosen = look[part] === i;
           const color = itemColor(part, i);
           return (

@@ -122,11 +122,11 @@ export const en: Dict = {
   wardrobe: {
     random: 'Random',
     tabs: { hat: 'Hat', mask: 'Mask', top: 'Top', bottom: 'Bottom', shoes: 'Shoes' },
-    hat: ['None', 'Fedora', 'Straw hat', 'Top hat', 'Wizard hat', 'Red hood', 'Green hood', 'Blue hood', 'Crown', 'Bobble hat', 'Pirate hat', 'Horned helmet', 'Flower crown', 'Chef hat', 'Cat ears', 'Bunny ears', 'Bandana', 'Big bow', 'Mushroom cap', 'Fez', 'Party hat'],
-    mask: ['None', 'Hero mask', 'Carnival mask', 'Eye patch', 'Round glasses', 'Sunglasses', 'Clown nose', 'Moustache', 'Brown beard', 'Ginger beard', 'Face scarf', 'Fox mask', 'Frog mask', 'Cat whiskers'],
-    top: ['Orange tunic', 'Forest vest', 'Smith apron', 'Tailor dress', 'Wine vest', 'Captain coat', 'Bee sweater', 'Crimson cape', 'Hunter furs', 'Teal kaftan', 'Baker apron', 'Bronze armor', 'Starry cape', 'Heart sweater', 'Striped sweater', 'Sailor', 'Royal robe', 'Pumpkin', 'Flower shirt', 'Warrior pelt'],
-    bottom: ['Brown trousers', 'Jeans', 'Wine trousers', 'Green trousers', 'Purple baggies', 'Red skirt', 'Blue skirt', 'Striped trousers', 'Teal shorts', 'Kilt', 'Cream trousers', 'Orange baggies'],
-    shoes: ['Brown boots', 'Red boots', 'Yellow boots', 'Sandals', 'Curly slippers', 'Sneakers', 'Wine shoes', 'Green boots', 'Golden shoes', 'Pink flats'],
+    hat: ['None', 'Fedora', 'Straw hat', 'Top hat', 'Wizard hat', 'Red hood', 'Green hood', 'Blue hood', 'Crown', 'Bobble hat', 'Pirate hat', 'Horned helmet', 'Flower crown', 'Chef hat', 'Cat ears', 'Bunny ears', 'Green bandana', 'Big bow', 'Mushroom cap', 'Party hat'],
+    mask: ['None', 'Hero mask', 'Carnival mask', 'Eye patch', 'Blue glasses', 'Sunglasses', 'Clown nose', 'Purple moustache', 'Brown beard', 'Ginger beard', 'Face scarf', 'Fox mask', 'Frog mask', 'Cat whiskers', 'Goblin mask', 'Moss beard', 'Green eye patch', 'Ice mask', 'Blue face scarf', 'Pink glasses'],
+    top: ['Orange tunic', 'Forest vest', 'Smith apron', 'Tailor dress', 'Wine vest', 'Captain coat', 'Bee sweater', 'Crimson cape', 'Hunter furs', 'Teal kaftan', 'Baker apron', 'Emerald armor', 'Starry cape', 'Heart sweater', 'Striped sweater', 'Sailor', 'Royal robe', 'Pumpkin', 'Flower shirt', 'Warrior pelt'],
+    bottom: ['Brown trousers', 'Jeans', 'Wine trousers', 'Green trousers', 'Purple baggies', 'Red skirt', 'Blue skirt', 'Striped trousers', 'Teal shorts', 'Kilt', 'Cream trousers', 'Orange baggies', 'Red baggies', 'Wine shorts', 'Golden skirt', 'Green shorts', 'Olive trousers', 'Navy baggies', 'Purple skirt', 'Pink trousers'],
+    shoes: ['Brown boots', 'Red boots', 'Yellow boots', 'Sandals', 'Curly slippers', 'Sneakers', 'Wine shoes', 'Green boots', 'Golden shoes', 'Pink flats', 'Red sneakers', 'Wine boots', 'Green sandals', 'Forest boots', 'Green curly slippers', 'Blue boots', 'Teal shoes', 'Blue sandals', 'Purple boots', 'Lilac shoes'],
   },
   note: {
     title: 'My notebook', hint: 'If you are hanged, the village sees this notebook with your role.', placeholder: 'Your notes...',

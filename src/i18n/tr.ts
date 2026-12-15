@@ -120,11 +120,11 @@ export const tr = {
   wardrobe: {
     random: 'Rastgele',
     tabs: { hat: 'Şapka', mask: 'Maske', top: 'Üst', bottom: 'Alt', shoes: 'Ayakkabı' },
-    hat: ['Yok', 'Fötr', 'Hasır şapka', 'Silindir', 'Büyücü külahı', 'Kırmızı kukuleta', 'Yeşil kukuleta', 'Mavi kukuleta', 'Taç', 'Ponpon bere', 'Korsan şapkası', 'Boynuzlu miğfer', 'Çiçek tacı', 'Aşçı şapkası', 'Kedi kulakları', 'Tavşan kulakları', 'Bandana', 'Kurdele', 'Mantar şapka', 'Fes', 'Parti külahı'],
-    mask: ['Yok', 'Kahraman maskesi', 'Karnaval maskesi', 'Göz bandı', 'Yuvarlak gözlük', 'Güneş gözlüğü', 'Palyaço burnu', 'Bıyık', 'Kahve sakal', 'Kızıl sakal', 'Yüz atkısı', 'Tilki maskesi', 'Kurbağa maskesi', 'Kedi bıyığı'],
-    top: ['Turuncu tunik', 'Orman yeleği', 'Demirci önlüğü', 'Terzi elbisesi', 'Bordo yelek', 'Kaptan ceketi', 'Arı kazağı', 'Kızıl pelerin', 'Avcı kürkü', 'Turkuaz kaftan', 'Fırıncı önlüğü', 'Bronz zırh', 'Yıldızlı pelerin', 'Kalpli kazak', 'Çizgili kazak', 'Denizci', 'Kraliyet', 'Balkabağı', 'Çiçekli gömlek', 'Savaşçı postu'],
-    bottom: ['Kahve pantolon', 'Kot pantolon', 'Bordo pantolon', 'Yeşil pantolon', 'Mor şalvar', 'Kırmızı etek', 'Mavi etek', 'Çizgili pantolon', 'Turkuaz şort', 'İskoç eteği', 'Krem pantolon', 'Turuncu şalvar'],
-    shoes: ['Kahve bot', 'Kırmızı çizme', 'Sarı çizme', 'Sandalet', 'Kıvrık pabuç', 'Spor ayakkabı', 'Bordo pabuç', 'Yeşil çizme', 'Altın ayakkabı', 'Pembe babet'],
+    hat: ['Yok', 'Fötr', 'Hasır şapka', 'Silindir', 'Büyücü külahı', 'Kırmızı kukuleta', 'Yeşil kukuleta', 'Mavi kukuleta', 'Taç', 'Ponpon bere', 'Korsan şapkası', 'Boynuzlu miğfer', 'Çiçek tacı', 'Aşçı şapkası', 'Kedi kulakları', 'Tavşan kulakları', 'Yeşil bandana', 'Kurdele', 'Mantar şapka', 'Parti külahı'],
+    mask: ['Yok', 'Kahraman maskesi', 'Karnaval maskesi', 'Göz bandı', 'Mavi gözlük', 'Güneş gözlüğü', 'Palyaço burnu', 'Mor bıyık', 'Kahve sakal', 'Kızıl sakal', 'Yüz atkısı', 'Tilki maskesi', 'Kurbağa maskesi', 'Kedi bıyığı', 'Goblin maskesi', 'Yosun sakal', 'Yeşil göz bandı', 'Buz maskesi', 'Mavi yüz atkısı', 'Pembe gözlük'],
+    top: ['Turuncu tunik', 'Orman yeleği', 'Demirci önlüğü', 'Terzi elbisesi', 'Bordo yelek', 'Kaptan ceketi', 'Arı kazağı', 'Kızıl pelerin', 'Avcı kürkü', 'Turkuaz kaftan', 'Fırıncı önlüğü', 'Zümrüt zırh', 'Yıldızlı pelerin', 'Kalpli kazak', 'Çizgili kazak', 'Denizci', 'Kraliyet', 'Balkabağı', 'Çiçekli gömlek', 'Savaşçı postu'],
+    bottom: ['Kahve pantolon', 'Kot pantolon', 'Bordo pantolon', 'Yeşil pantolon', 'Mor şalvar', 'Kırmızı etek', 'Mavi etek', 'Çizgili pantolon', 'Turkuaz şort', 'İskoç eteği', 'Krem pantolon', 'Turuncu şalvar', 'Kırmızı şalvar', 'Bordo şort', 'Altın etek', 'Yeşil şort', 'Zeytin pantolon', 'Lacivert şalvar', 'Mor etek', 'Pembe pantolon'],
+    shoes: ['Kahve bot', 'Kırmızı çizme', 'Sarı çizme', 'Sandalet', 'Kıvrık pabuç', 'Spor ayakkabı', 'Bordo pabuç', 'Yeşil çizme', 'Altın ayakkabı', 'Pembe babet', 'Kırmızı spor ayakkabı', 'Bordo bot', 'Yeşil sandalet', 'Orman botu', 'Yeşil kıvrık pabuç', 'Mavi çizme', 'Turkuaz pabuç', 'Mavi sandalet', 'Mor çizme', 'Eflatun pabuç'],
   },
   note: {
     title: 'Not defterim', hint: 'Asılırsan köy bu defteri rolünle birlikte görür.', placeholder: 'Notların...',

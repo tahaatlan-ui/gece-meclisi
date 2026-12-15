@@ -4,7 +4,21 @@ export type LookPart = (typeof LOOK_PARTS)[number];
 export type Look = Record<LookPart, number>;
 
 /** Her parçadaki seçenek sayısı (şapka ve maskede 0 = yok). */
-export const LOOK_COUNTS: Look = { hat: 21, mask: 14, top: 20, bottom: 12, shoes: 10 };
+export const LOOK_COUNTS: Look = { hat: 20, mask: 20, top: 20, bottom: 20, shoes: 20 };
+
+/**
+ * Seçim ekranındaki sıra (sıra numarası → kayıtlı numara). Dört sütunlu ızgarada her satır bir renk ailesidir,
+ * böylece aynı satırdaki şapka, maske, üst, alt ve ayakkabı renkçe birbirine uyar:
+ * 1 kırmızı/bordo, 2 turuncu/sarı/kahve, 3 yeşil, 4 mavi/turkuaz, 5 mor/pembe/krem.
+ * Kayıtlı numaralar değişmez; yalnızca ekrandaki yerleri bu listeye göre dizilir.
+ */
+export const LOOK_ORDER: Record<LookPart, number[]> = {
+  hat: [0, 5, 10, 18, 1, 2, 8, 11, 6, 12, 14, 16, 3, 7, 9, 19, 4, 13, 15, 17],
+  mask: [0, 3, 6, 10, 2, 8, 9, 11, 12, 14, 15, 16, 5, 4, 17, 18, 1, 13, 7, 19],
+  top: [4, 7, 10, 2, 0, 6, 8, 17, 1, 14, 19, 11, 5, 9, 15, 18, 3, 12, 13, 16],
+  bottom: [2, 5, 12, 13, 0, 7, 11, 14, 3, 9, 15, 16, 1, 6, 8, 17, 4, 10, 18, 19],
+  shoes: [1, 6, 10, 11, 0, 2, 3, 8, 7, 12, 13, 14, 5, 15, 16, 17, 4, 9, 18, 19],
+};
 
 export type CharacterId = string;
 
