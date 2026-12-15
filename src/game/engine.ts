@@ -1,5 +1,6 @@
 // Oyunun tamamı yalnızca kurucu telefonda çalışır. Diğerlerine sadece viewFor() çıktısı gider.
 import type { CharacterId } from './characters';
+import { cutsceneSeconds } from '../three/cutscenes';
 import { eventsFor, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
 import type { LobbyPlayer } from './lobby';
 import { editNote, revealedNotes, type DeathCause, type NoteLine, type Notes } from './notes';
@@ -9,7 +10,7 @@ import { ROLES, type RoleCounts, type RoleId } from './roles';
 /** Lobide seçilebilen roller. */
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
 
-export const DURATIONS = { reveal: 10_000, night: 40_000, morning: 12_000, day: 90_000, vote: 30_000, result: 10_000, hunter: 15_000 };
+export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 10_000, hunter: 15_000 };
 export const CHAT_LIMIT = 200;
 const CHAT_KEEP = 100;
 const CHAT_GAP = 700;
@@ -128,6 +129,7 @@ export class Game {
     private revealOnDeath: boolean,
     private now: () => number = Date.now,
     private random: () => number = Math.random,
+    private dayMs: number = DURATIONS.day,
   ) {
     const deck: RoleId[] = [];
     for (const id of Object.keys(counts) as RoleId[]) {
@@ -191,10 +193,10 @@ export class Game {
 
   // ---- Akış ----
 
-  private enter(phase: Phase): void {
+  private enter(phase: Phase, ms?: number): void {
     this.phase = phase;
     this.picks.clear();
-    this.endsAt = phase === 'over' ? this.now() : this.now() + DURATIONS[phase];
+    this.endsAt = phase === 'over' ? this.now() : this.now() + (ms ?? (phase === 'day' ? this.dayMs : DURATIONS[phase]));
   }
 
   private finishEarly(): void {
@@ -207,6 +209,7 @@ export class Game {
     switch (this.phase) {
       case 'reveal': return this.startNight();
       case 'night': return this.resolveNight();
+      case 'dawn': return this.enter('morning');
       case 'day': return this.enter('vote');
       case 'vote': return this.resolveVote();
       case 'hunter': return this.resolveHunter();
@@ -435,7 +438,10 @@ export class Game {
     }
 
     this.afterAnnouncement = 'day';
-    this.enter('morning');
+    // Olay varsa önce, hâlâ geceyken, herkesin animasyonu bitsin; sonra sabah duyurusu.
+    const seconds = Math.max(0, ...this.players.map((p) => cutsceneSeconds(eventsFor(p.id, this.log).map((e) => e.kind))));
+    if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 1.5) * 1000);
+    else this.enter('morning');
   }
 
   private resolveVote(): void {
@@ -459,7 +465,8 @@ export class Game {
     }
     this.lastVotes = votes;
     this.afterAnnouncement = 'night';
-    this.enter('result');
+    // Biri asılıyorsa idam sahnesi ve ardından not kartı için süre tanı.
+    this.enter('result', this.deaths.length ? 16_000 : DURATIONS.result);
   }
 
   private resolveHunter(): void {
@@ -544,10 +551,12 @@ export class Game {
     const over = this.phase === 'over';
     const targets = this.targetsFor(id);
     const sees = (p: Player) =>
-      over || p.id === id || (this.revealOnDeath && !p.alive) || (isVampire(me) && isVampire(p))
+      over || p.id === id || (this.revealOnDeath && !p.alive && !hidden.has(p.id)) || (isVampire(me) && isVampire(p))
       // Asılanın rolü her zaman notlarıyla birlikte açılır.
       || p.causes[0] === 'hanged';
     const pack = this.phase === 'night' && isVampire(me) && me.alive;
+    // Gece sonunda kimin öldüğü sabaha kadar saklanır; herkes yalnızca kendi başına geleni görür.
+    const hidden = new Set(this.phase === 'dawn' ? this.deaths.filter((d) => d !== id) : []);
 
     let votes = this.phase === 'result' ? this.lastVotes : null;
     if (this.phase === 'vote') votes = Object.fromEntries(this.picks);
@@ -570,7 +579,7 @@ export class Game {
       },
       bombs: me.role === 'bombaci' ? [...this.bombs] : null,
       players: this.players.map((p) => ({
-        id: p.id, name: p.name, character: p.character, alive: p.alive, online: p.online,
+        id: p.id, name: p.name, character: p.character, alive: p.alive || hidden.has(p.id), online: p.online,
         role: sees(p) ? p.role : null,
       })),
       action: targets && { kind: this.kindFor(me), targets, chosen: this.picks.get(id) ?? null, done: this.picks.has(id) },
@@ -579,7 +588,7 @@ export class Game {
         : null,
       events: this.phase === 'night' || this.phase === 'reveal' ? [] : eventsFor(id, this.log),
       seen: me.seen,
-      deaths: this.phase === 'night' ? [] : this.deaths,
+      deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,
       chat: this.chat.filter((m) => m.channel === 'village' || isVampire(me) && me.alive || over),
       canChat: this.channelFor(me) !== null,

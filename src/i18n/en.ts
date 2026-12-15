@@ -27,6 +27,8 @@ export const en: Dict = {
   },
   slots: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral', rastgele: 'Random' },
   lobby: {
+    day: 'Discussion time',
+    seconds: '{n} s',
     mix: 'Role mix',
     mixHint: 'Choose only the numbers; who gets which role is drawn at random.',
     total: 'Chosen: {total} / {players} players',
@@ -144,6 +146,7 @@ export const en: Dict = {
     phase: {
       reveal: "Your role",
       night: "Night",
+      dawn: 'Night',
       morning: "Morning",
       day: "Discussion",
       vote: "Vote",
@@ -153,6 +156,7 @@ export const en: Dict = {
     },
     role: "Your role",
     dead: "You are dead. You may watch but not write.",
+    dawnWait: 'The night goes on...',
     pick: { visit: 'Choose a house to visit', attack: 'Choose a house to attack', block: 'Who will you keep at home?', trap: 'Which house will you trap?', guard: 'Which house will you guard?', bomb: 'Plant a bomb or set them off', vest: 'Wear a vest?', vote: 'Who should hang?', shot: 'Who will you shoot?' },
     wearVest: 'Wear a vest',
     detonate: 'Set them all off',

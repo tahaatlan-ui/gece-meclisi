@@ -13,10 +13,10 @@ import type { RoomStore } from '../store/useRoom';
 import { Button, Card, Field, Label, Row, Title } from '../ui/components';
 import { Notebook } from '../ui/Notebook';
 import { useTheme } from '../ui/theme';
-import { cutsceneCues } from '../three/cutscenes';
+import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
 import { palette } from '../three/models';
 import { SceneView } from '../three/SceneView';
-import { cutsceneFrame, cutsceneLength, villageFrame } from '../three/stage';
+import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, TRAPDOOR_AT, villageFrame } from '../three/stage';
 
 export function Game({ room }: { room: RoomStore }) {
   const { t } = useI18n();
@@ -67,7 +67,10 @@ export function Game({ room }: { room: RoomStore }) {
     room.session.current?.send({ t: 'act', target, phase: g.phase, day: g.day });
 
   const events = g.events.map((e) => e.kind);
-  const cutscene = events.length > 0 && (announcing || g.phase === 'over');
+  // Gece sahneleri hâlâ geceyken oynar; sonradan yalnızca Avcı'nın atışı gösterilir.
+  const cutscene = events.length > 0 && (g.phase === 'dawn' || (announcing && events.includes('hunterShot')));
+  const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
+  const nightTime = g.phase === 'night' || g.phase === 'dawn';
   const walkTo = g.phase === 'night' && g.action?.done ? g.action.chosen : null;
 
   // Eve ya da karaktere dokunmak da seçim yapar. Kendi evin: evde kal.
@@ -77,14 +80,17 @@ export function Game({ room }: { room: RoomStore }) {
     else if (id === g.you.id && g.phase === 'night') choose(null);
   };
 
-  const scene = cutscene
+  const scene = hanged
+    ? (time: number) => gallowsFrame(player(hanged).character, isDark, time)
+    : cutscene
     ? (time: number) => cutsceneFrame(events, player(g.you.id).character, isDark, time)
     : (time: number) => villageFrame({
-        players: g.players, you: g.you.id, isDark, night: g.phase === 'night',
+        players: g.players, you: g.you.id, isDark, night: nightTime,
         walkTo, selected: g.action?.chosen ?? null,
       }, time);
 
-  const clip = cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${walkTo}`;
+  const clip = hanged ? `hang-${g.day}-${replay}`
+    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${walkTo}`;
 
   // Aşama değişince kısa bir işaret sesi.
   useEffect(() => {
@@ -92,27 +98,35 @@ export function Game({ room }: { room: RoomStore }) {
       : g.phase === 'morning' ? 'morning'
       : g.phase === 'vote' ? 'vote'
       : g.phase === 'over' ? (g.winnerIds.includes(g.you.id) ? 'win' : 'lose')
-      : g.phase === 'result' && g.deaths.length > 0 ? 'death'
       : null;
     if (sound) play(sound);
   }, [g.phase, g.day]);
 
   // Gece animasyonunun sesleri görüntüyle aynı anda başlar.
   useEffect(() => {
-    if (!cutscene) return;
-    const timers = cutsceneCues(events).map((c) => setTimeout(() => play(c.sound), c.at));
+    const cues = hanged
+      ? [{ at: TRAPDOOR_AT * 1000, sound: 'trap' as const }, { at: TRAPDOOR_AT * 1000 + 400, sound: 'death' as const }]
+      : cutscene ? cutsceneCues(events) : [];
+    const timers = cues.map((c) => setTimeout(() => play(c.sound), c.at));
     return () => timers.forEach(clearTimeout);
   }, [clip]);
 
   // Oyun bitince (varsa son gece animasyonundan sonra) jenerik başlar.
   useEffect(() => {
     if (g.phase !== 'over') return setCredits(false);
-    const wait = events.length > 0 ? cutsceneLength(events) * 1000 + 1500 : 2500;
-    const timer = setTimeout(() => setCredits(true), wait);
+    const timer = setTimeout(() => setCredits(true), 2500);
     return () => clearTimeout(timer);
   }, [g.phase]);
 
-  const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
+  // Not kartı idam sahnesi bitince açılır.
+  const [hangShown, setHangShown] = useState(false);
+  useEffect(() => {
+    setHangShown(false);
+    if (!hanged) return;
+    const timer = setTimeout(() => setHangShown(true), GALLOWS_SECONDS * 1000);
+    return () => clearTimeout(timer);
+  }, [hanged]);
+
   const tip = !g.you.alive ? t.tips.dead
     : g.phase === 'reveal' ? t.tips.reveal
     : g.phase === 'night' ? (g.you.locked ? t.tips.nightLocked : isVampire ? t.tips.nightVampire : t.tips.night)
@@ -143,7 +157,7 @@ export function Game({ room }: { room: RoomStore }) {
       <KeyboardAvoidingView style={styles.side} pointerEvents="box-none"
         behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
         <View style={styles.buttons} pointerEvents="box-none">
-          {cutscene && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
+          {(cutscene || hanged) && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
           <Button small label={open ? '▶' : '◀'} onPress={() => setOpen(!open)} />
         </View>
         {open && (
@@ -165,6 +179,8 @@ export function Game({ room }: { room: RoomStore }) {
             {g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}</Label>
         )}
       </Card>
+
+      {g.phase === 'dawn' && !cutscene && <Label muted>{t.game.dawnWait}</Label>}
 
       {g.events.length > 0 && (
         <Card>
@@ -266,7 +282,7 @@ export function Game({ room }: { room: RoomStore }) {
         )}
       </KeyboardAvoidingView>
 
-      {hanged && seenHang !== g.day && <HangCard game={g} player={hanged} onClose={() => setSeenHang(g.day)} />}
+      {hanged && hangShown && seenHang !== g.day && <HangCard game={g} player={hanged} onClose={() => setSeenHang(g.day)} />}
       {credits && (
         <Credits game={g} isHost={room.isHost} onMenu={() => room.leave()}
           onLobby={() => room.host.current?.backToLobby()} />

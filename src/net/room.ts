@@ -1,7 +1,7 @@
 // Kurucu telefondaki oda mantığı. Soketlerden habersizdir, bu yüzden test edilebilir.
 import { dealRoles, SLOTS, validateMix, type Slot } from '../game/deal';
 import { Game } from '../game/engine';
-import { addPlayer, createLobby, pickCharacter, removePlayer, setSlot, type Lobby } from '../game/lobby';
+import { addPlayer, createLobby, pickCharacter, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
 import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
 
 export interface Peer {
@@ -109,6 +109,12 @@ export class Room {
     this.broadcast();
   }
 
+  setDay(seconds: number): void {
+    if (this.game) return;
+    this.lobby = setDaySeconds(this.lobby, seconds);
+    this.broadcast();
+  }
+
   setReveal(revealOnDeath: boolean): void {
     if (this.game) return;
     this.lobby = { ...this.lobby, revealOnDeath };
@@ -116,9 +122,9 @@ export class Room {
   }
 
   start(): void {
-    const { players, mix, revealOnDeath } = this.lobby;
+    const { players, mix, revealOnDeath, daySeconds } = this.lobby;
     if (this.game || validateMix(mix, players.length).length) return;
-    this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now);
+    this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now, Math.random, daySeconds * 1000);
     this.broadcast();
   }
 

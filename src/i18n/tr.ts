@@ -25,6 +25,8 @@ export const tr = {
   },
   slots: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız', rastgele: 'Rastgele' },
   lobby: {
+    day: 'Tartışma süresi',
+    seconds: '{n} sn',
     mix: 'Rol dağılımı',
     mixHint: 'Yalnızca sayıları seç; kimin hangi rolü alacağı kurayla belirlenir.',
     total: 'Seçilen: {total} / {players} oyuncu',
@@ -142,6 +144,7 @@ export const tr = {
     phase: {
       reveal: "Rolün",
       night: "Gece",
+      dawn: 'Gece',
       morning: "Sabah",
       day: "Tartışma",
       vote: "Oylama",
@@ -151,6 +154,7 @@ export const tr = {
     },
     role: "Rolün",
     dead: "Öldün. İzleyebilirsin ama yazamazsın.",
+    dawnWait: 'Gece sürüyor...',
     pick: { visit: 'Gideceğin evi seç', attack: 'Saldırılacak evi seç', block: 'Kimi evde tutacaksın?', trap: 'Tuzağı hangi eve kuracaksın?', guard: 'Hangi evi bekleyeceksin?', bomb: 'Bomba koy ya da patlat', vest: 'Yelek giyecek misin?', vote: 'Kimi asalım?', shot: 'Kimi vuracaksın?' },
     wearVest: 'Yeleği giy',
     detonate: 'Hepsini patlat',
