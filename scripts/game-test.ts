@@ -55,6 +55,10 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   skip();
   check(game.phase === 'day' && game.say(d, 'selam'), 'yaşayan yazar');
   clock += 1000;
+  check(!game.say(d, '/vampirim'), 'köylü / ile yazamaz');
+  check(game.say(v, '/sessiz ol') && game.viewFor(v).chat.some((m) => m.channel === 'vampire' && m.text === 'sessiz ol')
+    && !game.viewFor(d).chat.some((m) => m.channel === 'vampire'), 'gündüz / mesajı yalnızca vampire gider');
+  clock += 1000;
   check(game.say(k, 'buradayım') && game.viewFor(k).chat.some((m) => m.channel === 'ghost')
     && !game.viewFor(d).chat.some((m) => m.channel === 'ghost'), 'hayalet sohbetini yalnızca ölüler duyar');
   skip();

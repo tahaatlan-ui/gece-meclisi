@@ -2,7 +2,7 @@ import { parseLook, type CharacterId } from '../game/characters';
 import type { GameView, Phase } from '../game/engine';
 import type { JoinError, Lobby } from '../game/lobby';
 
-export const PROTOCOL_VERSION = 12;
+export const PROTOCOL_VERSION = 13;
 export const PORT = 47800;
 export const PING_MS = 3000;
 export const TIMEOUT_MS = 10000;

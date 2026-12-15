@@ -165,7 +165,7 @@ export const es: Dict = {
   game: {
     ready: 'Listo',
     ghostChat: 'Chat de fantasmas',
-    packHint: 'Tus compañeros vampiros llevan un símbolo sobre sus casas.',
+    packHint: 'Tus compañeros vampiros llevan un símbolo sobre sus casas. En el chat diurno, un mensaje que empiece por / o : solo lo ven los vampiros.',
     noteShort: 'Notas',
     stayed: 'Te quedas en casa.',
     tapHouse: "Toca una casa para elegir.",

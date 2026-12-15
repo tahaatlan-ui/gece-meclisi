@@ -185,8 +185,14 @@ export class Game {
 
   say(id: string, raw: string): boolean {
     const p = this.find(id);
-    const text = raw.trim().slice(0, CHAT_LIMIT);
-    const channel = p && this.channelFor(p);
+    let text = raw.trim().slice(0, CHAT_LIMIT);
+    let channel = p && this.channelFor(p);
+    // Gündüz "/" ya da ":" ile başlayan mesaj yalnızca hayattaki vampirlere gider; diğerleri yazamaz.
+    if (p && channel === 'village' && /^[\/:]/.test(text)) {
+      if (!isVampire(p)) return false;
+      channel = 'vampire';
+      text = text.slice(1).trim();
+    }
     if (!p || !channel || !text || this.now() - p.lastChat < CHAT_GAP) return false;
     p.lastChat = this.now();
     this.chat.push({ id: ++this.chatId, from: id, text, channel });

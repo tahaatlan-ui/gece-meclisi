@@ -163,7 +163,7 @@ export const tr = {
   game: {
     ready: 'Hazırım',
     ghostChat: 'Hayalet sohbeti',
-    packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli.',
+    packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli. Gündüz sohbette / ya da : ile başlayan mesajı yalnızca vampirler görür.',
     noteShort: 'Notlar',
     stayed: 'Evde kalıyorsun.',
     tapHouse: "Seçmek için bir eve dokun.",

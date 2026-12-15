@@ -188,7 +188,8 @@ export function Game({ room }: { room: RoomStore }) {
   // Sohbet köyün üstüne açılır: köy ve isim levhaları yerinden oynamaz.
   // Yaşayan yalnızca o anın kanalını, ölü her şeyi (hayaletleri de) görür.
   const channel = g.phase === 'night' ? 'vampire' : 'village';
-  const heard = g.you.alive ? g.chat.filter((m) => m.channel === channel) : g.chat;
+  // Gündüz vampirler "/" ile yazdıklarını da görür (sunucu yalnızca onlara gönderir).
+  const heard = g.you.alive ? g.chat.filter((m) => m.channel === channel || (channel === 'village' && m.channel === 'vampire')) : g.chat;
   const hasChat = g.canChat || heard.length > 0;
   // Karanlık temalı telefonda oyun gece köyüyle açılır; herkesin kendi ekranı, oyunu etkilemez.
   const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
@@ -259,7 +260,7 @@ export function Game({ room }: { room: RoomStore }) {
   ];
 
   const messages = heard.slice(-30)
-    .map((m) => ({ id: m.id, name: `${m.channel === 'ghost' ? '👻 ' : ''}${name(m.from)}`, text: m.text, mine: m.from === g.you.id }));
+    .map((m) => ({ id: m.id, name: `${m.channel === 'ghost' ? '👻 ' : m.channel === 'vampire' && g.phase !== 'night' ? '🦇 ' : ''}${name(m.from)}`, text: m.text, mine: m.from === g.you.id }));
   const last = messages.length ? messages[messages.length - 1].id : 0;
   if (chatOpen && last > readChat) setReadChat(last);
 
