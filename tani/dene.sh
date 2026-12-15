@@ -14,5 +14,6 @@ sleep 40
 note durum durum.txt
 adb exec-out screencap -p > ekran.png
 adb logcat -d > tum.txt
-grep -E "FATAL|AndroidRuntime|ReactNativeJS|ReactNative:|SoLoader|UnsatisfiedLink|Fatal signal| F DEBUG|Exception" tum.txt | head -150 > hata.txt
+grep -m1 -A90 "handleHostException" tum.txt | cut -c1-400 > hata.txt
+grep -E "ReactNativeJS" tum.txt | head -60 >> hata.txt
 note kayit hata.txt
