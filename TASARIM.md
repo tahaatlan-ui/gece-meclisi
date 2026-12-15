@@ -202,3 +202,4 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Doktor iyileştirmesi: evin çevresinde büyük yeşil artılar + yeşil halka.
 - Doktor kurtarma sahnesi: yarasalar, ısırık, yere düşüş, Doktor gölgesi, yeşil artılar/ışık, ayağa kalkış.
 - Seri Katil + Doktor: bıçak saldırısı, düşüş, Doktor gölgesi, yeşil artılar, ayağa kalkış (bladeDoctor).
+- Vampir + Seri Katil aynı eve: iki saldırı sırayla oynar; Doktor varsa tek iyileştirme. Muhafız'ın vurduğu saldırgan Doktor'la kurtulursa guardDoctor sahnesi.
