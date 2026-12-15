@@ -24,7 +24,7 @@ function render(frame: Frame, dark: boolean, w: number, h: number): Uint8Array {
   const depth = new Float32Array(W * H).fill(-1e9);
   const shaded = new Uint8Array(W * H);
 
-  const draw = (pos: number[], paint: (tri: number, i: number, u: number, v: number, s: number) => void, test: boolean) => {
+  const draw = (pos: ArrayLike<number>, paint: (tri: number, i: number, u: number, v: number, s: number) => void, test: boolean) => {
     for (let t = 0; t < pos.length; t += 9) {
       const p = [0, 3, 6].map((o) => {
         const d = [pos[t + o] - target[0], pos[t + o + 1] - target[1], pos[t + o + 2] - target[2]];
@@ -68,7 +68,7 @@ function render(frame: Frame, dark: boolean, w: number, h: number): Uint8Array {
   const shine = halos(frame.scenery.glows, yaw, pitch);
   drawGlow(shine);
 
-  function drawGlow(soup: { pos: number[]; col: number[] }) {
+  function drawGlow(soup: { pos: ArrayLike<number>; col: ArrayLike<number> }) {
     for (let t = 0; t < soup.pos.length; t += 9) {
       const p = [0, 3, 6].map((o) => {
         const d = [soup.pos[t + o] - target[0], soup.pos[t + o + 1] - target[1], soup.pos[t + o + 2] - target[2]];
@@ -122,9 +122,12 @@ function png(file: string, panels: { x: number; y: number; w: number; h: number;
 const players = CHARACTER_IDS.slice(0, 12).map((character, i) => ({ id: `p${i}`, character, alive: i !== 7 }));
 // Yatay telefon oranı (yaklaşık 19,5:9), panel kapalı.
 const W = 1200, H = 554;
-const village = (dark: boolean, night = false) => render(villageFrame({
-  players, you: 'p0', isDark: dark, night, walkTo: night ? 'p4' : null, selected: night ? 'p4' : 'p1',
-}, night ? 1.3 : 1), dark, W, H);
+const village = (dark: boolean, night = false) => {
+  const f = villageFrame({
+    players, you: 'p0', night, walkTo: night ? 'p4' : null, selected: night ? 'p4' : 'p1',
+  }, night ? 1.3 : 1);
+  return render({ ...f, scenery: dark ? f.night! : f.scenery }, dark, W, H);
+};
 png('onizleme-gece.png', [{ x: 0, y: 0, w: W, h: H, data: village(true, true) }], W, H);
 png('onizleme-koy.png', [{ x: 0, y: 0, w: W, h: H, data: village(true) }, { x: 0, y: H + 12, w: W, h: H, data: village(false) }], W, H * 2 + 12);
 

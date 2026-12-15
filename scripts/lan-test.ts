@@ -52,7 +52,9 @@ async function main() {
   await wait();
   check(view().players[1].character === 'gunes', 'karakter seçimi');
 
+  host.setSlot('vampir', 0);
   host.setSlot('koy', 2);
+  host.setSlot('koy', 9);
   await wait();
   check(a.state.lobby?.mix.koy === 2, 'takım sayısı herkese gitti');
 

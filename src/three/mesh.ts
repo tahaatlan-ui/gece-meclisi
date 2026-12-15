@@ -5,9 +5,9 @@ import type { Rig } from './stage';
 
 export interface Soup {
   /** Her üçgen 9 sayı. */
-  pos: number[];
+  pos: ArrayLike<number> & Iterable<number>;
   /** Köşe başına sRGB (0-1). */
-  col: number[];
+  col: ArrayLike<number> & Iterable<number>;
 }
 
 const rx = ([x, y, z]: Vec3, a: number): Vec3 => [x, y * Math.cos(a) - z * Math.sin(a), y * Math.sin(a) + z * Math.cos(a)];
@@ -92,11 +92,6 @@ function faces(p: Part): Face[] {
 
 const turn = (v: Vec3, rot?: Vec3): Vec3 => (rot ? rx(ry(rz(v, rot[2]), rot[1]), rot[0]) : v);
 
-function place(q: Vec3, part: Part, rig: Rig): Vec3 {
-  const v = add(turn(q, part.rot), part.pos).map((x) => x * rig.scale) as Vec3;
-  return add(ry(rx(v, rig.tilt), rig.rotY), rig.pos);
-}
-
 const SUN = unit([0.2, 0.82, 0.55]);
 const VIEW = unit([1, 0.9, 1]);
 const parsed = new Map<string, Vec3>();
@@ -118,72 +113,182 @@ export interface Look {
   fog?: { color: string; amount: (x: number, z: number) => number };
 }
 
-/** Gökyüzü ışığı + güneş/ay + nokta ışıklar + yere yakın koyulaşma + sis. */
-function paint(color: string, n: Vec3, p: Vec3, look: Look, glow?: boolean): Vec3 {
-  const base = hex(color);
-  let out = base;
-  if (!glow) {
-    const sun = Math.max(0, n[0] * SUN[0] + n[1] * SUN[1] + n[2] * SUN[2]);
-    const ao = 0.76 + 0.24 * Math.min(1, Math.max(0, p[1]) / 1.1);
-    const ambient: Vec3 = look.dark ? [0.34, 0.29, 0.43] : [0.62, 0.56, 0.6];
-    const key: Vec3 = look.dark ? [0.22, 0.2, 0.3] : [0.62, 0.5, 0.34];
-    const add: Vec3 = [0, 0, 0];
-    for (const l of look.lights ?? []) {
-      const dx = l.pos[0] - p[0], dy = l.pos[1] - p[1], dz = l.pos[2] - p[2];
-      const square = dx * dx + dy * dy + dz * dz;
-      if (square >= l.radius * l.radius) continue; // çoğu ışık uzaktadır, kök almadan ele
-      const dist = Math.sqrt(square);
-      const facing = 0.45 + 0.55 * Math.max(0, (n[0] * dx + n[1] * dy + n[2] * dz) / (dist || 1));
-      const k = (1 - dist / l.radius) ** 2 * facing * (look.dark ? 1 : 0.3);
-      for (let i = 0; i < 3; i++) add[i] += l.color[i] * k;
-    }
-    out = base.map((v, i) => v * ((ambient[i] + key[i] * sun) * ao + add[i]) + add[i] * 0.04) as Vec3;
-  }
-  const f = look.fog ? look.fog.amount(p[0], p[2]) : 0;
-  const mist = f ? hex(look.fog!.color) : out;
-  return out.map((v, i) => Math.min(1, v + (mist[i] - v) * f)) as Vec3;
+/**
+ * Bir parçanın hazır hali. Telefonda hız için her parça yalnızca bir kez üçgenlere ayrılır;
+ * sonra her yerleştirmede sadece döndürülür, taşınır ve boyanır.
+ */
+interface Compiled {
+  /** Köşeler (parçanın dönüşü ve yeri uygulanmış) ve normalleri. */
+  v: Float64Array;
+  n: Float64Array;
+  /** Köşenin renk sırası. */
+  c: string[];
+  /** Üçgen köşe sıraları. */
+  tri: Uint16Array;
+  /** Parçayı saran küre. */
+  mid: Vec3;
+  radius: number;
 }
 
-export function bake(rigs: Rig[], look: Look): Soup {
-  const soup: Soup = { pos: [], col: [] };
-  for (const rig of rigs) {
-    for (const part of rig.parts) {
-      const centre = place([0, 0, 0], part, rig);
-      for (const face of faces(part)) {
-        const pts = face.pts.map((q) => place(q, part, rig));
-        let normals: Vec3[];
-        if (face.normals) {
-          normals = face.normals.map((q) => ry(rx(turn(q, part.rot), rig.tilt), rig.rotY));
-        } else {
-          // Newell yöntemiyle yüz normali.
-          let n: Vec3 = [0, 0, 0];
-          pts.forEach((a, i) => {
-            const b = pts[(i + 1) % pts.length];
-            n = add(n, [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])]);
-          });
-          n = unit(n);
-          const mid = pts.reduce(add, [0, 0, 0] as Vec3).map((x) => x / pts.length) as Vec3;
-          // Kapalı şekillerde normal dışarıya, düz yüzeylerde kameraya döner.
-          const out = part.shape === 'quad' ? VIEW : [mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2]];
-          if (n[0] * out[0] + n[1] * out[1] + n[2] * out[2] < 0) n = [-n[0], -n[1], -n[2]];
-          normals = pts.map(() => n);
+const cache = new WeakMap<Part, Compiled>();
+
+function compile(part: Part): Compiled {
+  const known = cache.get(part);
+  if (known) return known;
+  const local = (q: Vec3) => add(turn(q, part.rot), part.pos);
+  const centre = local([0, 0, 0]);
+  const v: number[] = [], n: number[] = [], c: string[] = [], tri: number[] = [];
+  for (const face of faces(part)) {
+    const pts = face.pts.map(local);
+    let normals: Vec3[];
+    if (face.normals) {
+      normals = face.normals.map((q) => turn(q, part.rot));
+    } else {
+      // Newell yöntemiyle yüz normali.
+      let sum: Vec3 = [0, 0, 0];
+      pts.forEach((a, i) => {
+        const b = pts[(i + 1) % pts.length];
+        sum = add(sum, [(a[1] - b[1]) * (a[2] + b[2]), (a[2] - b[2]) * (a[0] + b[0]), (a[0] - b[0]) * (a[1] + b[1])]);
+      });
+      let normal = unit(sum);
+      const mid = pts.reduce(add, [0, 0, 0] as Vec3).map((x) => x / pts.length) as Vec3;
+      // Kapalı şekillerde normal dışarıya, düz yüzeylerde kameraya döner.
+      const out = part.shape === 'quad' ? VIEW : [mid[0] - centre[0], mid[1] - centre[1], mid[2] - centre[2]];
+      if (normal[0] * out[0] + normal[1] * out[1] + normal[2] * out[2] < 0) normal = [-normal[0], -normal[1], -normal[2]];
+      normals = pts.map(() => normal);
+    }
+    const first = c.length;
+    pts.forEach((q, i) => {
+      v.push(q[0], q[1], q[2]);
+      n.push(normals[i][0], normals[i][1], normals[i][2]);
+      c.push(part.colors?.[i] ?? part.color);
+    });
+    for (let i = 2; i < pts.length; i++) tri.push(first, first + i - 1, first + i);
+  }
+  const mid: Vec3 = [0, 0, 0];
+  for (let i = 0; i < v.length; i++) mid[i % 3] += (v[i] * 3) / v.length;
+  let radius = 0;
+  for (let i = 0; i < v.length; i += 3) radius = Math.max(radius, Math.hypot(v[i] - mid[0], v[i + 1] - mid[1], v[i + 2] - mid[2]));
+  const out = { v: Float64Array.from(v), n: Float64Array.from(n), c, tri: Uint16Array.from(tri), mid, radius };
+  cache.set(part, out);
+  return out;
+}
+
+/** Bir köşeyi rig'in ölçek, yatma, dönüş ve yerine göre dünyaya taşır. */
+function placer(rig: Rig) {
+  const ct = Math.cos(rig.tilt), st = Math.sin(rig.tilt), cy = Math.cos(rig.rotY), sy = Math.sin(rig.rotY);
+  const [px, py, pz] = rig.pos, k = rig.scale;
+  return (src: ArrayLike<number>, i: number, out: Float64Array, o: number, direction: boolean) => {
+    const s = direction ? 1 : k;
+    const x = src[i] * s, y0 = src[i + 1] * s, z0 = src[i + 2] * s;
+    const y = y0 * ct - z0 * st, z = y0 * st + z0 * ct;
+    out[o] = x * cy + z * sy + (direction ? 0 : px);
+    out[o + 1] = y + (direction ? 0 : py);
+    out[o + 2] = -x * sy + z * cy + (direction ? 0 : pz);
+  };
+}
+
+interface Tone { ambient: Vec3; key: Vec3; strength: number; fog: Vec3 | null; amount?: (x: number, z: number) => number; }
+const tone = (look: Look): Tone => ({
+  ambient: look.dark ? [0.34, 0.29, 0.43] : [0.62, 0.56, 0.6],
+  key: look.dark ? [0.22, 0.2, 0.3] : [0.62, 0.5, 0.34],
+  strength: look.dark ? 1 : 0.3,
+  fog: look.fog ? hex(look.fog.color) : null,
+  amount: look.fog?.amount,
+});
+
+function dye(out: Float64Array, i: number, t: Tone, color: string, glow: boolean | undefined, sun: number, ao: number,
+  lr: number, lg: number, lb: number, x: number, z: number) {
+  const base = hex(color);
+  let r = base[0], g = base[1], b = base[2];
+  if (!glow) {
+    const ar = lr * t.strength, ag = lg * t.strength, ab = lb * t.strength;
+    r = r * ((t.ambient[0] + t.key[0] * sun) * ao + ar) + ar * 0.04;
+    g = g * ((t.ambient[1] + t.key[1] * sun) * ao + ag) + ag * 0.04;
+    b = b * ((t.ambient[2] + t.key[2] * sun) * ao + ab) + ab * 0.04;
+  }
+  const f = t.fog ? t.amount!(x, z) : 0;
+  if (f) { r += (t.fog![0] - r) * f; g += (t.fog![1] - g) * f; b += (t.fog![2] - b) * f; }
+  out[i] = r > 1 ? 1 : r; out[i + 1] = g > 1 ? 1 : g; out[i + 2] = b > 1 ? 1 : b;
+}
+
+/**
+ * Gökyüzü ışığı + güneş/ay + nokta ışıklar + yere yakın koyulaşma + sis.
+ * `night` verilirse aynı üçgenlerin gece renkleri de (col2) tek geçişte hesaplanır;
+ * ışık hesabı bir kez yapılır. İki rig listesi aynı şekildedir, yalnızca renkleri farklı olabilir.
+ */
+export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look }): { pos: Float32Array; col: Float32Array; col2: Float32Array } {
+  let total = 0;
+  for (const rig of rigs) for (const part of rig.parts) total += compile(part).tri.length * 3;
+  const pos = new Float32Array(total), col = new Float32Array(total);
+  const col2 = night ? new Float32Array(total) : col;
+  const first = tone(look), second = night ? tone(night.look) : first;
+  const lights = (night?.look ?? look).lights ?? [];
+  const near: Light[] = [];
+  let world = new Float64Array(3000), normal = new Float64Array(3000), paint = new Float64Array(3000), paint2 = new Float64Array(3000);
+  const mid = new Float64Array(3);
+  let o = 0;
+
+  for (let ri = 0; ri < rigs.length; ri++) {
+    const rig = rigs[ri];
+    const place = placer(rig);
+    for (let pi = 0; pi < rig.parts.length; pi++) {
+      const part = rig.parts[pi];
+      const m = compile(part);
+      const other = night ? night.rigs[ri].parts[pi] : part;
+      const m2 = other === part ? m : compile(other);
+      const size = m.v.length;
+      if (size > world.length) {
+        world = new Float64Array(size); normal = new Float64Array(size); paint = new Float64Array(size); paint2 = new Float64Array(size);
+      }
+      // Yalnızca parçaya yetişen ışıklar hesaba katılır.
+      place(m.mid, 0, mid, 0, false);
+      near.length = 0;
+      if (!part.glow || !other.glow) {
+        for (const l of lights) {
+          const dx = l.pos[0] - mid[0], dy = l.pos[1] - mid[1], dz = l.pos[2] - mid[2], reach = l.radius + m.radius * rig.scale;
+          if (dx * dx + dy * dy + dz * dz < reach * reach) near.push(l);
         }
-        const colors = pts.map((q, i) => paint(part.colors?.[i] ?? part.color, normals[i], q, look, part.glow));
-        for (let i = 2; i < pts.length; i++) {
-          soup.pos.push(...pts[0], ...pts[i - 1], ...pts[i]);
-          soup.col.push(...colors[0], ...colors[i - 1], ...colors[i]);
+      }
+      for (let i = 0; i < size; i += 3) {
+        place(m.v, i, world, i, false);
+        place(m.n, i, normal, i, true);
+        const x = world[i], y = world[i + 1], z = world[i + 2];
+        const nx = normal[i], ny = normal[i + 1], nz = normal[i + 2];
+        const sun = Math.max(0, nx * SUN[0] + ny * SUN[1] + nz * SUN[2]);
+        const ao = 0.76 + 0.24 * Math.min(1, Math.max(0, y) / 1.1);
+        let ar = 0, ag = 0, ab = 0;
+        for (let j = 0; j < near.length; j++) {
+          const l = near[j];
+          const dx = l.pos[0] - x, dy = l.pos[1] - y, dz = l.pos[2] - z;
+          const square = dx * dx + dy * dy + dz * dz;
+          if (square >= l.radius * l.radius) continue;
+          const dist = Math.sqrt(square);
+          const facing = 0.45 + 0.55 * Math.max(0, (nx * dx + ny * dy + nz * dz) / (dist || 1));
+          const q = 1 - dist / l.radius, f = q * q * facing;
+          ar += l.color[0] * f; ag += l.color[1] * f; ab += l.color[2] * f;
         }
+        dye(paint, i, first, m.c[i / 3], part.glow, sun, ao, ar, ag, ab, x, z);
+        if (night) dye(paint2, i, second, m2.c[i / 3], other.glow, sun, ao, ar, ag, ab, x, z);
+      }
+      const tri = m.tri;
+      for (let i = 0; i < tri.length; i++) {
+        const k = tri[i] * 3;
+        pos[o] = world[k]; pos[o + 1] = world[k + 1]; pos[o + 2] = world[k + 2];
+        col[o] = paint[k]; col[o + 1] = paint[k + 1]; col[o + 2] = paint[k + 2];
+        if (night) { col2[o] = paint2[k]; col2[o + 1] = paint2[k + 1]; col2[o + 2] = paint2[k + 2]; }
+        o += 3;
       }
     }
   }
-  return soup;
+  return { pos, col, col2 };
 }
 
 /** Kameraya bakan yumuşak daireler; toplamalı karışımla çizilir (kenar siyah = görünmez). */
 export function halos(glows: Glow[], yaw: number, pitch: number): Soup {
   const right: Vec3 = [Math.cos(yaw), 0, -Math.sin(yaw)];
   const up: Vec3 = [-Math.sin(yaw) * Math.sin(pitch), Math.cos(pitch), -Math.cos(yaw) * Math.sin(pitch)];
-  const soup: Soup = { pos: [], col: [] };
+  const soup = { pos: [] as number[], col: [] as number[] };
   const N = 14;
   for (const g of glows) {
     const c = hex(g.color);
@@ -224,15 +329,24 @@ function hull(points: [number, number][]): [number, number][] {
 /** Her parçanın yere düşen gölgesi (düz üçgenler). Küçük ve yerdeki parçalar atlanır. */
 export function shadows(rigs: Rig[]): number[] {
   const out: number[] = [];
+  const q = new Float64Array(3);
   for (const rig of rigs) {
     if (rig.flat) continue;
+    const place = placer(rig);
     for (const part of rig.parts) {
       if (Math.max(...part.size.slice(0, 3)) < 0.2) continue;
-      const pts = faces(part).flatMap((f) => f.pts).map((q) => place(q, part, rig));
-      if (Math.max(...pts.map((q) => q[1])) < 0.25) continue;
-      const poly = hull(pts.map((q) => [q[0] + CAST[0] * q[1], q[2] + CAST[1] * q[1]] as [number, number]));
+      const m = compile(part);
+      const points: [number, number][] = [];
+      let top = -Infinity;
+      for (let i = 0; i < m.v.length; i += 3) {
+        place(m.v, i, q, 0, false);
+        if (q[1] > top) top = q[1];
+        points.push([q[0] + CAST[0] * q[1], q[2] + CAST[1] * q[1]]);
+      }
+      if (top < 0.25) continue;
+      const poly = hull(points);
       for (let i = 2; i < poly.length; i++) {
-        for (const q of [poly[0], poly[i - 1], poly[i]]) out.push(q[0], SHADOW_Y, q[1]);
+        for (const p of [poly[0], poly[i - 1], poly[i]]) out.push(p[0], SHADOW_Y, p[1]);
       }
     }
   }

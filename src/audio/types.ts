@@ -1,3 +1,3 @@
 export type SoundId =
-  | 'tap' | 'night' | 'morning' | 'vote' | 'death' | 'stab' | 'heal'
+  | 'tap' | 'select' | 'drum' | 'toll' | 'night' | 'morning' | 'vote' | 'death' | 'stab' | 'heal'
   | 'shield' | 'trap' | 'boom' | 'shot' | 'win' | 'lose';

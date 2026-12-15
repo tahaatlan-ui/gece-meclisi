@@ -1,3 +1,4 @@
+import { StyleSheet, View } from 'react-native';
 import { StatusBar } from 'expo-status-bar';
 import { I18nProvider } from './src/i18n';
 import { SettingsProvider } from './src/store/settings';
@@ -6,6 +7,7 @@ import { useRoom } from './src/store/useRoom';
 import { Menu } from './src/screens/Menu';
 import { Lobby } from './src/screens/Lobby';
 import { Game } from './src/screens/Game';
+import { SceneStage } from './src/three/SceneStage';
 
 function Root() {
   const c = useTheme();
@@ -21,12 +23,16 @@ function Root() {
   }
 
   return (
-    <>
-      <StatusBar style={c.isDark ? 'light' : 'dark'} />
+    // Köy hazır olana kadar ekran siyahtır.
+    <View style={styles.root}>
+      <StatusBar style="light" />
+      <SceneStage />
       {screen}
-    </>
+    </View>
   );
 }
+
+const styles = StyleSheet.create({ root: { flex: 1, backgroundColor: '#000' } });
 
 export default function App() {
   return (

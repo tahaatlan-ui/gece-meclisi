@@ -23,8 +23,10 @@ export interface Lobby {
 
 export type JoinError = 'full' | 'name';
 
+const total = (mix: Mix) => SLOTS.reduce((sum, s) => sum + mix[s], 0);
+
 export function createLobby(): Lobby {
-  return { players: [], mix: { koy: 4, vampir: 1, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true, daySeconds: 90 };
+  return { players: [], mix: { koy: 0, vampir: 0, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true, daySeconds: 90 };
 }
 
 export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boolean): Lobby | JoinError {
@@ -33,33 +35,37 @@ export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boo
   const taken = lobby.players.some((p) => p.name.toLowerCase() === name.toLowerCase());
   if (!name || taken) return 'name';
   const character = CHARACTER_IDS.find((c) => !lobby.players.some((p) => p.character === c))!;
-  return { ...lobby, players: [...lobby.players, { id, name, character, isHost }] };
+  // Dağılım doluysa yeni gelene de rol ayrılır: ilki vampir, sonrakiler köy.
+  const full = total(lobby.mix) === lobby.players.length;
+  const slot: Slot = lobby.mix.vampir === 0 ? 'vampir' : 'koy';
+  const mix = full ? { ...lobby.mix, [slot]: Math.min(SLOT_MAX[slot], lobby.mix[slot] + 1) } : lobby.mix;
+  return { ...lobby, mix, players: [...lobby.players, { id, name, character, isHost }] };
 }
 
-/** Deneme botu ekler; rol sayıları yetmiyorsa açığı köylü tarafı kapatır. */
+/** Deneme botu ekler. */
 export function addBot(lobby: Lobby, id: string): Lobby {
   if (lobby.players.length >= MAX_PLAYERS) return lobby;
   let number = 1;
   let next = addPlayer(lobby, id, `Bot ${number}`, false);
   while (next === 'name') next = addPlayer(lobby, id, `Bot ${++number}`, false);
   if (typeof next === 'string') return lobby;
-  const total = SLOTS.reduce((sum, s) => sum + next.mix[s], 0);
-  const mix = total < next.players.length ? { ...next.mix, koy: Math.min(SLOT_MAX.koy, next.mix.koy + next.players.length - total) } : next.mix;
-  return { ...next, mix, players: next.players.map((p) => (p.id === id ? { ...p, bot: true } : p)) };
+  return { ...next, players: next.players.map((p) => (p.id === id ? { ...p, bot: true } : p)) };
 }
 
-/** Son eklenen botu çıkarır; rol sayısı artık fazlaysa köylü tarafını azaltır. */
+/** Son eklenen botu çıkarır. */
 export function removeBot(lobby: Lobby): Lobby {
   const bot = [...lobby.players].reverse().find((p) => p.bot);
-  if (!bot) return lobby;
-  const next = removePlayer(lobby, bot.id);
-  const total = SLOTS.reduce((sum, s) => sum + next.mix[s], 0);
-  const mix = total > next.players.length && next.mix.koy > 0 ? { ...next.mix, koy: next.mix.koy - 1 } : next.mix;
-  return { ...next, mix };
+  return bot ? removePlayer(lobby, bot.id) : lobby;
 }
 
 export function removePlayer(lobby: Lobby, id: string): Lobby {
-  return { ...lobby, players: lobby.players.filter((p) => p.id !== id) };
+  const players = lobby.players.filter((p) => p.id !== id);
+  // Rol sayısı kalan oyuncudan fazla olamaz.
+  const mix = { ...lobby.mix };
+  for (const slot of ['koy', 'rastgele', 'tarafsiz', 'vampir'] as Slot[]) {
+    mix[slot] -= Math.max(0, Math.min(mix[slot], total(mix) - players.length));
+  }
+  return { ...lobby, mix, players };
 }
 
 /** Başkasının seçtiği karakter alınamaz. */
@@ -68,8 +74,10 @@ export function pickCharacter(lobby: Lobby, id: string, character: CharacterId):
   return { ...lobby, players: lobby.players.map((p) => (p.id === id ? { ...p, character } : p)) };
 }
 
+/** Toplam rol sayısı odadaki oyuncu sayısını geçemez. */
 export function setSlot(lobby: Lobby, slot: Slot, count: number): Lobby {
-  const n = Math.max(0, Math.min(SLOT_MAX[slot], Math.trunc(count)));
+  const room = lobby.players.length - (total(lobby.mix) - lobby.mix[slot]);
+  const n = Math.max(0, Math.min(SLOT_MAX[slot], room, Math.trunc(count)));
   return { ...lobby, mix: { ...lobby.mix, [slot]: n } };
 }
 

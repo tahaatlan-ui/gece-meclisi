@@ -25,6 +25,7 @@ export const tr = {
   },
   slots: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız', rastgele: 'Rastgele' },
   lobby: {
+    rules: 'Kurallar',
     addBot: '+ Bot ekle',
     removeBot: '− Bot çıkar',
     botHint: 'Botlar oyunu tek başına denemen için: rastgele seçim yapar, sohbet etmez.',
@@ -40,11 +41,11 @@ export const tr = {
     title: 'İpucu',
     lobby: 'Arkadaşların aynı Wi-Fi\'de olsun. Kurucunun QR kodunu okutarak da katılabilirler.',
     reveal: 'Rolünü kimseye gösterme. Aşağıda ne yaptığını ve nasıl kazandığını okuyabilirsin.',
-    night: 'Bir eve dokun ya da listeden seç. Yeteneğin gittiğin evde işler.',
+    night: 'Bir eve ya da üstündeki isme dokun. Yeteneğin gittiğin evde işler.',
     nightVampire: 'Diğer vampirlerin seçimini görüyorsun. Fısıltı bölümünden anlaşın.',
     nightLocked: 'Bu gece beklemekten başka çaren yok.',
     morning: 'Başına gelenleri yalnızca sen görürsün. Söyleyip söylememek sana kalmış.',
-    day: 'Konuş, soru sor, çelişkileri yakala. Şüphelerini not defterine kişi kişi yazabilirsin.',
+    day: 'Konuş, soru sor, çelişkileri yakala. Şüphelerini not defterine yazabilirsin.',
     vote: 'En çok oyu alan asılır; eşitlikte kimse asılmaz. Asılanın rolü ve notları herkese açılır.',
     dead: 'Artık oy veremezsin; olanları izle. Oyun sonunda her şey açıklanacak.',
   },
@@ -108,8 +109,8 @@ export const tr = {
     lal: 'Mürekkepçi Lal', yaman: 'Çoban Yaman', ayaz: 'Camcı Ayaz', gunes: 'Fırıncı Güneş',
   },
   note: {
-    title: 'Not defterim', hint: 'Asılırsan köy bu notları rolünle birlikte görür.', placeholder: 'Genel notların...',
-    about: '{name} hakkında...', general: 'Genel', hanged: '{name} asıldı', none: 'Not bırakmamış.',
+    title: 'Not defterim', hint: 'Asılırsan köy bu defteri rolünle birlikte görür.', placeholder: 'Notların...',
+    hanged: '{name} asıldı', none: 'Not bırakmamış.',
   },
   ui: {
     nickname: "Takma adın",
@@ -141,6 +142,7 @@ export const tr = {
     server: "Oda kurulamadı. Uygulamayı kapatıp yeniden aç.",
   },
   game: {
+    stayed: 'Evde kalıyorsun.',
     replay: "▶ Tekrar izle",
     tapHouse: "Seçmek için bir eve dokun.",
     day: "{n}. gün",

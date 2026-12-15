@@ -27,6 +27,7 @@ export const en: Dict = {
   },
   slots: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral', rastgele: 'Random' },
   lobby: {
+    rules: 'Rules',
     addBot: '+ Add bot',
     removeBot: '− Remove bot',
     botHint: 'Bots let you try the game alone: they choose at random and do not chat.',
@@ -42,11 +43,11 @@ export const en: Dict = {
     title: 'Tip',
     lobby: 'Your friends need the same Wi-Fi. They can also join by scanning the host\'s QR code.',
     reveal: 'Do not show anyone your role. Read below what you do and how you win.',
-    night: 'Tap a house or pick from the list. Your ability works in the house you visit.',
+    night: 'Tap a house or the name above it. Your ability works in the house you visit.',
     nightVampire: 'You can see what the other vampires pick. Agree in the whisper box.',
     nightLocked: 'Nothing to do tonight but wait.',
     morning: 'Only you see what happened to you. Whether you tell is up to you.',
-    day: 'Talk, ask, catch contradictions. You can keep notes about each person.',
+    day: 'Talk, ask, catch contradictions. Write your suspicions in your notebook.',
     vote: 'The most votes hangs; a tie hangs nobody. The hanged player\'s role and notes are shown to all.',
     dead: 'You cannot vote any more; watch. Everything is revealed at the end.',
   },
@@ -110,8 +111,8 @@ export const en: Dict = {
     lal: 'Lal the Inkmaker', yaman: 'Yaman the Shepherd', ayaz: 'Ayaz the Glazier', gunes: 'Güneş the Baker',
   },
   note: {
-    title: 'My notebook', hint: 'If you are hanged, the village sees these notes along with your role.', placeholder: 'General notes...',
-    about: 'About {name}...', general: 'General', hanged: '{name} was hanged', none: 'Left no notes.',
+    title: 'My notebook', hint: 'If you are hanged, the village sees this notebook with your role.', placeholder: 'Your notes...',
+    hanged: '{name} was hanged', none: 'Left no notes.',
   },
   ui: {
     nickname: "Your nickname",
@@ -143,6 +144,7 @@ export const en: Dict = {
     server: "Could not create the room. Restart the app.",
   },
   game: {
+    stayed: 'You are staying home.',
     replay: "▶ Watch again",
     tapHouse: "Tap a house to choose.",
     day: "Day {n}",

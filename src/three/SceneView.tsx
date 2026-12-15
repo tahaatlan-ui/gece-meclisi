@@ -1,106 +1,113 @@
-import { useEffect, useMemo, useRef } from 'react';
+import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
-import { AdditiveBlending, BufferAttribute, BufferGeometry, DoubleSide, LessDepth, SRGBColorSpace, Color, type Group, type OrthographicCamera } from 'three';
-import { bake, halos, shadows, type Look, type Soup } from './mesh';
-import type { Frame, Rig } from './stage';
+import { BufferGeometry, Color, type Group, type OrthographicCamera } from 'three';
+import { bake, halos } from './mesh';
+import {
+  bakeLayer, DUSK, haloMaterial, SHADOW, shadowMaterial, SKY, solidMaterial, toGeometry, uniforms, WHITE, type Baked,
+} from './materials';
+import type { Part } from './models';
+import { view, type Frame, type Rig } from './stage';
 
-function toGeometry({ pos, col }: Soup): BufferGeometry {
-  const color = new Color();
-  const linear = new Float32Array(col.length);
-  for (let i = 0; i < col.length; i += 3) {
-    color.setRGB(col[i], col[i + 1], col[i + 2], SRGBColorSpace);
-    linear.set([color.r, color.g, color.b], i);
-  }
-  const g = new BufferGeometry();
-  g.setAttribute('position', new BufferAttribute(new Float32Array(pos), 3));
-  g.setAttribute('color', new BufferAttribute(linear, 3));
-  g.computeBoundingSphere();
-  return g;
-}
-
-/** Işık renklerin içine pişirildiği için sahne ışığı gerekmez. */
-function Solid({ geometry }: { geometry: BufferGeometry }) {
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <mesh geometry={geometry} frustumCulled={false}>
-      <meshBasicMaterial vertexColors side={DoubleSide} toneMapped={false} />
-    </mesh>
-  );
-}
-
-function Halos({ geometry }: { geometry: BufferGeometry }) {
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  return (
-    <mesh geometry={geometry} frustumCulled={false} renderOrder={2}>
-      <meshBasicMaterial vertexColors transparent depthWrite={false} blending={AdditiveBlending} side={DoubleSide} toneMapped={false} />
-    </mesh>
-  );
-}
+/** Havanın kararması ya da aydınlanması (sn). */
+const TRANSITION = 5;
+/** Ekranlar arasında hava kaldığı yerden değişsin diye saklanır; -1: henüz sahne yok. */
+let nightNow = -1;
+const baked = new Map<string, Baked>();
 
 /**
- * Gölgeler aynı düzlemde üst üste biner. Derinlik yuvarlanmazsa iki üçgen arasındaki küçücük hesap farkı
- * bazı piksellerin iki kez koyulaşmasına, ekranda titreyen çizgili yırtıklara yol açar.
+ * Sahneyi parça parça hazırlar; her parça bir kez hazırlanıp saklanır. Hazırlanırken ekran donmasın
+ * diye parçalar arasında nefes alınır, yenisi bitene kadar eski görüntü kalır.
  */
-function snapDepth(shader: { fragmentShader: string }) {
-  shader.fragmentShader = shader.fragmentShader.replace(/}\s*$/, '  gl_FragDepth = floor(gl_FragCoord.z * 8192.0) / 8192.0;\n}');
+function useLayers(frame: Frame): Baked[] {
+  const { scenery, night } = frame;
+  const layers = scenery.layers ?? [{ key: scenery.key, rigs: scenery.rigs }];
+  const nightLayers = night ? night.layers ?? [{ key: night.key, rigs: night.rigs }] : null;
+  const keys = layers.map((l) => (night ? `dual:${l.key}` : l.key));
+  const ready = () => (keys.every((k) => baked.has(k)) ? keys.map((k) => baked.get(k)!) : null);
+  const [shown, setShown] = useState<Baked[]>(() => ready() ?? []);
+  const signature = keys.join('|');
+
+  useEffect(() => {
+    let timer: ReturnType<typeof setTimeout>;
+    const step = () => {
+      const i = keys.findIndex((k) => !baked.has(k));
+      if (i < 0) return setShown(ready()!);
+      baked.set(keys[i], bakeLayer(layers[i].rigs, scenery.look, night && { rigs: nightLayers![i].rigs, look: night.look }));
+      // En eskiler atılır.
+      for (const [k, b] of baked) {
+        if (baked.size <= 60) break;
+        if (keys.includes(k)) continue;
+        baked.delete(k);
+        b.solid.dispose();
+        b.shade?.dispose();
+      }
+      timer = setTimeout(step, 0);
+    };
+    if (ready()) setShown(ready()!);
+    else timer = setTimeout(step, 0);
+    return () => clearTimeout(timer);
+  }, [signature]);
+
+  return shown;
 }
 
-function Shadows({ rigs, dark }: { rigs: Rig[]; dark: boolean }) {
+/** Hareketli parçaların şekli bir kez kurulur. */
+const movers = new WeakMap<Part[], BufferGeometry>();
+// Hareketliler ateşin ve pencerelerin sıcaklığını hafifçe alır.
+const FIRE = [{ pos: [1.5, 2, 2.5] as [number, number, number], radius: 7, color: [1.3, 0.8, 0.35] as [number, number, number] }];
+
+/** Sonradan yalnızca yeri değişir. */
+function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: boolean; register: (key: string, g: Group | null) => void }) {
   const geometry = useMemo(() => {
-    const g = new BufferGeometry();
-    g.setAttribute('position', new BufferAttribute(new Float32Array(shadows(rigs)), 3));
+    let g = movers.get(rig.parts);
+    if (!g) {
+      const still = { ...rig, pos: [0, 0, 0] as [number, number, number], rotY: 0, tilt: 0, scale: 1 };
+      // Aynı model hem köyde hem tek görünümlü sahnede kullanılabilir; gündüz ve gece rengi hep hazırlanır.
+      g = toGeometry(bake([still], { dark, lights: FIRE }, dual ? { rigs: [{ ...still, parts: rig.night ?? rig.parts }], look: { dark: true, lights: FIRE } } : undefined));
+      movers.set(rig.parts, g);
+    }
     return g;
-  }, [rigs]);
-  useEffect(() => () => geometry.dispose(), [geometry]);
-  // LessDepth: üst üste binen gölgeler iki kez koyulaşmaz.
-  return (
-    <mesh geometry={geometry} frustumCulled={false} renderOrder={1}>
-      <meshBasicMaterial color={dark ? '#02040c' : '#1d3a1a'} transparent opacity={dark ? 0.34 : 0.26} depthFunc={LessDepth} side={DoubleSide} toneMapped={false}
-        onBeforeCompile={snapDepth} />
-    </mesh>
-  );
-}
-
-/** Hareketli parça: şekli bir kez kurulur, sonra yalnızca yeri değişir. */
-function Mover({ rig, dark, register }: { rig: Rig; dark: boolean; register: (key: string, g: Group | null) => void }) {
-  const geometry = useMemo(
-    () => {
-      // Hareketliler ateşin ve pencerelerin sıcaklığını hafifçe alır.
-      const look: Look = { dark, lights: [{ pos: [1.5, 2, 2.5], radius: 7, color: [1.3, 0.8, 0.35] }] };
-      return toGeometry(bake([{ ...rig, pos: [0, 0, 0], rotY: 0, tilt: 0, scale: 1 }], look));
-    },
-    [rig.parts, dark],
-  );
+  }, [rig.parts]);
   return (
     <group ref={(g: Group | null) => register(rig.key, g)} visible={false}>
-      <Solid geometry={geometry} />
+      <mesh geometry={geometry} material={solidMaterial} frustumCulled={false} />
     </group>
   );
 }
 
-interface Props {
+export interface SceneProps {
   /** t: sahne başladığından beri geçen saniye. */
   frame: (t: number) => Frame;
   /** Değişince süre baştan başlar. */
   clip: string;
-  dark: boolean;
-  onPick?: (playerId: string) => void;
+  /** Gece görünümü olan sahnelerde hedef: 1 gece, 0 gündüz. */
+  night?: number;
   /** Sağdaki panelin kapladığı genişlik; sahne kalan alana ortalanır. */
   inset?: number;
 }
 
-function World({ frame, clip, dark, onPick, inset = 0 }: Props) {
+function World({ frame, clip, night = 0, inset = 0 }: SceneProps) {
   const groups = useRef(new Map<string, Group>());
   const elapsed = useRef(0);
   const camera = useThree((s) => s.camera) as OrthographicCamera;
   const size = useThree((s) => s.size);
+  const background = useRef(new Color()).current;
+  const scene = useThree((s) => s.scene);
   const first = frame(0);
-  const still = useMemo(() => toGeometry(bake(first.scenery.rigs, first.scenery.look)), [first.scenery.key]);
-  const shine = useMemo(() => toGeometry(halos(first.scenery.glows, first.camera.yaw, first.camera.pitch)), [first.scenery.key]);
+  const dual = !!first.night;
+  const still = useLayers(first);
+  const glowing = first.night ?? first.scenery;
+  const shine = useMemo(() => {
+    const { pos, col } = halos(glowing.glows, first.camera.yaw, first.camera.pitch);
+    const flat = Float32Array.from(col);
+    return toGeometry({ pos: Float32Array.from(pos), col: flat, col2: flat });
+  }, [glowing.key]);
+  useEffect(() => () => shine.dispose(), [shine]);
   const register = (key: string, g: Group | null) => { if (g) groups.current.set(key, g); else groups.current.delete(key); };
 
   useEffect(() => { elapsed.current = 0; }, [clip]);
+  useEffect(() => { scene.background = background; }, [scene]);
 
   useFrame((_, delta) => {
     elapsed.current += delta;
@@ -113,43 +120,48 @@ function World({ frame, clip, dark, onPick, inset = 0 }: Props) {
       g.scale.setScalar(r.scale);
       g.visible = r.visible;
     }
-    const { target, width, height, center, yaw, pitch } = f.camera;
+
+    // Gündüz ile gece arasında yumuşak geçiş: arada gökyüzü turuncuya çalar.
+    // Uzun süren bir kareden sonra ışık sıçramasın diye adım sınırlanır.
+    const step = Math.min(delta, 0.05) / TRANSITION;
+    // Tek görünümlü sahnenin (pencere, idam) ışığından da yumuşakça dönülür.
+    nightNow = nightNow < 0 || !f.night ? night : nightNow + Math.max(-step, Math.min(step, night - nightNow));
+    const amount = f.night ? Math.max(0, nightNow) : 0;
+    const k = amount * amount * amount * (amount * (amount * 6 - 15) + 10);
+    uniforms.uNight.value = k;
+    uniforms.uTint.value.lerpColors(WHITE, DUSK, f.night ? Math.sin(Math.PI * k) * 0.8 : 0);
+    const dim = f.night ? k : f.scenery.look.dark ? 1 : 0;
+    shadowMaterial.color.lerpColors(SHADOW.day, SHADOW.night, dim);
+    shadowMaterial.opacity = 0.26 + 0.08 * dim;
+    haloMaterial.opacity = f.night ? k : 1;
+    background.lerpColors(SKY.day, SKY.night, dim).multiply(uniforms.uTint.value);
+
+    const { zoom, look } = view(f.camera, size.width, size.height, inset);
+    const { yaw, pitch } = f.camera;
     const flat = Math.cos(pitch);
-    // Panelin solunda kalan alana hem enine hem boyuna sığdır.
-    const zoom = Math.min((size.width - inset) / width, size.height / height);
-    // Kamerayı ekranda sağa (panel payı) ve yukarı kaydır.
-    const side = inset / 2 / zoom;
-    const x = target[0] + Math.cos(yaw) * side - Math.sin(yaw) * Math.sin(pitch) * center;
-    const y = target[1] + flat * center;
-    const z = target[2] - Math.sin(yaw) * side - Math.cos(yaw) * Math.sin(pitch) * center;
-    camera.position.set(x + Math.sin(yaw) * flat * 80, y + Math.sin(pitch) * 80, z + Math.cos(yaw) * flat * 80);
-    camera.lookAt(x, y, z);
+    camera.position.set(look[0] + Math.sin(yaw) * flat * 80, look[1] + Math.sin(pitch) * 80, look[2] + Math.cos(yaw) * flat * 80);
+    camera.lookAt(...look);
     camera.zoom = zoom;
     camera.updateProjectionMatrix();
   });
 
+  // Zemin hazır olmadan köylüler boşlukta görünmesin.
+  if (!still.length) return null;
   return (
     <>
-      <Solid geometry={still} />
-      <Shadows rigs={first.scenery.rigs} dark={dark} />
-      <Halos geometry={shine} />
-      {first.rigs.map((r) => <Mover key={r.key} rig={r} dark={dark} register={register} />)}
-      {onPick && first.hits.map((h, i) => (
-        <mesh key={i} position={h.pos} onClick={(e: { stopPropagation(): void }) => { e.stopPropagation(); onPick(h.id); }}>
-          <boxGeometry args={h.size} />
-          <meshBasicMaterial visible={false} />
-        </mesh>
-      ))}
+      {still.map((b, i) => <mesh key={`s${i}`} geometry={b.solid} material={solidMaterial} frustumCulled={false} />)}
+      {still.map((b, i) => b.shade && <mesh key={`h${i}`} geometry={b.shade} material={shadowMaterial} frustumCulled={false} renderOrder={1} />)}
+      <mesh geometry={shine} material={haloMaterial} frustumCulled={false} renderOrder={2} />
+      {first.rigs.map((r) => <Mover key={`${r.key}:${dual}`} rig={r} dual={dual} dark={first.scenery.look.dark} register={register} />)}
     </>
   );
 }
 
-export function SceneView({ sky, ...world }: Props & { sky: string }) {
+export function SceneView(props: SceneProps) {
   return (
-    <View style={StyleSheet.absoluteFill}>
+    <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
-        <color attach="background" args={[sky]} />
-        <World {...world} />
+        <World {...props} />
       </Canvas>
     </View>
   );

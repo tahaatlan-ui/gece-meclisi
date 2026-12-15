@@ -27,6 +27,7 @@ export const es: Dict = {
   },
   slots: { koy: 'Pueblo', vampir: 'Vampiro', tarafsiz: 'Neutral', rastgele: 'Al azar' },
   lobby: {
+    rules: 'Reglas',
     addBot: '+ Añadir bot',
     removeBot: '− Quitar bot',
     botHint: 'Los bots sirven para probar el juego a solas: eligen al azar y no chatean.',
@@ -42,11 +43,11 @@ export const es: Dict = {
     title: 'Consejo',
     lobby: 'Tus amigos deben estar en la misma Wi-Fi. También pueden unirse escaneando el QR del anfitrión.',
     reveal: 'No enseñes tu rol. Abajo ves qué haces y cómo ganas.',
-    night: 'Toca una casa o elígela en la lista. Tu habilidad actúa en la casa que visitas.',
+    night: 'Toca una casa o el nombre que hay encima. Tu habilidad actúa en la casa que visitas.',
     nightVampire: 'Ves lo que eligen los otros vampiros. Poneos de acuerdo en los susurros.',
     nightLocked: 'Esta noche solo puedes esperar.',
     morning: 'Solo tú ves lo que te pasó. Contarlo o no es cosa tuya.',
-    day: 'Habla, pregunta, busca contradicciones. Puedes anotar cosas sobre cada persona.',
+    day: 'Habla, pregunta, busca contradicciones. Anota tus sospechas en tu cuaderno.',
     vote: 'El más votado es ahorcado; en empate, nadie. Su rol y sus notas se muestran a todos.',
     dead: 'Ya no puedes votar; observa. Al final se revela todo.',
   },
@@ -110,8 +111,8 @@ export const es: Dict = {
     lal: 'Lal la Tintorera', yaman: 'Yaman el Pastor', ayaz: 'Ayaz el Vidriero', gunes: 'Güneş la Panadera',
   },
   note: {
-    title: 'Mi cuaderno', hint: 'Si te ahorcan, el pueblo verá estas notas junto con tu rol.', placeholder: 'Notas generales...',
-    about: 'Sobre {name}...', general: 'General', hanged: '{name} fue ahorcado', none: 'No dejó notas.',
+    title: 'Mi cuaderno', hint: 'Si te ahorcan, la aldea verá este cuaderno junto con tu rol.', placeholder: 'Tus notas...',
+    hanged: '{name} fue ahorcado', none: 'No dejó notas.',
   },
   ui: {
     nickname: "Tu apodo",
@@ -143,6 +144,7 @@ export const es: Dict = {
     server: "No se pudo crear la sala. Reinicia la app.",
   },
   game: {
+    stayed: 'Te quedas en casa.',
     replay: "▶ Ver otra vez",
     tapHouse: "Toca una casa para elegir.",
     day: "Día {n}",
