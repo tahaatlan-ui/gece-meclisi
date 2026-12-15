@@ -1,0 +1,21 @@
+name: Bak
+on:
+  push:
+    branches: [tani]
+jobs:
+  bak:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run kur
+      - name: Yaz
+        run: |
+          { grep '"version"' node_modules/three/package.json node_modules/@react-three/fiber/package.json node_modules/react-native/package.json
+            echo ---; head -30 node_modules/three/build/three.cjs | cut -c1-200
+            echo ---; grep -n "^const .*require\|^var .*require" node_modules/three/build/three.cjs | head; } > o.txt
+          echo "::notice title=bak::$(sed 's/%/%25/g' o.txt | awk '{printf "%s%%0A", $0}')"
