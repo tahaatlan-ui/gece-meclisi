@@ -3,6 +3,7 @@ import { ROLES, type RoleId, type Team } from '../game/roles';
 import { Button, Card, Label, Title } from '../ui/components';
 
 const TEAMS: Team[] = ['koy', 'vampir', 'tarafsiz'];
+const DOT: Record<Team, string> = { koy: '🟢', vampir: '🔴', tarafsiz: '🔵' };
 
 export function Guide({ onBack, onTutorial }: { onBack: () => void; onTutorial: () => void }) {
   const { t } = useI18n();
@@ -22,11 +23,12 @@ export function Guide({ onBack, onTutorial }: { onBack: () => void; onTutorial: 
       {TEAMS.map((team) => (
         <Card key={team}>
           <Label bold>— {t.teams[team]} —</Label>
+          {team !== 'tarafsiz' && <Label muted>{t.guide.goal.replace('{goal}', t.goals[team])}</Label>}
           {ids.filter((id) => ROLES[id].team === team).map((id) => (
             <Card key={id}>
-              <Label bold>{t.roles[id].name}</Label>
+              <Label bold>{DOT[team]} {t.roles[id].name}</Label>
               <Label>{t.roles[id].desc}</Label>
-              <Label muted>{t.guide.goal.replace('{goal}', t.goals[ROLES[id].goal])}</Label>
+              {team === 'tarafsiz' && <Label muted>{t.guide.goal.replace('{goal}', t.goals[ROLES[id].goal])}</Label>}
             </Card>
           ))}
         </Card>
