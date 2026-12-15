@@ -443,9 +443,6 @@ const LIGHTS = ['#ffcf73', '#1b2036', '#9fe8a8', '#ff8a2a', '#ff6b5e'];
 const PANES = LIGHTS.map((color) => [m.box([3.4, 2.4, 0.1], [0, 2.0, -1.3], color, undefined, true)]);
 const facades = new Map<string, Rig[]>();
 
-export const cutsceneLength = (events: NightEventKind[]) =>
-  events.reduce((sum, e) => sum + CUTSCENES[e].reduce((s, b) => s + b.ms, 0) + EVENT_GAP, 0) / 1000;
-
 interface State {
   me: Vec3; meTilt: number;
   shade: Vec3; shadeOn: boolean;
@@ -548,5 +545,69 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
     },
     rigs, hits: [],
     camera: { target: [jitter * 0.5, 2.15, 0], width: 6.2, height: 4.7, center: 0, yaw: 0, pitch: 0.1 },
+  };
+}
+
+// ---- İdam sahnesi: herkes görür, asılan kendi renkleriyle görünür ----
+
+export const GALLOWS_SECONDS = 4.6;
+/** Kapağın açıldığı an (sn); ses de bu anda çalar. */
+export const TRAPDOOR_AT = 2.4;
+
+const DECK = 1.2;
+const WOOD = '#6b3f26', DARK_WOOD = '#47291a';
+const rope: Part[] = [m.box([0.06, 0.95, 0.06], [0, 3.72, 0], '#c9a86a')];
+const noose: Part[] = Array.from({ length: 14 }, (_, i) =>
+  m.ball(0.05, [Math.sin(i * 0.449) * 0.2, 3.06 + Math.cos(i * 0.449) * 0.24, 0], '#c9a86a', 6));
+/** Menteşesi arkada; öne doğru uzanır, devrilince aşağı açılır. */
+const hatch: Part[] = [m.box([1.1, 0.1, 1.0], [0, 0, 0.5], '#8a5531'), m.box([0.9, 0.03, 0.08], [0, 0.07, 0.5], DARK_WOOD)];
+
+const gallowsScenery: Part[] = [
+  // güverte: ortada kapak boşluğu
+  m.box([1.5, 0.16, 1.5], [-1.3, DECK - 0.08, 0], WOOD), m.box([1.5, 0.16, 1.5], [1.3, DECK - 0.08, 0], WOOD),
+  m.box([1.1, 0.16, 0.3], [0, DECK - 0.08, -0.6], WOOD),
+  // ön etek: düşen karakter bunun arkasında kaybolur
+  ...Array.from({ length: 9 }, (_, i) => m.box([0.44, 1.08, 0.1], [-1.84 + i * 0.46, 0.54, 0.74], i % 2 ? WOOD : DARK_WOOD)),
+  // direkler ve kiriş
+  m.box([0.2, 3.3, 0.2], [-1.35, 2.85, -0.35], DARK_WOOD), m.box([0.2, 3.3, 0.2], [1.35, 2.85, -0.35], DARK_WOOD),
+  m.box([3.1, 0.22, 0.24], [0, 4.45, -0.25], DARK_WOOD),
+  // basamaklar
+  ...[0, 1, 2].map((i) => m.box([0.5, 0.3 * (i + 1), 1.1], [-3.05 + i * 0.4, 0.15 * (i + 1), 0], WOOD)),
+];
+const gallowsCache = new Map<string, Rig[]>();
+
+export function gallowsFrame(character: CharacterId, isDark: boolean, t: number): Frame {
+  const open = clamp((t - TRAPDOOR_AT) / 0.22);
+  const fall = clamp((t - TRAPDOOR_AT - 0.1) / 0.45);
+  const y = DECK - fall * fall * 3.4;
+  // Kapak açılınca ip sallanır ve yavaşça durur.
+  const swing = t > TRAPDOOR_AT ? Math.sin((t - TRAPDOOR_AT) * 7) * 0.12 * Math.exp(-(t - TRAPDOOR_AT) * 1.2) : 0;
+
+  const key = `gallows:${isDark}`;
+  if (!gallowsCache.has(key)) {
+    const p = m.palette(isDark);
+    gallowsCache.set(key, [
+      flat('ground', [m.box([26, 0.04, 12], [0, -0.02, 0], '#55702a'), m.cyl(3.4, 0.02, [0, 0.01, 0], '#a88f6e', 24)]),
+      rig('gallows', gallowsScenery, [0, 0, 0]),
+      ...[-10, -8.3, -6.6, -4.9, -3.2, -1.5, 0.2, 1.9, 3.6, 5.3, 7, 8.7, 10.4].map((x, i) => rig(`tree${i}`, m.pine(i % 3), [x, 0.6 + (i % 2) * 0.5, -3.4 - (i % 2)], { scale: 1.6 + (i % 3) * 0.15 })),
+      rig('lampL', m.lamp(p), [-3.7, 0, 0.6], { scale: 1.3 }), rig('lampR', m.lamp(p), [3.3, 0, 0.6], { scale: 1.3 }),
+      rig('bush', m.bush(), [2.6, 0, 1.1], { scale: 1.2 }), rig('rock', m.rock(), [-2.4, 0, 1.3]),
+    ]);
+  }
+
+  return {
+    scenery: {
+      key, rigs: gallowsCache.get(key)!,
+      look: { dark: isDark, lights: [{ pos: [-3.7, 2.2, 1.1], radius: 4.5, color: WARM }, { pos: [3.3, 2.2, 1.1], radius: 4.5, color: WARM }] },
+      glows: isDark ? [-3.7, 3.3].map((x) => ({ pos: [x, 2.16, 0.9] as Vec3, radius: 1.1, color: '#ff9a2e', strength: 0.5 })) : [],
+    },
+    rigs: [
+      rig('me', m.character(character), [0, y, 0.05], { scale: 1.1, visible: fall < 0.95 }),
+      rig('hatch', hatch, [0, DECK - 0.06, -0.45], { tilt: open * 1.45 }),
+      rig('rope', rope, [swing * 0.5, 0, -0.3]),
+      rig('noose', noose, [swing, 0, -0.3]),
+    ],
+    hits: [],
+    camera: { target: [0, 2.15, 0], width: 8.4, height: 5.4, center: 0, yaw: 0, pitch: 0.2 },
   };
 }

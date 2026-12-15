@@ -18,7 +18,10 @@ function setup(counts: RoleCounts) {
   const n = Object.values(counts).reduce((a, b) => a + b!, 0);
   const game = new Game(people(n), counts, true, () => clock, () => 0.5);
   const who = (role: RoleId) => game.viewFor('p0').players.map((p) => p.id).find((id) => game.viewFor(id).you.role === role)!;
-  const skip = () => { clock += DURATIONS[game.phase as keyof typeof DURATIONS]; game.tick(); };
+  const skip = () => {
+    clock += 100_000; game.tick();
+    if ((game.phase as Phase) === 'dawn') { clock += 100_000; game.tick(); }
+  };
   const act = (id: string, target: string | null) => game.act(id, target, game.phase, game.day);
   return { game, who, skip, act };
 }
@@ -96,7 +99,10 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const v = ids.find((id) => role(id) === 'vampir')!;
   const k = ids.find((id) => role(id) === 'koylu')!;
   const other = ids.find((id) => id !== k && id !== v)!;
-  const skip = () => { clock += DURATIONS[game.phase as keyof typeof DURATIONS]; game.tick(); };
+  const skip = () => {
+    clock += 100_000; game.tick();
+    if ((game.phase as Phase) === 'dawn') { clock += 100_000; game.tick(); }
+  };
   game.setNote(k, v, 'gece evinde değildi');
   game.setNote(k, '', 'genel');
   game.setNote(k, 'yok', 'sızmasın');
@@ -130,6 +136,24 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
       && (Object.keys(counts) as RoleId[]).every((r) => counts[r]! <= ROLES[r].max);
   }
   check(ok, 'takım sayılarına göre dağıtım kurallara uyuyor');
+}
+
+{ // Animasyonlar gece sürerken oynar; ölümler sabaha kadar saklı kalır
+  const game = new Game(people(5), basic, true, () => clock, () => 0.5);
+  const ids = game.viewFor('p0').players.map((p) => p.id);
+  const role = (id: string) => game.viewFor(id).you.role;
+  const v = ids.find((id) => role(id) === 'vampir')!;
+  const k = ids.find((id) => role(id) === 'koylu')!;
+  const other = ids.find((id) => id !== k && id !== v)!;
+  clock += 100_000; game.tick();
+  game.act(v, k, game.phase, game.day);
+  clock += 100_000; game.tick();
+  check((game.phase as Phase) === 'dawn', 'gece olayından sonra animasyon aşaması');
+  const seen = game.viewFor(other);
+  check(seen.deaths.length === 0 && seen.players.find((p) => p.id === k)!.alive && seen.events.length === 0, 'ölüm başkasına henüz görünmüyor');
+  check(game.viewFor(k).events[0].kind === 'died' && !game.viewFor(k).you.alive, 'ölen kendi sahnesini görüyor');
+  clock += 100_000; game.tick();
+  check((game.phase as Phase) === 'morning' && game.viewFor(other).deaths[0] === k, 'sabah duyurusu');
 }
 
 // ---- Adım 5 rolleri ----

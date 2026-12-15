@@ -15,12 +15,14 @@ export interface Lobby {
   players: LobbyPlayer[];
   mix: Mix;
   revealOnDeath: boolean;
+  /** Tartışma süresi (sn). */
+  daySeconds: number;
 }
 
 export type JoinError = 'full' | 'name';
 
 export function createLobby(): Lobby {
-  return { players: [], mix: { koy: 4, vampir: 1, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true };
+  return { players: [], mix: { koy: 4, vampir: 1, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true, daySeconds: 90 };
 }
 
 export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boolean): Lobby | JoinError {
@@ -45,4 +47,10 @@ export function pickCharacter(lobby: Lobby, id: string, character: CharacterId):
 export function setSlot(lobby: Lobby, slot: Slot, count: number): Lobby {
   const n = Math.max(0, Math.min(SLOT_MAX[slot], Math.trunc(count)));
   return { ...lobby, mix: { ...lobby.mix, [slot]: n } };
+}
+
+export const DAY_OPTIONS = [60, 90, 120, 180, 240, 300];
+
+export function setDaySeconds(lobby: Lobby, seconds: number): Lobby {
+  return DAY_OPTIONS.includes(seconds) ? { ...lobby, daySeconds: seconds } : lobby;
 }

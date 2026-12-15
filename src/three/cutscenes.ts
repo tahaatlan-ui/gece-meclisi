@@ -58,3 +58,7 @@ export function cutsceneCues(events: NightEventKind[]): { at: number; sound: Sou
   }
   return cues;
 }
+
+/** Bir oyuncunun gece sahnelerinin toplam süresi (sn). */
+export const cutsceneSeconds = (events: NightEventKind[]) =>
+  events.reduce((sum, e) => sum + CUTSCENES[e].reduce((s, b) => s + b.ms, 0) + EVENT_GAP, 0) / 1000;

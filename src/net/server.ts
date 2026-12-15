@@ -7,6 +7,7 @@ import type { Session } from './client';
 export interface HostSession extends Session {
   setSlot(slot: Slot, count: number): void;
   setReveal(value: boolean): void;
+  setDay(seconds: number): void;
   start(): void;
   backToLobby(): void;
 }
@@ -67,6 +68,7 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
     send: (m: ClientMessage) => room.receive(self, m),
     setSlot: (slot, count) => room.setSlot(slot, count),
     setReveal: (value) => room.setReveal(value),
+    setDay: (seconds) => room.setDay(seconds),
     start: () => room.start(),
     backToLobby: () => room.backToLobby(),
     close: () => {

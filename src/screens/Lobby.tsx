@@ -4,6 +4,7 @@ import * as Network from 'expo-network';
 import { useI18n } from '../i18n';
 import { CHARACTER_IDS } from '../game/characters';
 import { SLOT_MAX, SLOTS, validateMix, type MixError } from '../game/deal';
+import { DAY_OPTIONS } from '../game/lobby';
 import { roomCode } from '../net/qr';
 import { PORT } from '../net/protocol';
 import { useSettings } from '../store/settings';
@@ -82,6 +83,16 @@ export function Lobby({ room }: { room: RoomStore }) {
         <Label muted>{t.lobby.total.replace('{total}', String(total)).replace('{players}', String(lobby.players.length))}</Label>
         <Button small label={`${t.ui.reveal}: ${lobby.revealOnDeath ? t.ui.yes : t.ui.no}`}
           disabled={!room.isHost} onPress={() => room.host.current?.setReveal(!lobby.revealOnDeath)} />
+      </Card>
+
+      <Card>
+        <Label bold>{t.lobby.day}</Label>
+        <Row>
+          {DAY_OPTIONS.filter((s) => room.isHost || s === lobby.daySeconds).map((s) => (
+            <Button key={s} small label={t.lobby.seconds.replace('{n}', String(s))} selected={s === lobby.daySeconds}
+              disabled={!room.isHost} onPress={() => room.host.current?.setDay(s)} />
+          ))}
+        </Row>
       </Card>
 
       {errors.map((e, i) => <Label key={i} muted>{describe(e)}</Label>)}

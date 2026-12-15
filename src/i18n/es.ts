@@ -27,6 +27,8 @@ export const es: Dict = {
   },
   slots: { koy: 'Pueblo', vampir: 'Vampiro', tarafsiz: 'Neutral', rastgele: 'Al azar' },
   lobby: {
+    day: 'Tiempo de debate',
+    seconds: '{n} s',
     mix: 'Reparto de roles',
     mixHint: 'Elige solo las cantidades; quién recibe cada rol se sortea.',
     total: 'Elegidos: {total} / {players} jugadores',
@@ -144,6 +146,7 @@ export const es: Dict = {
     phase: {
       reveal: "Tu rol",
       night: "Noche",
+      dawn: 'Noche',
       morning: "Mañana",
       day: "Debate",
       vote: "Votación",
@@ -153,6 +156,7 @@ export const es: Dict = {
     },
     role: "Tu rol",
     dead: "Has muerto. Puedes mirar, pero no escribir.",
+    dawnWait: 'La noche continúa...',
     pick: { visit: 'Elige una casa para visitar', attack: 'Elige una casa para atacar', block: '¿A quién retendrás en casa?', trap: '¿En qué casa pondrás la trampa?', guard: '¿Qué casa vigilarás?', bomb: 'Pon una bomba o hazlas estallar', vest: '¿Te pones un chaleco?', vote: '¿A quién ahorcamos?', shot: '¿A quién disparas?' },
     wearVest: 'Ponerme un chaleco',
     detonate: 'Hacerlas estallar',
