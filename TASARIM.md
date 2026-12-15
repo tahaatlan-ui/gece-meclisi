@@ -205,5 +205,5 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Vampir + Seri Katil aynı eve: iki saldırı sırayla oynar; Doktor varsa tek iyileştirme. Muhafız'ın vurduğu saldırgan Doktor'la kurtulursa guardDoctor sahnesi.
 - Lobi: uyarı satırı için sabit yer ayrılır; Özelleştir ızgarası en uzun sekmeye göre sabit yükseklik (menü boyutu değişmez).
 - Köy: yürüyüş meclis binasını sol/sağdan dolanır (aroundHall); yan ve alt evler çembere daha çok döner; evler toprak zemin, taş dizisi ve çimen öbekleriyle yere oturur.
-- Oyunda köy sağdaki bildirim sütununun solunda kalır (inset), oy sayıları örtülmez.
+- Oyunda köy hafifçe sola kayar (inset = sütun genişliğinin %30’u), hem sol üst hem sağ kartlar evleri az örter, oy sayıları örtülmez.
 - Özelleştir: her parça 20 seçenek (şapka/maskede 0 = yok), 4 sütun x 5 satır; satırlar renk ailesidir: 1 kırmızı, 2 turuncu/sarı/kahve, 3 yeşil, 4 mavi, 5 mor/pembe/krem. Ekran sırası LOOK_ORDER, kayıtlı numaralar sabit.

@@ -212,7 +212,7 @@ export function Game({ room }: { room: RoomStore }) {
   // Karanlık temalı telefonda oyun gece köyüyle açılır; herkesin kendi ekranı, oyunu etkilemez.
   const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
   // Köy sağdaki bildirim sütununun solunda kalır: ev etiketleri ve oy sayıları örtülmez.
-  const villageInset = inVillage ? column + 6 : 0;
+  const villageInset = inVillage ? Math.round(column * 0.3) : 0;
   useStage({ frame: scene, clip, night: nightAmount, next, inset: villageInset });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
