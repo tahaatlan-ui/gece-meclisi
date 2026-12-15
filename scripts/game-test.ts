@@ -1,0 +1,215 @@
+// Oyun kurallarını bilgisayarda dener (telefon gerekmez).
+import { Game, DURATIONS, IMPLEMENTED, type Phase } from '../src/game/engine';
+import { validateRoles, ROLES, type RoleCounts, type RoleId } from '../src/game/roles';
+import type { LobbyPlayer } from '../src/game/lobby';
+import { CHARACTER_IDS } from '../src/game/characters';
+
+const check = (ok: boolean, what: string) => {
+  console.log(ok ? 'OK  ' : 'HATA', what);
+  if (!ok) process.exitCode = 1;
+};
+
+let clock = 0;
+const people = (n: number): LobbyPlayer[] =>
+  Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `O${i}`, character: CHARACTER_IDS[i], isHost: i === 0 }));
+
+function setup(counts: RoleCounts) {
+  const n = Object.values(counts).reduce((a, b) => a + b!, 0);
+  const game = new Game(people(n), counts, true, () => clock, () => 0.5);
+  const who = (role: RoleId) => game.viewFor('p0').players.map((p) => p.id).find((id) => game.viewFor(id).you.role === role)!;
+  const skip = () => { clock += DURATIONS[game.phase as keyof typeof DURATIONS]; game.tick(); };
+  const act = (id: string, target: string | null) => game.act(id, target, game.phase, game.day);
+  return { game, who, skip, act };
+}
+
+const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
+
+{ // Doktor kurtarır, kim olduğu gönderilmez
+  const { game, who, skip, act } = setup(basic);
+  const [v, d, s, k] = [who('vampir'), who('doktor'), who('kahin'), who('koylu')];
+  skip();
+  act(v, k); act(d, k); act(s, v); skip();
+  const view = game.viewFor(k);
+  check(view.you.alive && view.events.length === 1 && view.events[0].kind === 'savedDoctor', 'doktor kurtardı');
+  check(Object.keys(view.events[0]).join() === 'kind', 'olayda saldırgan bilgisi yok');
+  check((game.viewFor(s).seen[0] as { yes: boolean }).yes === true, 'kahin vampiri gördü');
+  check(view.players.filter((p) => p.role).length === 1, 'yaşayan başkasının rolü gizli');
+  check(view.seen.length === 0, 'kahin sonucu başkasına gitmiyor');
+}
+{ // Ölüm, not, sohbet, asma ve köyün zaferi
+  const { game, who, skip, act } = setup(basic);
+  const [v, d, k] = [who('vampir'), who('doktor'), who('koylu')];
+  skip();
+  game.setNote(k, 'şüpheliyim');
+  act(v, k); skip();
+  check(!game.viewFor(d).players.find((p) => p.id === k)!.alive, 'saldırı öldürdü');
+  check(game.viewFor(d).notes[0]?.text === 'şüpheliyim', 'vampir kurbanının notu açıldı');
+  skip();
+  check(game.phase === 'day' && !game.say(k, 'selam') && game.say(d, 'selam'), 'ölü yazamaz, yaşayan yazar');
+  skip();
+  for (const p of game.viewFor(d).players) if (p.alive && p.id !== v) act(p.id, v);
+  act(v, d);
+  check((game.phase as Phase) === 'result', 'herkes oy verince sonuç');
+  skip();
+  check(game.viewFor(d).winner === 'koy', 'köy kazandı');
+}
+{ // Seri Katil kurbanının notu gizli; vampir ona dokunamaz
+  const { game, who, skip, act } = setup({ vampir: 1, katil: 1, koylu: 3 });
+  const [v, sk, k] = [who('vampir'), who('katil'), who('koylu')];
+  skip();
+  game.setNote(k, 'gizli');
+  act(v, sk); act(sk, k); skip();
+  const view = game.viewFor(v);
+  check(view.players.find((p) => p.id === sk)!.alive, 'Seri Katil vampir saldırısından etkilenmedi');
+  check(view.notes.length === 0, 'Seri Katil kurbanının notu gizli');
+}
+{ // Avcı gece ölünce atış yapar
+  const { game, who, skip, act } = setup({ vampir: 1, avci: 1, koylu: 3 });
+  const [v, h] = [who('vampir'), who('avci')];
+  skip(); act(v, h); skip(); skip();
+  check(game.phase === 'hunter', 'avcı aşaması');
+  act(h, v);
+  check(!game.viewFor(h).players.find((p) => p.id === v)!.alive, 'avcı vurdu');
+  skip();
+  check(game.viewFor(h).winner === 'koy', 'köy kazandı (avcı)');
+}
+{ // Soytarı asılınca kazanır, oyun sürer
+  const { game, who, skip, act } = setup({ vampir: 1, soytari: 1, koylu: 4 });
+  const j = who('soytari');
+  skip(); skip(); skip(); skip();
+  for (const p of game.viewFor(j).players) if (p.id !== j) act(p.id, j);
+  act(j, null); skip();
+  check(game.phase === 'night', 'soytarı asıldı, oyun sürüyor');
+}
+{ // Kimse bir şey yapmazsa 3 sessiz turda berabere
+  const { game, skip } = setup(basic);
+  for (let i = 0; i < 30 && game.phase !== 'over'; i++) skip();
+  check(game.viewFor('p0').winner === 'draw', 'sessiz oyun berabere biter');
+}
+
+// ---- Adım 5 rolleri ----
+const viewOf = (g: Game, id: string) => g.viewFor(id);
+const aliveIn = (g: Game, id: string) => g.viewFor(id).you.alive;
+const events = (g: Game, id: string) => g.viewFor(id).events.map((e) => e.kind).join();
+const many = (g: Game, role: RoleId) => g.viewFor('p0').players.map((p) => p.id).filter((id) => g.viewFor(id).you.role === role);
+/** Sabah, tartışma, oylama (kimse asılmaz) ve sonuç: sıradaki geceye geç. */
+const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.game.phase !== 'night'; i++) t.skip(); };
+
+{ // Tuzakçı: saldırgan yakalanır, ertesi gece evde kalır
+  const t = setup({ vampir: 1, tuzakci: 1, koylu: 3 });
+  const [v, tz, k] = [t.who('vampir'), t.who('tuzakci'), t.who('koylu')];
+  t.skip(); t.act(tz, k); t.act(v, k); t.skip();
+  check(aliveIn(t.game, k) && events(t.game, k) === 'savedTrap', 'tuzak ev sahibini korudu');
+  check(events(t.game, v) === 'trapped', 'yakalanan yalnızca kendisi biliyor');
+  toNight(t);
+  check(viewOf(t.game, v).you.locked && viewOf(t.game, v).action === null, 'yakalanan ertesi gece çıkamıyor');
+  check(!viewOf(t.game, tz).action!.targets.includes(k), 'aynı eve üst üste tuzak yok');
+}
+{ // Tuzak dost ziyaretçiyi de yakalar
+  const t = setup({ vampir: 1, tuzakci: 1, doktor: 1, koylu: 3 });
+  const [v, tz, d] = [t.who('vampir'), t.who('tuzakci'), t.who('doktor')];
+  const [a, b] = many(t.game, 'koylu');
+  t.skip(); t.act(tz, a); t.act(d, a); t.act(v, b); t.skip();
+  check(events(t.game, d) === 'trapped' && !aliveIn(t.game, b), 'tuzağa gelen doktor da yakalandı');
+}
+{ // Muhafız: saldırgan da muhafız da ölür
+  const t = setup({ vampir: 1, muhafiz: 1, koylu: 3 });
+  const [v, m, k] = [t.who('vampir'), t.who('muhafiz'), t.who('koylu')];
+  t.skip(); t.act(m, k); t.act(v, k); t.skip();
+  check(aliveIn(t.game, k) && !aliveIn(t.game, v) && !aliveIn(t.game, m), 'nöbet: ikisi de öldü, ev sahibi yaşıyor');
+  check(events(t.game, k) === 'savedGuard' && events(t.game, v) === 'diedByGuard' && events(t.game, m) === 'diedGuarding', 'nöbet olayları doğru kişilere');
+}
+{ // Doktor muhafızı karşılıktan kurtarır
+  const t = setup({ vampir: 1, muhafiz: 1, doktor: 1, koylu: 2 });
+  const [v, m, d, k] = [t.who('vampir'), t.who('muhafiz'), t.who('doktor'), t.who('koylu')];
+  t.skip(); t.act(m, k); t.act(d, m); t.act(v, k); t.skip();
+  check(aliveIn(t.game, m) && !aliveIn(t.game, v), 'doktor muhafızı kurtardı');
+}
+{ // Engelleyici doktoru evde tutar
+  const t = setup({ vampir: 1, engelleyici: 1, doktor: 1, koylu: 4 });
+  const [v, e, d, k] = [t.who('vampir'), t.who('engelleyici'), t.who('doktor'), t.who('koylu')];
+  t.skip();
+  check(viewOf(t.game, e).action!.kind === 'block', 'engelleyici engelliyor');
+  t.act(e, d); t.act(d, k); t.act(v, k); t.skip();
+  check(!aliveIn(t.game, k) && events(t.game, d) === 'blocked', 'engellenen doktor kurtaramadı');
+}
+{ // Tek kalan engelleyici saldırır
+  const t = setup({ engelleyici: 1, koylu: 4 });
+  const [e, k] = [t.who('engelleyici'), t.who('koylu')];
+  t.skip();
+  check(viewOf(t.game, e).action!.kind === 'attack', 'tek vampir engelleyici saldırgan olur');
+  t.act(e, k); t.skip();
+  check(!aliveIn(t.game, k), 'engelleyicinin saldırısı öldürdü');
+}
+{ // Hayatta Kalan
+  const t = setup({ vampir: 1, hayatta: 1, koylu: 3 });
+  const [v, h] = [t.who('vampir'), t.who('hayatta')];
+  t.skip(); t.act(h, h); t.act(v, h); t.skip();
+  check(aliveIn(t.game, h) && events(t.game, h) === 'savedVest' && viewOf(t.game, h).you.vests === 2, 'yelek korudu, 2 yelek kaldı');
+  toNight(t); t.act(v, h); t.skip();
+  check(!aliveIn(t.game, h), 'yeleksiz gece ölür');
+}
+{ // Bilgi rolleri
+  const t = setup({ vampir: 1, dedektif: 1, gozcu: 1, izsurucu: 1, koylu: 3 });
+  const [v, de, gz, iz] = [t.who('vampir'), t.who('dedektif'), t.who('gozcu'), t.who('izsurucu')];
+  const [a, b] = many(t.game, 'koylu');
+  t.skip(); t.act(v, a); t.act(de, v); t.act(gz, a); t.act(iz, b); t.act(b, a); t.skip();
+  const seen = (id: string) => viewOf(t.game, id).seen[0] as { yes: boolean; ids: string[]; to: string | null };
+  check(seen(de).yes === true, 'dedektif izi buldu');
+  check(seen(gz).ids.sort().join() === [v, b].sort().join(), 'gözcü ziyaretçileri gördü');
+  check(seen(iz).to === a, 'iz sürücü gidilen evi gördü');
+  check(viewOf(t.game, a).seen.length === 0, 'sonuçlar başkasına gitmiyor');
+}
+{ // Kahin: lider gizli, engelleyici vampir görünür
+  const t = setup({ lider: 1, engelleyici: 1, kahin: 1, koylu: 4 });
+  const [l, e, s] = [t.who('lider'), t.who('engelleyici'), t.who('kahin')];
+  t.skip(); t.act(s, l); t.skip(); toNight(t); t.act(s, e); t.skip();
+  const [first, second] = viewOf(t.game, s).seen as { yes: boolean }[];
+  check(!first.yes && second.yes, 'kahin lideri göremez, engelleyiciyi görür');
+}
+{ // Bombacı: 3 bombalı ev olmadan patlatamaz
+  const t = setup({ bombaci: 1, koylu: 5 });
+  const bomber = t.who('bombaci');
+  const houses = many(t.game, 'koylu');
+  t.skip();
+  for (let i = 0; i < 3; i++) {
+    check(!viewOf(t.game, bomber).action!.targets.includes(bomber), `${i} bombalı evle patlatılamaz`);
+    t.act(bomber, houses[i]); t.skip(); toNight(t);
+  }
+  check(t.game.phase === 'night' && viewOf(t.game, bomber).bombs!.length === 3, '3 ev bombalandı, oyun sürüyor');
+  check(viewOf(t.game, houses[0]).bombs === null, 'bombalı evler gizli');
+  t.act(bomber, bomber); t.skip();
+  check(houses.slice(0, 3).every((id) => !aliveIn(t.game, id)) && aliveIn(t.game, bomber), 'patlama bombalı evdekileri öldürdü');
+  check(events(t.game, houses[0]) === 'diedBlast', 'patlama olayı');
+  toNight(t);
+  check(t.game.phase === 'night', 'patlamadan sonra oyun sürüyor');
+}
+{ // Rastgele 3000 oyun: hepsi bitmeli
+  let finished = 0;
+  let played = 0;
+  const winners: Record<string, number> = {};
+  while (played < 3000) {
+    const n = 5 + Math.floor(Math.random() * 8);
+    const counts: RoleCounts = { vampir: 1 };
+    for (let left = n - 1; left > 0;) {
+      const role = IMPLEMENTED[Math.floor(Math.random() * IMPLEMENTED.length)];
+      if ((counts[role] ?? 0) < ROLES[role].max) { counts[role] = (counts[role] ?? 0) + 1; left--; }
+    }
+    if (validateRoles(counts, n).length) continue;
+    played++;
+    const game = new Game(people(n), counts, true, () => clock);
+    for (let step = 0; step < 500 && game.phase !== 'over'; step++) {
+      for (let i = 0; i < n; i++) {
+        const a = game.viewFor(`p${i}`).action;
+        if (a && Math.random() < 0.8) game.act(`p${i}`, a.targets[Math.floor(Math.random() * a.targets.length)], game.phase, game.day);
+      }
+      clock += 100_000;
+      game.tick();
+    }
+    if ((game.phase as Phase) === 'over' && game.viewFor('p0').winner) finished++;
+    const w = game.viewFor('p0').winner ?? 'yok';
+    winners[w] = (winners[w] ?? 0) + 1;
+  }
+  check(finished === played, `${finished}/${played} rastgele oyun bitti`);
+  console.log('     kazananlar', JSON.stringify(winners));
+}

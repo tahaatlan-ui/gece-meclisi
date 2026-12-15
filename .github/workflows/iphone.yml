@@ -1,0 +1,34 @@
+# Ücretli Apple üyeliği olmadan: imzasız IPA üretir, telefona Sideloadly ile kurulur.
+# GitHub'da: Actions > "iPhone IPA" > Run workflow. Sonuç, işin altındaki "Artifacts" bölümündedir.
+name: iPhone IPA
+on: workflow_dispatch
+
+jobs:
+  ipa:
+    runs-on: xcode-27
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 22
+      - run: npm install
+      - run: npm run kur
+      - run: npx expo prebuild --platform ios --clean
+      - name: İmzasız derle
+        run: |
+          WORKSPACE=$(ls -d ios/*.xcworkspace | head -1)
+          SCHEME=$(basename "$WORKSPACE" .xcworkspace)
+          # Release: JavaScript uygulamanın içine gömülür, bilgisayar açık olmadan çalışır.
+          xcodebuild -workspace "$WORKSPACE" -scheme "$SCHEME" -configuration Release \
+            -sdk iphoneos -destination 'generic/platform=iOS' -derivedDataPath build \
+            CODE_SIGNING_ALLOWED=NO CODE_SIGNING_REQUIRED=NO CODE_SIGN_IDENTITY="" build
+      - name: IPA paketle
+        run: |
+          mkdir Payload
+          cp -R build/Build/Products/Release-iphoneos/*.app Payload/
+          zip -qry GeceMeclisi.ipa Payload
+      - uses: actions/upload-artifact@v4
+        with:
+          name: GeceMeclisi-ipa
+          path: GeceMeclisi.ipa

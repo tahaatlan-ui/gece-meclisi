@@ -1,0 +1,52 @@
+{
+  "expo": {
+    "name": "Crimson Village",
+    "slug": "gece-meclisi",
+    "version": "1.0.0",
+    "orientation": "landscape",
+    "userInterfaceStyle": "automatic",
+    "ios": {
+      "bundleIdentifier": "com.gecemeclisi.oyun",
+      "infoPlist": {
+        "CFBundleAllowMixedLocalizations": true,
+        "NSLocalNetworkUsageDescription": "Local network access is needed to play with friends on the same Wi-Fi.",
+        "NSBonjourServices": [
+          "_gecemeclisi._tcp"
+        ]
+      }
+    },
+    "android": {
+      "package": "com.gecemeclisi.oyun",
+      "permissions": [
+        "INTERNET",
+        "ACCESS_NETWORK_STATE",
+        "ACCESS_WIFI_STATE",
+        "CHANGE_WIFI_MULTICAST_STATE"
+      ]
+    },
+    "locales": {
+      "tr": "./locales/tr.json",
+      "en": "./locales/en.json",
+      "es": "./locales/es.json"
+    },
+    "plugins": [
+      [
+        "expo-localization",
+        {
+          "supportedLocales": {
+            "ios": [
+              "tr",
+              "en",
+              "es"
+            ],
+            "android": [
+              "tr",
+              "en",
+              "es"
+            ]
+          }
+        }
+      ]
+    ]
+  }
+}

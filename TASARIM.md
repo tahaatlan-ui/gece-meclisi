@@ -1,0 +1,193 @@
+# Gece Meclisi - Adım 1: Tasarım
+
+| Dil | Oyun adı |
+|---|---|
+| Türkçe | Gece Meclisi |
+| İngilizce (ve diğer diller) | Crimson Village |
+| İspanyolca | Consejo Nocturno |
+
+- Dil telefonun dilinden seçilir; Ayarlar'dan değiştirilebilir. Her oyuncu kendi dilinde oynar (kurucu metin değil kod gönderir).
+- Menü, arayüz ve 3D köy telefonun karanlık/aydınlık ayarını izler. Oyunun gece/sabah evreleri görünümü değiştirmez.
+
+## 1. Dosya yapısı
+
+```
+gece-feneri/
+├── App.tsx                  Şimdilik dil/tema önizlemesi, sonra ekran yönlendirme
+├── locales/                 Telefondaki uygulama adı (3 dil)
+├── app.json / eas.json
+├── src/
+│   ├── game/                Saf TypeScript, sadece kurucuda çalışır
+│   │   ├── roles.ts         (bu adımda)
+│   │   ├── types.ts
+│   │   ├── notes.ts         Not defteri kuralları
+│   │   ├── events.ts        Kişiye özel gece olayları (bu adımda)
+│   │   ├── setup.ts         Rol dağıtımı
+│   │   ├── night.ts         Gece çözümleme
+│   │   ├── vote.ts
+│   │   ├── win.ts
+│   │   └── __tests__/
+│   ├── i18n/                tr, en, es (bu adımda)
+│   ├── net/
+│   │   ├── protocol.ts      Mesaj tipleri
+│   │   ├── server.ts        TCP sunucu (kurucu)
+│   │   ├── client.ts
+│   │   ├── discovery.ts     Bonjour yayın / tarama
+│   │   ├── room.ts          Kurucudaki oda mantığı
+│   │   ├── types.ts         (izinler app.json içinde)
+│   │   └── playerView.ts    Oyuncuya özel, filtrelenmiş durum
+│   ├── store/               Uygulama durumu
+│   ├── screens/             Menu, CreateRoom, JoinRoom, Lobby, RoleReveal,
+│   │                        Night, Morning, Day, Vote, GameOver,
+│   │                        RolesGuide, Settings
+│   ├── three/               models, stage (animasyon), cutscenes, SceneView
+│   ├── audio/
+│   └── ui/                  theme.ts, ortak bileşenler
+└── assets/sounds/           Özgün, kodla üretilen sesler
+```
+
+Kurucunun kendi ekranı da diğerleri gibi yalnızca `playerView` çıktısını alır.
+
+## 2. Karakterler
+
+| Ad | Renk | Aksesuar |
+|---|---|---|
+| Fenerci Ilgaz | kehribar | el feneri |
+| Aktar Nesrin | adaçayı yeşili | ot sepeti |
+| Demirci Boran | kor turuncusu | çekiç |
+| Terzi Mina | mürdüm | makas broşu |
+| Değirmenci Sarp | un beyazı | kasket |
+| Çancı Efsun | bakır | küçük çan |
+| Kayıkçı Deniz | lacivert | kürek |
+| Arıcı Tuna | bal sarısı | tül şapka |
+| Mürekkepçi Lal | bordo | tüy kalem |
+| Çoban Yaman | toprak | değnek |
+| Camcı Ayaz | buz mavisi | yuvarlak gözlük |
+| Fırıncı Güneş | kiremit | önlük |
+
+## 3. Temel kurallar
+
+- Gece herkes bir eve gidebilir veya evde kalır. Yeteneği olmayanlar da gezebilir (iz karıştırır).
+- Kimse başkasının yürüyüşünü görmez; herkes yalnızca kendininkini görür.
+- Gece seçimleri aynı anda toplanır, süre bitince kurucuda sırayla çözülür.
+- Vampirler gece kendi aralarında yazışır. Hedefi Lider seçer (Lider yoksa çoğunluk, eşitlikte rastgele).
+- Saldırıyı tek vampir taşır: önce Vampir, yoksa Lider, o da yoksa Engelleyici (tek kalan vampirse engellemek yerine saldırır).
+- Oylama: en çok oy alan asılır, eşitlikte kimse asılmaz. "Pas" verilebilir. Kimin kime oy verdiği görünür, oy ağırlıkları ve toplamlar gösterilmez (Muhtar gizli kalır).
+- Ölünce rolün açıklanması lobi ayarıdır (varsayılan: açık).
+
+## 4. Roller
+
+### Köy (kazanma: tüm Vampirler, Seri Katil ve Bombacı ölür)
+
+| Rol | Yetenek |
+|---|---|
+| Köylü | Yetenek yok, gezebilir |
+| Doktor | Gittiği evin sahibini saldırıdan kurtarır. Kendini oyunda 1 kez |
+| Kahin | Hedefin "Vampir" mi "Vampir değil" mi olduğunu öğrenir |
+| Dedektif | Hedef bu gece saldırılan bir eve gittiyse "İzli", yoksa "İzsiz" |
+| Gözcü | Bir eve bu gece kimlerin geldiğini görür |
+| İz Sürücü | Hedefin hangi eve gittiğini görür (veya "evden çıkmadı") |
+| Tuzakçı | Bir eve tuzak kurar (kendi evi olabilir, üst üste aynı ev olmaz). Gelen herkes yakalanır: o geceki işi iptal olur, ertesi gece evinden çıkamaz. Kimin yakalandığını yalnızca yakalanan öğrenir |
+| Muhafız | Bir evi bekler. Saldırı olursa ev sahibi kurtulur, saldırgan ve Muhafız ölür |
+| Avcı | Ölünce (gece veya oyla) birini vurabilir |
+| Muhtar | Oyu gizlice 2 sayılır |
+
+### Vampir (kazanma: Seri Katil/Bombacı yokken Vampir sayısı diğer canlılara eşit veya fazla)
+
+| Rol | Yetenek |
+|---|---|
+| Vampir | Ortak saldırıyı yapar |
+| Vampir Lideri | Hedefi seçer, Kahine "Vampir değil" görünür |
+| Engelleyici | Hedefi evde tutar: yeteneği ve ziyareti iptal olur |
+
+### Tarafsız
+
+| Rol | Yetenek | Kazanma |
+|---|---|---|
+| Soytarı | Yok, gezebilir | Oylamada asılırsa (oyun sürer) |
+| Bombacı | Her gece bir eve bomba koyar; en az 3 bombalı ev varken hepsini patlatabilir | Son hayatta kalan |
+| Seri Katil | Her gece birini öldürür. Vampir saldırısından ve engellemeden etkilenmez | Son hayatta kalan |
+| Hayatta Kalan | 3 yelek; giydiği gece saldırıdan korunur | Oyun bitince hayattaysa (kazananla birlikte) |
+
+## 5. Gece işlem sırası
+
+| Sıra | İşlem |
+|---|---|
+| 0 | Önceki gece tuzağa yakalananlar bu gece seçim yapamaz |
+| 1 | Tuzaklar kurulur |
+| 2 | Engelleyici birini evde tutar (tuzaklı eve giderse tutamaz; Seri Katil engellenmez) |
+| 3 | Ziyaretler kesinleşir; tuzağa giden herkes yakalanır |
+| 4 | Hayatta Kalan yeleği, Doktor, Muhafız |
+| 5 | Vampir saldırısı, ardından Seri Katil (her biri için: Muhafız > yelek > Doktor) |
+| 6 | Bomba koyma veya patlatma |
+| 7 | Kahin, Dedektif, Gözcü, İz Sürücü sonuçları |
+| 8 | Ölümler açıklanır, Avcı atışı, kazanan kontrolü |
+
+## 6. Çakışma kuralları
+
+| Durum | Sonuç |
+|---|---|
+| Tuzak + Muhafız aynı evde | Tuzak önce çalışır: Muhafız da saldırgan da yakalanır, kimse ölmez |
+| Tuzakçı tuzaklı eve gider | Yakalanmaz |
+| Aynı eve iki saldırgan, Muhafız var | Muhafız ilkini (vampir) durdurur, ikincisi devam eder |
+| Doktor | Saldırıdan ve Muhafız çatışmasından kurtarır (hedeflediği kişiyi) |
+| Bomba | Doktor, yelek, Muhafız koruyamaz. O gece bombalı evde bulunan herkes ölür. Bombacı öldükten sonra bombalar patlamaz |
+| Ev sahibi dışarıdayken saldırı | Saldırgan bekler, dönüşte yakalar (dışarı çıkmak kaçış sağlamaz) |
+| Ziyaretçi saldırılan evde | Vampir/Seri Katil yalnızca ev sahibini öldürür |
+| Aktör aynı gece öldü | Seçimi yine de işlenir |
+| Avcı başka bir Avcıyı vurdu | Vurulan Avcı da atış yapar |
+| Bomba koyuluyor, kimse ölmüyor | "3 sessiz tur" sayacı sıfırlanır |
+
+## 7. Kişiye özel gece olayları
+
+Sabah, etkilenen oyuncu (ölmüş olsa da) yalnızca kendi başına gelenleri görür. Kimin yaptığı hiçbir zaman gönderilmez.
+
+| Olay | Oyuncunun gördüğü |
+|---|---|
+| Saldırıda öldü | Evine saldırıldı, hayatta kalamadı |
+| Doktor kurtardı | Saldırıya uğradı, biri yaralarını sardı |
+| Muhafız / tuzak / yelek kurtardı | Saldırı nasıl savuşturuldu |
+| Engellendi | Evden çıkamadı |
+| Tuzağa yakalandı | Ertesi gece hareket edemez |
+| Bomba | Patlamada öldü |
+| Muhafızlık yaparken öldü | Nöbette öldü |
+| Avcı vurdu | Vuruldu |
+
+Ölen kişiye ayrıca "kurtarıldın" mesajı gösterilmez; aynı mesaj iki kez gelmez (saldırı sayısı sızmasın). Herkese yapılan sabah duyurusunda yalnızca ölenler (ve ayar açıksa rolleri) yer alır.
+
+### 2,5D köy
+
+Oyun yatay ekranda oynanır. Sabit açılı izometrik kamera, tam ekran; sohbet ve oylama paneli sağdadır, kapatılınca köy ortalanır. Evler yuvarlak düzende meydanı çevreler, ortada dumanı tüten meclis binası vardır; köyü sık orman sarar. Dik, kıvrık saçaklı ahşap çatılar, sıcak pencere ışıkları, taş yollar. Telefon karanlık moddaysa gece havası ve mor sis, aydınlık moddaysa aynı köy gündüz tonlarında. Işık ve gölgeler modellere önceden işlenir. Serbest gezinme ve joystick yok: eve dokunulur, karakter kendisi gidip döner. Yürüyüşü yalnızca sahibi görür. Gündüz herkes meydanda toplanır.
+
+### Gece animasyonları
+
+Olaylar yalnızca kendi evinin penceresinden, dışarıdan görünür (ev içi modellenmez). Gelen kişi her zaman aynı gri gölgedir.
+
+| Olay | Pencerede görünen |
+|---|---|
+| Öldürülme | Gölge yaklaşır, bıçaklar, ışık kızarır, karakterin pencerenin altına düşer, ışık söner |
+| Doktor | Pencere yeşile döner, yeşil artılar yükselir |
+| Bomba | Pencereden patlama ve parçalar |
+| Tuzak / Muhafız / Yelek / Engelleme / Avcı | Kapan, kalkan, ışık halkası, çarpı, ok |
+
+## 8. Not defteri
+
+- Her oyuncunun kendine özel bir not defteri vardır (en fazla 500 karakter). Yalnızca yaşarken yazılır.
+- Not yazıldıkça kurucuya gider; kurucu, açılma koşulu oluşmadan kimseye göndermez.
+
+| Ölüm şekli | Notu köy görür mü |
+|---|---|
+| Seri Katil saldırısı (aynı gece vampir de saldırmış olsa) | Hayır |
+| Asılma | Evet |
+| Vampir saldırısı | Evet |
+| Bomba, Muhafız, Avcı | Evet |
+
+## 9. Kazanan kontrolü (bu sırayla)
+
+1. Kimse kalmadıysa: berabere.
+2. 2 veya daha az kişi kaldı ve içlerinde Seri Katil ya da Bombacı var: o kazanır (ikisi birlikteyse Seri Katil).
+3. Vampir, Seri Katil, Bombacı kalmadı: Köy kazanır.
+4. Seri Katil/Bombacı yok ve Vampir sayısı >= diğerleri: Vampirler kazanır.
+5. Üst üste 3 tur kimse ölmezse: berabere.
+
+Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanmıştır.

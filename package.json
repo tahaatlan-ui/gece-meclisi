@@ -1,0 +1,34 @@
+{
+  "name": "gece-meclisi",
+  "version": "1.0.0",
+  "private": true,
+  "main": "index.ts",
+  "scripts": {
+    "start": "expo start --dev-client",
+    "kur": "expo install --fix",
+    "test": "tsx scripts/game-test.ts && tsx scripts/lan-test.ts"
+  },
+  "dependencies": {
+    "@react-three/fiber": "^9.8.2",
+    "expo": "~58.0.0",
+    "expo-asset": "~58.0.0",
+    "expo-dev-client": "~58.0.0",
+    "expo-gl": "~58.0.0",
+    "expo-keep-awake": "~58.0.0",
+    "expo-localization": "~58.0.0",
+    "expo-network": "~58.0.0",
+    "expo-status-bar": "~58.0.0",
+    "expo-system-ui": "~58.0.0",
+    "react": "~19.3.0",
+    "react-native": "~0.88.0",
+    "react-native-tcp-socket": "^6.0.0",
+    "react-native-zeroconf": "^0.17.0",
+    "three": "latest"
+  },
+  "devDependencies": {
+    "@types/react": "~19.3.0",
+    "@types/three": "latest",
+    "tsx": "^4.0.0",
+    "typescript": "latest"
+  }
+}

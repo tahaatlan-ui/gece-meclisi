@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Gece Meclisi",
+    "NSLocalNetworkUsageDescription": "Aynı ağdaki arkadaşlarınla oynamak için yerel ağ erişimi gerekir."
+  },
+  "android": {
+    "app_name": "Gece Meclisi"
+  }
+}

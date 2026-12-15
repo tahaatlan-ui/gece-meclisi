@@ -1,0 +1,9 @@
+{
+  "ios": {
+    "CFBundleDisplayName": "Consejo Nocturno",
+    "NSLocalNetworkUsageDescription": "Se necesita acceso a la red local para jugar con amigos en la misma Wi-Fi."
+  },
+  "android": {
+    "app_name": "Consejo Nocturno"
+  }
+}
