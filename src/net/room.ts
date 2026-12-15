@@ -133,9 +133,7 @@ export class Room {
           : new Set<string>();
         // "Hazırım" tek seçeneklidir: kendi kimliği elenmesin.
         const choices = action.targets.filter((t) => action.kind === 'ready' || !pack.has(t));
-        let target: string | null = choices[Math.floor(this.random() * choices.length)] ?? null;
-        // Savunmada bot çoğunlukla "Asılsın" der; vampir bot ekip arkadaşını affeder.
-        if (action.kind === 'verdict' && this.random() < 0.3) target = null;
+        const target = choices[Math.floor(this.random() * choices.length)] ?? null;
         changed = game.act(bot.id, target, phase, day) || changed;
       }
     }

@@ -8,5 +8,4 @@ export type StoryEntry = { day: number } & (
   | { t: 'vampireCheck' | 'traceCheck'; actor: string; target: string; yes: boolean }
   | { t: 'hang'; target: string; votes: number }
   | { t: 'noHang' }
-  | { t: 'spared'; target: string }
 );

@@ -102,7 +102,7 @@ export function Game({ room }: { room: RoomStore }) {
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
     players: g.players, you: g.you.id, night: nightTime,
-    selected: g.phase === 'day' ? null : g.accused ?? g.action?.chosen ?? null, commute,
+    selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
   const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
@@ -173,7 +173,6 @@ export function Game({ room }: { room: RoomStore }) {
     : g.phase === 'morning' ? t.tips.morning
     : g.phase === 'day' ? t.tips.day
     : g.phase === 'vote' ? t.tips.vote
-    : g.phase === 'defense' ? t.tips.defense
     : null;
 
   // Arkadaki sahne önceden hazırlansın ki geçişlerde takılma olmasın.
@@ -198,7 +197,7 @@ export function Game({ room }: { room: RoomStore }) {
     if (id === g.you.id && (special || !g.action.targets.includes(id))) choose(null);
     else choose(id);
   };
-  const tappable = g.action && g.action.kind !== 'ready' && g.action.kind !== 'verdict' ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
+  const tappable = g.action && g.action.kind !== 'ready' ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
 
   const tally: Record<string, number> = {};
   for (const target of Object.values(g.votes ?? {})) if (target) tally[target] = (tally[target] ?? 0) + 1;
@@ -228,12 +227,6 @@ export function Game({ room }: { room: RoomStore }) {
   }
   if (g.phase === 'morning') notices.push(...g.seen.slice(known.current).map(clue));
   if (g.phase === 'hunter' && !g.action) notices.push(t.game.hunterWait);
-  if (g.phase === 'defense' && g.accused) {
-    // Savunma, sohbet açılmadan da herkesin önüne düşer.
-    notices.push(g.accused === g.you.id ? t.game.defend : fill(t.game.defending, name(g.accused)));
-    notices.push(...g.chat.filter((m) => m.channel === 'village' && m.from === g.accused).slice(-3).map((m) => `“${m.text}”`));
-  }
-  if (g.phase === 'result' && g.accused && g.deaths.length === 0) notices.push(fill(t.game.spared, name(g.accused)));
   if (g.phase === 'over' && g.winner) notices.push(t.game.win[g.winner]);
   if (g.phase === 'night' && g.you.locked) notices.push(t.game.locked);
 
@@ -255,7 +248,7 @@ export function Game({ room }: { room: RoomStore }) {
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {inVillage && (
         <HouseLabels frame={village(0)} size={size} inset={0} names={names}
-          targets={tappable} chosen={g.accused ?? g.action?.chosen} onPick={tappable.length ? pick : undefined} />
+          targets={tappable} chosen={g.action?.chosen} onPick={tappable.length ? pick : undefined} />
       )}
 
       <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -292,14 +285,7 @@ export function Game({ room }: { room: RoomStore }) {
               label={`${g.action.chosen ? '✓ ' : ''}${t.game.ready}  ${g.ready.count}/${g.ready.total}`}
               onPress={() => choose(g.action!.chosen ? null : g.you.id)} />
           )}
-          {inVillage && g.action?.kind === 'verdict' && g.accused && (
-            <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
-              <Label bold center>{fill(t.game.accused, name(g.accused))}</Label>
-              <Button small selected={g.action.done && g.action.chosen !== null} label={t.game.hang} onPress={() => choose(g.accused)} />
-              <Button small selected={g.action.done && g.action.chosen === null} label={t.game.spare} onPress={() => choose(null)} />
-            </View>
-          )}
-          {inVillage && g.action && g.action.kind !== 'ready' && g.action.kind !== 'verdict' && (
+          {inVillage && g.action && g.action.kind !== 'ready' && (
             <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
               <Label bold center>{pickTitle}</Label>
               <Label muted center>

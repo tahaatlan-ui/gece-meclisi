@@ -61,10 +61,6 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   act(v, d);
   check((game.phase as Phase) === 'vote' && act(v, null) && act(v, d), 'herkes oy verse de süre dolana kadar oy değiştirilebilir');
   skip();
-  check((game.phase as Phase) === 'defense' && game.viewFor(d).accused === v, 'en çok oyu alan savunmaya çıkar');
-  clock += 1000;
-  check(game.say(v, 'masumum') && !game.say(d, 'sus'), 'savunmada yalnızca suçlanan yazar');
-  skip();
   check((game.phase as Phase) === 'result', 'süre dolunca sonuç');
   skip();
   check(game.viewFor(d).winner === 'koy', 'köy kazandı');
@@ -94,7 +90,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const j = who('soytari');
   skip(); skip(); skip(); skip();
   for (const p of game.viewFor(j).players) if (p.id !== j) act(p.id, j);
-  act(j, null); skip(); skip(); skip();
+  act(j, null); skip(); skip();
   check(game.phase === 'night', 'soytarı asıldı, oyun sürüyor');
 }
 { // Gece sonu canlandırması: gidişin ve sana görünen gri gölgeler, kimlik olmadan
@@ -111,18 +107,6 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   check(game.viewFor(k).replay.some((s) => s.t === 'visitor' && s.does === 'trapped' && s.house === k), 'ev sahibi kapısında yakalananı görür');
   check(game.viewFor(gz).replay.filter((s) => s.t === 'visitor').length >= 1, 'gözcü gelenleri gölge olarak görür');
   check(!JSON.stringify([trap, game.viewFor(k).replay]).includes(`"actor"`), 'canlandırmada kimlik yok');
-}
-{ // Çoğunluk affederse asılmaz
-  const { game, who, skip, act } = setup(basic);
-  const k = who('koylu');
-  skip(); skip(); skip(); skip();
-  check(game.phase === 'vote', 'oylama');
-  const ids = game.viewFor('p0').players.map((p) => p.id);
-  for (const id of ids) if (id !== k) act(id, k);
-  skip();
-  for (const id of ids) if (id !== k) act(id, null);
-  skip();
-  check((game.phase as Phase) === 'result' && game.viewFor(k).you.alive && game.viewFor(k).accused === k, 'affedilen yaşar');
 }
 { // Yaşayan herkes "Hazırım" derse tartışma biter
   const { game, skip, act } = setup(basic);
@@ -163,7 +147,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   check(game.viewFor(other).notes.length === 0, 'asılmadan not görünmez');
   for (const id of ids) if (id !== k) game.act(id, k, game.phase, game.day);
   game.act(k, v, game.phase, game.day);
-  skip(); skip();
+  skip();
   const view = game.viewFor(other);
   check(view.players.find((p) => p.id === k)!.role === 'koylu', 'asılanın rolü açıklandı');
   check(view.notes[0]?.player === k && view.notes[0].text === 'gece evinde değildi', 'asılanın not defteri açıldı');

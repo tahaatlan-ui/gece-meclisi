@@ -74,9 +74,8 @@ Kurucunun kendi ekranı da diğerleri gibi yalnızca `playerView` çıktısını
 - Oylama, herkes oy verse bile süre dolana kadar sürer.
 - Vampirler gece kendi aralarında yazışır. Hedefi Lider seçer (Lider yoksa çoğunluk, eşitlikte rastgele).
 - Saldırıyı tek vampir taşır: önce Vampir, yoksa Lider, o da yoksa Engelleyici (tek kalan vampirse engellemek yerine saldırır).
-- Savunma (15 sn): en çok oyu alan tek başına yazabilir; diğerleri "Asılsın" ya da "Affedilsin" der. "Affedilsin" fazla değilse asılır.
 - Tartışma, yaşayan herkes "Hazırım" derse erken biter. Ölüler kendi aralarında "hayalet sohbeti"nde konuşabilir; yaşayanlar görmez.
-- Oylama: en çok oy alan savunmaya çıkar, eşitlikte kimse asılmaz. "Pas" verilebilir. Kimin kime oy verdiği görünür, oy ağırlıkları ve toplamlar gösterilmez (Muhtar gizli kalır).
+- Oylama: en çok oy alan asılır, eşitlikte kimse asılmaz. "Pas" verilebilir. Kimin kime oy verdiği görünür, oy ağırlıkları ve toplamlar gösterilmez (Muhtar gizli kalır).
 - Ölünce rolün açıklanması lobi ayarıdır (varsayılan: açık). Asılanın rolü her zaman açıklanır.
 - Kurucu yalnızca **Köy / Vampir / Tarafsız / Rastgele** sayılarını seçer; roller kurayla belirlenir (`src/game/deal.ts`). En az 1 vampir gerekir ve vampirler her zaman oyuncuların yarısından azdır.
 - Oyun bitince perde arkasında olan her şey jenerik gibi akar (`src/ui/Credits.tsx`).
