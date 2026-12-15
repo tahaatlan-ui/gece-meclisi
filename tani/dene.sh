@@ -17,3 +17,11 @@ adb logcat -d > tum.txt
 grep -m1 -A90 "handleHostException" tum.txt | cut -c1-400 > hata.txt
 grep -E "ReactNativeJS" tum.txt | head -60 >> hata.txt
 note kayit hata.txt
+
+# Makine adreslerini dosya ve satıra çevir
+map=$(find android -name 'index.android.bundle.map' -path '*release*' | head -1)
+echo "harita: $map" > cozum.txt
+for adres in $(grep -oE "anonymous@1:[0-9]+" hata.txt | awk '!gorulen[$0]++' | cut -d: -f2 | head -20); do
+  echo "$adres -> $(npx metro-symbolicate "$map" 1 "$adres" 2>&1 | tr '\n' ' ')" >> cozum.txt
+done
+note cozum cozum.txt
