@@ -146,13 +146,13 @@ function life(night: boolean, t: number): Rig[] {
   for (let i = 0; i < 3; i++) {
     const a = i * 2.094 + 0.5;
     out.push(rig(`tongue${i}`, tongue, [PLAZA[0] + Math.sin(a) * 0.19, 0.12, PLAZA[2] + Math.cos(a) * 0.19],
-      { rotY: t * 0.9 + i, scale: 0.8 + Math.sin(t * (5 + i * 1.5) + i * 2) * 0.22 + Math.sin(t * 11 + i) * 0.08 }));
+      { rotY: t * 2 + i, scale: 0.8 + Math.sin(t * (11 + i * 3) + i * 2) * 0.22 + Math.sin(t * 23 + i) * 0.08 }));
   }
   for (let i = 0; i < 6; i++) {
-    const k = (t * (0.17 + seed(i, 1) * 0.15) + seed(i, 2)) % 1;
-    const a = seed(i, 3) * 6.28 + Math.sin(t * 1 + i) * 0.5;
+    const k = (t * (0.32 + seed(i, 1) * 0.3) + seed(i, 2)) % 1;
+    const a = seed(i, 3) * 6.28 + Math.sin(t * 2 + i) * 0.5;
     const d = 0.15 + k * (0.3 + seed(i, 4) * 0.55);
-    out.push(rig(`ember${i}`, ember, [PLAZA[0] + Math.sin(a) * d, 0.6 + k * 2.7, PLAZA[2] + Math.cos(a) * d], { rotY: t * 2 + i, scale: 1.2 * (1 - k) }));
+    out.push(rig(`ember${i}`, ember, [PLAZA[0] + Math.sin(a) * d, 0.6 + k * 2.7, PLAZA[2] + Math.cos(a) * d], { rotY: t * 5 + i, scale: 1.2 * (1 - k) }));
   }
   const grown = smooth(t / 1.5);
   for (let i = 0; i < 9; i++) {
@@ -165,9 +165,8 @@ function life(night: boolean, t: number): Rig[] {
     const [u, v] = [[-4.5, 3.2], [4.5, 2.8], [-1.6, -7.4], [1.5, -7.8], [6.6, -1.4], [-7, -1.2]][i];
     const where = (s: number): Vec3 => at(u + Math.sin(s * 0.9 + i) * 1.1 + Math.sin(s * 2.3) * 0.3, v + Math.cos(s * 0.7 + i * 2) * 0.9,
       0.75 + Math.sin(s * 2.1 + i) * 0.3);
-    const slow = t * 0.55;
-    const pos = where(slow), next = where(slow + 0.1);
-    const open = Math.sin(t * 6 + i * 2) > 0;
+    const pos = where(t), next = where(t + 0.1);
+    const open = Math.sin(t * 15 + i * 2) > 0;
     const rotY = Math.atan2(next[0] - pos[0], next[2] - pos[2]);
     out.push(rig(`flutterA${i}`, up, pos, { rotY, visible: !night && open }), rig(`flutterB${i}`, down, pos, { rotY, visible: !night && !open }));
   });
@@ -582,13 +581,13 @@ function boom(key: string, at: Vec3, u: number): Rig[] {
   for (let j = 0; j < 5; j++) {
     const k = clamp((u - 0.25 - j * 0.12) / 2.4);
     out.push(rig(`${key}-smoke${j}`, PUFF.dark, [at[0] + Math.sin(j * 2.1) * 0.7 * k, 1.2 + k * 3.4, at[2] + Math.cos(j * 2.1) * 0.7 * k],
-      { visible: on && k > 0 && k < 1, scale: 0.5 + Math.sin(k * Math.PI) * 1.5, night: PUFF.dark }));
+      { visible: on && k > 0 && k < 1, scale: Math.sin(k * Math.PI) * 1.8, night: PUFF.dark }));
   }
   return out;
 }
 
 export function villageFrame(input: VillageInput, t: number): Frame {
-  const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 0.8, scale: 1 + Math.sin(t * 4.5) * 0.08 })];
+  const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
   const labels: Frame['labels'] = [];
   rigs.push(...life(input.night, t));
 
@@ -597,8 +596,8 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const bx = HALL[0] + x * Math.cos(HALL_TURN) - 0.75 * Math.sin(HALL_TURN);
     const bz = HALL[2] - x * Math.sin(HALL_TURN) - 0.75 * Math.cos(HALL_TURN);
     for (let i = 0; i < 4; i++) {
-      const k = (t * 0.09 + i / 4 + c * 0.13) % 1;
-      rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx - k * 0.9, 4.4 + k * 2.1, bz + k * 0.5], { scale: 0.2 + Math.sin(k * Math.PI) * 0.65, night: PUFF.dark }));
+      const k = (t * 0.16 + i / 4 + c * 0.13) % 1;
+      rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx + Math.sin(k * 5 + i + c) * 0.06 * k, 4.4 + k * 2.4, bz + Math.cos(k * 4 + i) * 0.06 * k], { scale: Math.sin(k * Math.PI) * 0.85, night: PUFF.dark }));
     }
   });
 
@@ -623,8 +622,8 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       pos = mix(from, to, k);
       // Yola çıkarken ve varırken adımlar kısalır.
       const gait = Math.min(1, Math.sin(Math.PI * (t / COMMUTE)) * 2.5);
-      pose = stride(t * 7 + i, gait);
-      pos[1] = bob(t * 7 + i, gait);
+      pose = stride(t * 10 + i, gait);
+      pos[1] = bob(t * 10 + i, gait);
       rotY = Math.atan2(to[0] - from[0], to[2] - from[2]);
     }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
@@ -969,11 +968,11 @@ export function cutsceneFrame(events: SceneId[], character: CharacterId, isDark:
     ...figure('me', m.figure(character), [s.me[0] + jitter + shiver, s.me[1], s.me[2]], s.meTurn,
       { legL: 0, legR: 0, armL: s.fright * (-2.3 + Math.sin(t * 17) * 0.2) + Math.sin(t * 1.6) * 0.05, armR: s.fright * (-2.3 - Math.sin(t * 15) * 0.2) - Math.sin(t * 1.6) * 0.05 },
       { scale: BIG, visible: s.me[1] > -2.2, tilt: s.meTilt }),
-    ...figure('shade', m.shadowFigure(), [s.shade[0], s.shade[1] + s.hop + (s.walking ? bob(t * 6.5) : 0), s.shade[2]], s.vampire ? 0.55 : 0.8,
-      s.walking ? stride(t * 6.5, 0.8) : { legL: 0, legR: 0, armL: s.vampire ? -1.1 : 0, armR: s.vampire ? -1.1 : s.reach },
+    ...figure('shade', m.shadowFigure(), [s.shade[0], s.shade[1] + s.hop + (s.walking ? bob(t * 9) : 0), s.shade[2]], s.vampire ? 0.55 : 0.8,
+      s.walking ? stride(t * 9, 0.8) : { legL: 0, legR: 0, armL: s.vampire ? -1.1 : 0, armR: s.vampire ? -1.1 : s.reach },
       { visible: s.shadeOn, scale: s.vampire ? BIG * 1.08 : BIG }),
     // Katilin yüzünde boş, soluk bir maske; elinde büyük bıçak.
-    rig('mask', killerMask, [s.shade[0], s.shade[1] + (s.walking ? bob(t * 6.5) : 0), s.shade[2]], { rotY: 0.8, scale: BIG, visible: s.shadeOn && s.killer }),
+    rig('mask', killerMask, [s.shade[0], s.shade[1] + (s.walking ? bob(t * 9) : 0), s.shade[2]], { rotY: 0.8, scale: BIG, visible: s.shadeOn && s.killer }),
     rig('knife', blade, knifeAt, { rotY: Math.PI / 2, tilt: s.stab >= 0 ? -0.5 + smooth((s.stab - 0.1) / 0.25) * 2.4 : -0.5, scale: 1.5, visible: s.shadeOn && s.killer }),
     rig('slash', slash, [HOME[0] - 0.25, 1.75, 0.15], { rotY: 0, scale: 0.8 + Math.max(0, s.stab - 0.25) * 1.2, visible: s.stab > 0.25 && s.stab < 0.75 }),
     rig('fiend', fiend, [s.shade[0], s.shade[1] + s.hop, s.shade[2]], { rotY: 0.55, visible: s.shadeOn && s.vampire, scale: BIG * 1.08 }),
@@ -1219,7 +1218,7 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     const u = clamp((t - walk) / act);
     const ease = smooth(u * 4) * (1 - smooth((u - 0.85) / 0.15));
 
-    let pose: Pose = moving ? stride(t * 7) : STILL;
+    let pose: Pose = moving ? stride(t * 10) : STILL;
     let rotY = p.rotY, low = 0;
     if (stuck && t >= walk) {
       // Tuzağa yakalanan çırpınır.
@@ -1242,7 +1241,7 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
         case 'bite': pose = arms(-2.2 + Math.sin(t * 10) * 0.2, -2.2 - Math.sin(t * 10) * 0.2); break;
       }
     }
-    const pos: Vec3 = [p.pos[0] + shake, moving ? bob(t * 7) : -low, p.pos[2]];
+    const pos: Vec3 = [p.pos[0] + shake, moving ? bob(t * 10) : -low, p.pos[2]];
     redraw(`player-${input.you}`, figure(`player-${input.you}`, m.figure(input.players.find((x) => x.id === input.you)!.character), pos, rotY, pose, { visible }));
     patch(`blob-player-${input.you}`, { pos: [pos[0], 0.075, pos[2]], visible });
     patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible: visible && !doing });
@@ -1362,12 +1361,12 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     const acting = lt >= walk && lt < walk + act;
     const shake = acting && s.does === 'trapped' ? Math.sin(t * 40) * 0.09 : 0;
     const dir = back > 0 ? -1 : 1;
-    const pose: Pose = moving ? stride(t * 7 + j)
+    const pose: Pose = moving ? stride(t * 10 + j)
       : !acting ? STILL
       : s.does === 'trapped' ? { legL: 0.2, legR: -0.2, armL: -2.5 + Math.sin(t * 22) * 0.5, armR: -2.5 - Math.sin(t * 19) * 0.5 }
       : s.does === 'walk' ? { legL: 0, legR: 0, armL: 0, armR: -1.45 + Math.sin(t * 14) * 0.35 }
       : { legL: 0, legR: 0, armL: -2.2, armR: -2.2 + Math.sin(t * 12) * 0.3 };
-    rigs.push(...figure(`ghost${i}`, m.shadowFigure(), [p[0] + shake, moving ? bob(t * 7 + j) : 0, p[2]],
+    rigs.push(...figure(`ghost${i}`, m.shadowFigure(), [p[0] + shake, moving ? bob(t * 10 + j) : 0, p[2]],
       Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }),
     blob(`ghost${i}`, p, lt >= 0 && lt < walk * 2 + act));
     if (s.does === 'attack') {

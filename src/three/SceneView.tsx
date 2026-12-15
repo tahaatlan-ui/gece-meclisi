@@ -148,7 +148,12 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
   useEffect(() => { scene.background = background; }, [scene]);
 
   const frames = useRef(0);
-  useFrame((_, delta) => {
+  const lastNow = useRef(0);
+  useFrame(() => {
+    // Süreyi R3F'nin saatinden değil gerçek zamandan alırız; 'never' kipinde R3F saati zaman damgasını saniye sayar.
+    const now = performance.now();
+    const delta = lastNow.current ? Math.min((now - lastNow.current) / 1000, 0.1) : 0;
+    lastNow.current = now;
     // İkinci karede ilki ekrana çizilmiş olur.
     if (shownListener && ++frames.current === 2) { shownListener(); shownListener = null; }
     // Yeni sahne ilk karesinden başlar.
@@ -218,7 +223,7 @@ function Pace({ gap }: { gap: number }) {
       raf = requestAnimationFrame(loop);
       if (!active || now - last < gap) return;
       last = now;
-      advance(now);
+      advance(now / 1000);
     };
     raf = requestAnimationFrame(loop);
     const sub = AppState.addEventListener('change', (state) => { active = state === 'active'; });
