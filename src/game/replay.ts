@@ -2,7 +2,7 @@
 // seni ilgilendirenler gri gölge olarak gelir. Gölgelerin kim olduğu telefona hiç gönderilmez.
 import type { SoundId } from '../audio/types';
 
-export type Deed = 'visit' | 'trap' | 'heal' | 'guard' | 'check' | 'track' | 'watch' | 'block' | 'bomb' | 'bite' | 'knife';
+export type Deed = 'visit' | 'trap' | 'heal' | 'guard' | 'seer' | 'inspect' | 'track' | 'watch' | 'block' | 'bomb' | 'bite' | 'knife';
 /** Gri gölgenin kapıda yaptığı. */
 export type Arrival = 'walk' | 'trapped' | 'attack' | 'block';
 
@@ -31,7 +31,7 @@ export function timeline(steps: Step[]): { starts: number[]; total: number } {
   return { starts, total };
 }
 
-const DEED_SOUND: Partial<Record<Deed, SoundId>> = { trap: 'trap', heal: 'heal', guard: 'shield', bite: 'wings', knife: 'bite', block: 'trap' };
+const DEED_SOUND: Partial<Record<Deed, SoundId>> = { trap: 'trap', heal: 'heal', guard: 'shield', bite: 'wings', knife: 'stab', block: 'drum', visit: 'drum', seer: 'select', inspect: 'select', watch: 'select', track: 'select', bomb: 'drum' };
 const ARRIVAL_SOUND: Partial<Record<Arrival, SoundId>> = { trapped: 'trap', attack: 'wings', block: 'trap' };
 
 export function replayCues(steps: Step[]): { at: number; sound: SoundId }[] {

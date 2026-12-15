@@ -209,19 +209,39 @@ const once = (key: string, build: () => Part[]): Part[] => {
   return cache.get(key)!;
 };
 
-export const character = (id: CharacterId): Part[] => once(`c:${id}`, () => {
+/** Kolları ve bacakları ayrı oynayan figür: her uzuv kendi ekleminden döner. */
+export type LimbName = 'legL' | 'legR' | 'armL' | 'armR';
+export interface Figure {
+  body: Part[];
+  limbs: { name: LimbName; pivot: Vec3; parts: Part[] }[];
+}
+const HIP = 0.7, SHOULDER = 1.15;
+const figureOf = (body: Part[], legs: Part[], arms: Part[]): Figure => ({
+  body: [...body, ...legs.filter((p) => p.pos[0] === 0)],
+  limbs: [
+    { name: 'legL', pivot: [-0.12, HIP, 0], parts: legs.filter((p) => p.pos[0] < 0) },
+    { name: 'legR', pivot: [0.12, HIP, 0], parts: legs.filter((p) => p.pos[0] > 0) },
+    { name: 'armL', pivot: [-0.29, SHOULDER, 0], parts: arms.filter((p) => p.pos[0] < 0) },
+    { name: 'armR', pivot: [0.29, SHOULDER, 0], parts: arms.filter((p) => p.pos[0] > 0) },
+  ],
+});
+const figures = new Map<string, Figure>();
+
+export function figure(id: CharacterId): Figure {
+  let out = figures.get(id);
+  if (!out) figures.set(id, (out = buildFigure(id)));
+  return out;
+}
+
+function buildFigure(id: CharacterId): Figure {
   const look = parseLook(id) ?? parseLook(DEFAULT_LOOKS[0])!;
   const top = TOPS[look.top];
   const trim = top.trim ?? shade(top.color, 0.68);
-  return [
-    ...feet(SHOES[look.shoes]),
-    ...legs(BOTTOMS[look.bottom]),
+  const body = [
     cyl(0.285, 0.09, [0, 0.77, 0], DARK_WOOD, 10), box([0.11, 0.1, 0.04], [0, 0.77, 0.285], GOLD),
     taper(0.23, 0.3, 0.46, [0, 1.02, 0], top.color, 10),
     taper(0.11, 0.3, 0.16, [0, 1.25, 0], trim, 10),
     ball(0.12, [-0.28, 1.15, 0], trim, 8), ball(0.12, [0.28, 1.15, 0], trim, 8),
-    box([0.12, 0.46, 0.14], [-0.33, 0.93, 0], top.color, [0, 0, -0.22]), box([0.12, 0.46, 0.14], [0.33, 0.93, 0], top.color, [0, 0, 0.22]),
-    ball(0.085, [-0.39, 0.68, 0], SKIN, 8), ball(0.085, [0.39, 0.68, 0], SKIN, 8),
     ...(top.extra?.() ?? []),
     ball(0.18, [0, 1.47, 0.01], SKIN, 10),
     ...eyesOn(0.185),
@@ -232,7 +252,16 @@ export const character = (id: CharacterId): Part[] => once(`c:${id}`, () => {
     ...MASKS[look.mask](),
     ...HATS[look.hat](),
   ];
-});
+  const arms = [
+    box([0.12, 0.46, 0.14], [-0.33, 0.93, 0], top.color, [0, 0, -0.22]), box([0.12, 0.46, 0.14], [0.33, 0.93, 0], top.color, [0, 0, 0.22]),
+    ball(0.085, [-0.39, 0.68, 0], SKIN, 8), ball(0.085, [0.39, 0.68, 0], SKIN, 8),
+  ];
+  return figureOf(body, [...feet(SHOES[look.shoes]), ...legs(BOTTOMS[look.bottom])], arms);
+}
+
+const whole = (f: Figure) => [...f.body, ...f.limbs.flatMap((l) => l.parts)];
+/** Tek parça hali (duran karakterler için). */
+export const character = (id: CharacterId): Part[] => once(`c:${id}`, () => whole(figure(id)));
 
 /** Seçim düğmesindeki renk noktası. */
 export function itemColor(part: LookPart, i: number): string | null {
@@ -247,10 +276,16 @@ export const lit = (id: CharacterId): Part[] => once(`lit:${id}`, () => characte
 
 export const LOOK_SIZES = { hat: HATS.length, mask: MASKS.length, top: TOPS.length, bottom: BOTTOMS.length, shoes: SHOES.length };
 
-export const shadow = (): Part[] => once('shadow', () => {
+let shade_: Figure | null = null;
+export function shadowFigure(): Figure {
+  if (shade_) return shade_;
   const dark = shade(SHADOW_GRAY, 0.72);
-  return [...cloakBody({ color: SHADOW_GRAY, skin: shade(SHADOW_GRAY, 0.55), trim: dark }), ...hood(dark)];
-});
+  const all = [...cloakBody({ color: SHADOW_GRAY, skin: shade(SHADOW_GRAY, 0.55), trim: dark }), ...hood(dark)];
+  const isLeg = (p: Part) => p.pos[0] !== 0 && p.pos[1] < 0.45;
+  const isArm = (p: Part) => Math.abs(p.pos[0]) >= 0.33 && p.pos[1] < 1;
+  return (shade_ = figureOf(all.filter((p) => !isLeg(p) && !isArm(p)), all.filter(isLeg), all.filter(isArm)));
+}
+export const shadow = (): Part[] => once('shadow', () => whole(shadowFigure()));
 /** Üst kıyafetin rengi oyuncunun rengidir (ev sancağı). */
 export const characterColor = (id: CharacterId) => TOPS[(parseLook(id) ?? parseLook(DEFAULT_LOOKS[0])!).top].color;
 

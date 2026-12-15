@@ -347,7 +347,7 @@ export class Game {
       this.log.push({ kind: 'trapped', target: actor });
       this.tell({ t: 'caught', actor, target: house });
       if (actor === carrier?.id || role(actor) === 'katil') {
-        this.log.push({ kind: 'savedTrap', target: house, actor });
+        this.log.push({ kind: 'savedTrap', target: house, actor, blade: role(actor) === 'katil' });
         this.tell({ t: 'attack', actor, target: house, by: actor === carrier?.id ? 'vampire' : 'serialKiller', result: 'savedTrap' });
       }
     }
@@ -380,11 +380,11 @@ export class Game {
       const t = visits.get(k.id);
       if (t) attacks.push({ target: t, actor: k.id, cause: 'serialKiller' });
     }
-    const hit = (kind: NightEventKind, id: string, actor: string, cause: DeathCause) => {
+    const hit = (kind: NightEventKind, id: string, actor: string, cause: DeathCause, blade = cause === 'serialKiller') => {
       if (healed.has(id)) {
         this.log.push({ kind: 'savedDoctor', target: id, actor: healed.get(id) });
       } else {
-        this.log.push({ kind, target: id, actor });
+        this.log.push({ kind, target: id, actor, blade });
         this.kill(id, cause);
       }
     };
@@ -401,14 +401,14 @@ export class Game {
       if (guard) {
         arrivals.push([guard.id, a.target, 'attack']);
         guards.delete(a.target); // muhafız yalnızca ilk saldırganı durdurur
-        this.log.push({ kind: 'savedGuard', target: a.target, actor: guard.id });
+        this.log.push({ kind: 'savedGuard', target: a.target, actor: guard.id, blade: a.cause === 'serialKiller' });
         told(a, 'savedGuard');
         if (!healed.has(a.actor)) this.tell({ t: 'killedByGuard', actor: guard.id, target: a.actor });
         if (!healed.has(guard.id)) this.tell({ t: 'guardDied', actor: a.actor, target: guard.id });
         hit('diedByGuard', a.actor, guard.id, 'guard');
-        hit('diedGuarding', guard.id, a.actor, 'guard');
+        hit('diedGuarding', guard.id, a.actor, 'guard', a.cause === 'serialKiller');
       } else if (vested.has(a.target)) {
-        this.log.push({ kind: 'savedVest', target: a.target });
+        this.log.push({ kind: 'savedVest', target: a.target, blade: a.cause === 'serialKiller' });
         told(a, 'savedVest');
       } else if (a.cause !== 'vampire' || role(a.target) !== 'katil') {
         told(a, healed.has(a.target) ? 'savedDoctor' : 'died');
@@ -487,7 +487,7 @@ export class Game {
       if (to) arrivals.push([p.id, to, 'walk']);
     }
     const deeds: Partial<Record<RoleId, Deed>> = {
-      tuzakci: 'trap', doktor: 'heal', muhafiz: 'guard', kahin: 'check', dedektif: 'check',
+      tuzakci: 'trap', doktor: 'heal', muhafiz: 'guard', kahin: 'seer', dedektif: 'inspect',
       gozcu: 'watch', izsurucu: 'track', engelleyici: 'block', bombaci: 'bomb', katil: 'knife',
     };
     this.replays = new Map(alive.map((p) => {
@@ -513,7 +513,7 @@ export class Game {
     this.afterAnnouncement = 'day';
     // Önce, hâlâ geceyken, herkesin canlandırması bitsin; sonra sabah duyurusu.
     const seconds = Math.max(0, ...this.players.map((p) =>
-      timeline(this.replays.get(p.id) ?? []).total + cutsceneSeconds(windowScenes(eventsFor(p.id, this.log).map((e) => e.kind), true))));
+      timeline(this.replays.get(p.id) ?? []).total + cutsceneSeconds(windowScenes(eventsFor(p.id, this.log), true))));
     if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 2) * 1000);
     else this.enter('morning');
   }

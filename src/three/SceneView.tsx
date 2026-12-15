@@ -94,6 +94,8 @@ function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: b
       const still = { ...rig, pos: [0, 0, 0] as [number, number, number], rotY: 0, tilt: 0, scale: 1 };
       // Aynı model hem köyde hem tek görünümlü sahnede kullanılabilir; gündüz ve gece rengi hep hazırlanır.
       g = toGeometry(bake([still], { dark, lights: FIRE }, dual ? { rigs: [{ ...still, parts: rig.night ?? rig.parts }], look: { dark: true, lights: FIRE } } : undefined));
+      // Işık gerçek yerinde hesaplanır; sonra eklem sıfır noktasına alınır.
+      if (rig.pivot) g.translate(-rig.pivot[0], -rig.pivot[1], -rig.pivot[2]);
       movers.set(rig.parts, g);
     }
     return g;

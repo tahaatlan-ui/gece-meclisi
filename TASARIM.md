@@ -60,6 +60,10 @@ Hiçbir parçada gri yoktur: gri yalnızca kimliği bilinmeyen gölgenin rengidi
 - Kimse başkasının yürüyüşünü görmez; herkes yalnızca kendininkini görür.
 - Gece seçimleri aynı anda toplanır, süre bitince kurucuda sırayla çözülür.
 - Seçimlerden sonra, hâlâ geceyken canlandırma oynar: kendi karakterin eve gidip işini yapar, ardından seni ilgilendirenler (tuzağına basan, evine saldıran, gözetlediğin eve giren) kimliksiz gri gölge olarak gelir.
+- Her rolün kapıda kendine ait hareketi vardır (Kahin kristal küre, Dedektif büyüteç, Gözcü dürbün, İz Sürücü fener ve ayak izleri vb.); karakterler kol ve bacaklarıyla yürür.
+- Seri Katil'in saldırısı pencerede yarasalarla değil, maskeli ve bıçaklı ayrı bir sahneyle görünür.
+- Hiçbir olay iki kez gösterilmez ve "tekrar izle" yoktur: başına gelen pencerede, yaptığın ve gördüğün köyde bir kez oynar.
+- "Bulgular" defteri hangi eve gittiğini ve ne öğrendiğini gösterir; idam oylamasında kendine oy verebilirsin.
 - Oylama, herkes oy verse bile süre dolana kadar sürer.
 - Vampirler gece kendi aralarında yazışır. Hedefi Lider seçer (Lider yoksa çoğunluk, eşitlikte rastgele).
 - Saldırıyı tek vampir taşır: önce Vampir, yoksa Lider, o da yoksa Engelleyici (tek kalan vampirse engellemek yerine saldırır).

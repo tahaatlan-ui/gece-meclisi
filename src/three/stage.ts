@@ -1,7 +1,7 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
 import { REPLAY, timeline, type Step } from '../game/replay';
 import { DEFAULT_LOOKS, type CharacterId } from '../game/characters';
-import type { NightEventKind } from '../game/events';
+import type { SceneId } from '../game/events';
 import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
 import * as m from './models';
 import type { Glow, Light, Look } from './mesh';
@@ -20,6 +20,8 @@ export interface Rig {
   flat?: boolean;
   /** Gece renkleri farklıysa (aynı şekil). */
   night?: Part[];
+  /** Parçaların döndüğü eklem; verilirse `pos` bu eklemin yeridir. */
+  pivot?: Vec3;
 }
 
 export interface Camera {
@@ -94,6 +96,33 @@ const clamp = (x: number) => Math.max(0, Math.min(1, x));
 const mix = (a: Vec3, b: Vec3, t: number): Vec3 => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
 /** Her seferinde aynı "rastgele" sayı: köy her telefonda aynı görünür. */
 const noise = (a: number, b: number) => { const s = Math.sin(a * 127.1 + b * 311.7) * 43758.5453; return s - Math.floor(s); };
+
+// ---- Yürüyen figür: gövde, kollar ve bacaklar ayrı parçalardır ----
+
+/** Uzuvların açısı (radyan); eksi değer öne doğru kaldırır. */
+export type Pose = Record<m.LimbName, number>;
+const STILL: Pose = { legL: 0, legR: 0, armL: 0, armR: 0 };
+/** Adım: bacaklar makas gibi, kollar ters yönde sallanır. */
+const stride = (phase: number, amount = 1): Pose => {
+  const a = Math.sin(phase) * 0.7 * amount;
+  return { legL: a, legR: -a, armL: -a * 0.85, armR: a * 0.85 };
+};
+/** Adımın ortasında beden hafifçe yükselir. */
+const bob = (phase: number, amount = 1) => Math.abs(Math.cos(phase)) * 0.06 * amount;
+
+function figure(key: string, f: m.Figure, pos: Vec3, rotY: number, pose: Pose = STILL, extra: Partial<Rig> = {}): Rig[] {
+  const k = extra.scale ?? 1, c = Math.cos(rotY), sn = Math.sin(rotY);
+  return [
+    rig(key, f.body, pos, { ...extra, rotY }),
+    ...f.limbs.map(({ name, pivot: [x, y, z], parts }) => rig(`${key}:${name}`, parts,
+      [pos[0] + (x * c + z * sn) * k, pos[1] + y * k, pos[2] + (z * c - x * sn) * k], { ...extra, rotY, tilt: pose[name], pivot: f.limbs.find((l) => l.name === name)!.pivot })),
+  ];
+}
+/** Kol `angle` kadar kaldırılınca elin dünyadaki yeri. */
+function handAt(pos: Vec3, rotY: number, side: -1 | 1, angle: number, k = 1): Vec3 {
+  const x = side * (0.29 + 0.1 * Math.max(0.3, Math.cos(angle))), y = 1.15 - 0.47 * Math.cos(angle), z = -0.47 * Math.sin(angle);
+  return [pos[0] + (x * Math.cos(rotY) + z * Math.sin(rotY)) * k, pos[1] + y * k, pos[2] + (z * Math.cos(rotY) - x * Math.sin(rotY)) * k];
+}
 
 // ---- Köy ----
 
@@ -464,16 +493,21 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     let pos = input.night ? s.door : gather;
     let rotY = input.night ? s.rotY : Math.atan2(PLAZA[0] - gather[0], PLAZA[2] - gather[2]);
     const commuting = (input.commute ?? true) && t < COMMUTE;
+    // Dururken kollar hafifçe salınır.
+    let pose: Pose = { legL: 0, legR: 0, armL: Math.sin(t * 1.4 + i) * 0.07, armR: -Math.sin(t * 1.4 + i) * 0.07 };
     if (commuting) {
       const k = smooth(t / COMMUTE);
       const [from, to] = input.night ? [gather, s.door] : [s.door, gather];
       pos = mix(from, to, k);
-      pos[1] = Math.abs(Math.sin(t * 11 + i)) * 0.12;
+      // Yola çıkarken ve varırken adımlar kısalır.
+      const gait = Math.min(1, Math.sin(Math.PI * (t / COMMUTE)) * 2.5);
+      pose = stride(t * 10 + i, gait);
+      pos[1] = bob(t * 10 + i, gait);
       rotY = Math.atan2(to[0] - from[0], to[2] - from[2]);
     }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
-    rigs.push(rig(`player-${pl.id}`, m.character(pl.character), pos, { rotY, visible }));
+    rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), pos, rotY, pose, { visible }));
     rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
     rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
     rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
@@ -519,13 +553,12 @@ const MENU_PLAYERS = DEFAULT_LOOKS.slice(0, 10).map((character) => ({ id: charac
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
 export function menuFrame(t: number): Frame {
   const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, selected: null }, t);
-  const rigs = frame.rigs.map((r) => {
-    const i = MENU_PLAYERS.findIndex((p) => r.key === `player-${p.id}`);
-    if (i < 0) return r;
+  const rigs = frame.rigs.filter((r) => !r.key.startsWith('player-'));
+  MENU_PLAYERS.forEach((p, i) => {
     const a = (i / MENU_PLAYERS.length) * Math.PI * 2 + t * 0.14;
-    const pos: Vec3 = [PLAZA[0] + Math.sin(a) * 2.35, Math.abs(Math.sin(t * 5 + i)) * 0.09, PLAZA[2] + Math.cos(a) * 2.35];
+    const pos: Vec3 = [PLAZA[0] + Math.sin(a) * 2.35, bob(t * 4 + i, 0.7), PLAZA[2] + Math.cos(a) * 2.35];
     // Yürüdüğü yöne bakar.
-    return { ...r, pos, rotY: a + Math.PI / 2 };
+    rigs.push(...figure(`player-${p.id}`, m.figure(p.character), pos, a + Math.PI / 2, stride(t * 4 + i, 0.6)));
   });
   const breathe = Math.sin(t * 0.09);
   const camera = { ...frame.camera, width: 25.6 + breathe * 1.1, height: 16.4 + breathe * 0.7, target: [Math.sin(t * 0.05) * 0.6, 0, 0] as Vec3 };
@@ -591,6 +624,12 @@ const ghost: Part[] = [
 ];
 const spark: Part[] = [m.box([0.16, 0.035, 0.035], [0, 0, 0], '#fff3b0', [0, 0, 0.7], true), m.box([0.16, 0.035, 0.035], [0, 0, 0], '#fff3b0', [0, 0, -0.7], true)];
 
+const killerMask: Part[] = [
+  m.box([0.3, 0.32, 0.04], [0, 1.47, 0.185], '#e9e2d0'), m.taper(0.15, 0.09, 0.09, [0, 1.28, 0.16], '#e9e2d0', 8),
+  ...[-1, 1].map((k) => m.box([0.09, 0.035, 0.02], [k * 0.07, 1.51, 0.21], '#140c10', [0, 0, k * 0.35], true)),
+  m.box([0.02, 0.2, 0.02], [0.055, 1.38, 0.21], '#8c1830', [0, 0, 0.3], true),
+];
+
 /** Pencere: genişlik -1.45..1.45, yükseklik 1.05..2.95. İçerisi modellenmez. */
 function facade(isDark: boolean, color: string): Rig[] {
   const p = m.palette(isDark);
@@ -647,12 +686,17 @@ interface State {
   soul: number; lightOut: boolean;
   /** Vampir aşağıdan yükselirken dumanın ilerleyişi (-1: yok). */
   rising: number;
+  /** Maskeli katil: bıçağın kalkışı ve inişi (-1: yok). */
+  killer: boolean; raise: number; stab: number;
+  /** Gölgenin adımları ve sağ kolu; kurbanın kolları. */
+  walking: boolean; reach: number; fright: number;
 }
 
 const fresh = (): State => ({
   me: HOME, meTilt: 0, meTurn: -0.45, tremble: 0, shade: OUTSIDE, shadeOn: false, vampire: false,
   cape: 0, swarm: -1, scatter: -1, bite: -1, bolt: -1, shield: -1,
   jaws: -1, plus: -1, halo: -1, blast: -1, bar: false, shake: 0, soul: -1, lightOut: false, rising: -1,
+  killer: false, raise: -1, stab: -1, walking: false, reach: 0, fright: 0,
 });
 
 /** Vampirin durduğu yer: kurbanın hemen arkasında, solunda. */
@@ -662,6 +706,7 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
   switch (b.action) {
     case 'yarasalar':
       s.swarm = p;
+      s.fright = smooth(p * 2);
       if (running) { s.tremble = p * 0.025; s.meTurn = -0.45 - smooth(p) * 0.5; }
       break;
     case 'belir':
@@ -690,12 +735,37 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
     case 'kapidanGir':
       s.shadeOn = true;
       s.shade = mix(OUTSIDE, NEAR, smooth(p));
-      if (running) s.shade = [s.shade[0], Math.abs(Math.sin(p * 9)) * 0.08, s.shade[2]];
+      s.walking = running;
       break;
-    case 'atesEt': if (running) s.bolt = p; break;
-    case 'iyilestir': if (running) s.shade = [NEAR[0], Math.abs(Math.sin(p * 12)) * 0.12, NEAR[2]]; break;
+    case 'atesEt': s.reach = -1.5; if (running) s.bolt = p; break;
+    case 'iyilestir': if (running) s.reach = -1.4 + Math.sin(p * 22) * 0.35; break;
+    case 'sinsi':
+      s.shadeOn = true; s.killer = true;
+      s.shade = mix(OUTSIDE, LURK, smooth(p));
+      s.walking = running;
+      if (running && p > 0.6) s.meTurn = -0.45 - (p - 0.6) * 0.5;
+      break;
+    case 'kaldir':
+      s.raise = smooth(p * 1.6); s.reach = -0.2 - smooth(p * 1.6) * 2.6; s.meTurn = -0.65;
+      s.fright = smooth((p - 0.4) * 2.5);
+      if (running && p > 0.5) s.tremble = 0.025;
+      break;
+    case 'sapla': {
+      const lunge = smooth((p - 0.1) / 0.25);
+      s.stab = p; s.reach = -2.8 + lunge * 2.1; s.fright = 1;
+      s.shade = [LURK[0] + lunge * 0.5, LURK[1], LURK[2] + lunge * 0.35];
+      s.meTilt = -0.2 * lunge;
+      if (running && p > 0.25) s.shake = (1 - p) * 0.14;
+      break;
+    }
+    case 'vur': {
+      const down = smooth(p * 2);
+      s.killer = true; s.raise = 1; s.stab = p; s.reach = -2.8 + down * 2.1; s.fright = 1;
+      if (running) s.shake = (1 - p) * 0.14;
+      break;
+    }
     case 'yesilArtilar': s.plus = p; if (p > 0.5) s.shadeOn = false; break;
-    case 'engelle': s.bar = true; s.shade = mix(NEAR, [-0.15, 0, -0.5], p); break;
+    case 'engelle': s.bar = true; s.reach = -1.6; s.shade = mix(NEAR, [-0.15, 0, -0.5], p); break;
     case 'tuzakKapan': s.jaws = clamp(p * 3); if (running && p > 0.3 && p < 0.7) s.shake = 0.08; break;
     case 'kalkan':
       s.shield = p;
@@ -709,19 +779,21 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
       else s.lightOut = true;
       break;
     case 'yereDus':
+      s.fright = 1;
       s.meTilt = -p * 0.7;
       s.me = [HOME[0] + p * 0.35, -p * p * 2.6, HOME[2]];
       if (p >= 1) s.lightOut = true;
       break;
     case 'kac':
-      s.shade = mix(NEAR, OUTSIDE, p);
+      s.shade = mix(s.killer ? LURK : NEAR, OUTSIDE, p);
+      s.walking = running; s.reach = 0; s.raise = -1; s.stab = -1;
       if (p >= 1) s.shadeOn = false;
       break;
   }
 }
 
 /** Olaylar sırayla oynar; t saniye. Son kare olduğu gibi kalır. */
-export function cutsceneFrame(events: NightEventKind[], character: CharacterId, isDark: boolean, t: number): Frame {
+export function cutsceneFrame(events: SceneId[], character: CharacterId, isDark: boolean, t: number): Frame {
   let left = t * 1000;
   let s = fresh();
   let kind = events[0];
@@ -737,21 +809,34 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
     if (left <= 0) break;
   }
 
+  const running = left > -EVENT_GAP;
   const jitter = Math.sin(t * 70) * s.shake;
   const shiver = Math.sin(t * 46) * s.tremble;
   // Tuzak gölgeye kapanır; gölge yoksa (yakalanan sensen) sana.
   const caught = s.shadeOn ? s.shade : HOME;
   const gap = 1.1 - 0.75 * s.jaws;
   const biting = s.bite >= 0 && s.bite < 0.8;
+  const stabbed = s.stab > 0.3;
   // Pencerenin içindeki ışık: olayın rengine göre değişir, yarasalar gelince titreyip kararır.
   const flicker = s.swarm >= 0 && Math.sin(t * 31) + Math.sin(t * 17) > 0.2;
   const glow = s.lightOut ? '#1b2036' : s.plus >= 0 ? '#9fe8a8' : s.blast >= 0 ? '#ff8a2a'
     : biting ? (Math.sin(s.bite * 30) > -0.3 ? '#ff6b5e' : '#4a2038')
-    : s.vampire ? '#4a2038' : flicker ? '#7a5a58' : '#ffcf73';
+    : stabbed && running ? (Math.sin(t * 30) > -0.3 ? '#ff6b5e' : '#4a2038')
+    : s.vampire || s.raise >= 0 ? '#4a2038' : flicker ? '#7a5a58' : '#ffcf73';
+  const knifeAt = handAt(s.shade, 0.8, 1, s.reach, BIG);
   const rigs: Rig[] = [
     ...LIGHTS.map((color, i) => flat(`light${i}`, PANES[i], [0, 0, 0], { visible: color === glow })),
-    rig('me', m.character(character), [s.me[0] + jitter + shiver, s.me[1], s.me[2]], { rotY: s.meTurn, tilt: s.meTilt, scale: BIG, visible: s.me[1] > -2.2 }),
-    rig('shade', m.shadow(), s.shade, { rotY: s.vampire ? 0.55 : 0.8, visible: s.shadeOn, scale: s.vampire ? BIG * 1.08 : BIG }),
+    // Korkunca kurbanın kolları havaya kalkar.
+    ...figure('me', m.figure(character), [s.me[0] + jitter + shiver, s.me[1], s.me[2]], s.meTurn,
+      { legL: 0, legR: 0, armL: s.fright * (-2.3 + Math.sin(t * 17) * 0.2) + Math.sin(t * 1.6) * 0.05, armR: s.fright * (-2.3 - Math.sin(t * 15) * 0.2) - Math.sin(t * 1.6) * 0.05 },
+      { scale: BIG, visible: s.me[1] > -2.2, tilt: s.meTilt }),
+    ...figure('shade', m.shadowFigure(), [s.shade[0], s.shade[1] + (s.walking ? bob(t * 9) : 0), s.shade[2]], s.vampire ? 0.55 : 0.8,
+      s.walking ? stride(t * 9, 0.8) : { legL: 0, legR: 0, armL: s.vampire ? -1.1 : 0, armR: s.vampire ? -1.1 : s.reach },
+      { visible: s.shadeOn, scale: s.vampire ? BIG * 1.08 : BIG }),
+    // Katilin yüzünde boş, soluk bir maske; elinde büyük bıçak.
+    rig('mask', killerMask, [s.shade[0], s.shade[1] + (s.walking ? bob(t * 9) : 0), s.shade[2]], { rotY: 0.8, scale: BIG, visible: s.shadeOn && s.killer }),
+    rig('knife', blade, knifeAt, { rotY: Math.PI / 2, tilt: s.stab >= 0 ? -0.5 + smooth((s.stab - 0.1) / 0.25) * 2.4 : -0.5, scale: 1.5, visible: s.shadeOn && s.killer }),
+    rig('slash', slash, [HOME[0] - 0.25, 1.75, 0.15], { rotY: 0, scale: 0.8 + Math.max(0, s.stab - 0.25) * 1.2, visible: s.stab > 0.25 && s.stab < 0.75 }),
     rig('fiend', fiend, s.shade, { rotY: 0.55, visible: s.shadeOn && s.vampire, scale: BIG * 1.08 }),
     rig('capeL', capeL, s.shade, { rotY: 0.55 - (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
     rig('capeR', capeR, s.shade, { rotY: 0.55 + (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
@@ -806,7 +891,7 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
     rigs.push(rig(`blastSmoke${i}`, smoke, [0.2 + Math.sin(i * 2.1) * puffUp * 1.3, 1.7 + Math.cos(i * 1.3) * 0.4 + puffUp * 0.9, -0.2 + (i % 3) * 0.2],
       { visible: s.blast >= 0.2, scale: 0.4 + Math.sin(puffUp * Math.PI) * 1.1 }));
   }
-  const zoom = s.bite >= 0 ? smooth(s.bite * 2.5) * (1 - smooth((s.bite - 0.75) * 4)) : s.soul >= 0 ? 0 : s.vampire ? s.cape * 0.25 : 0;
+  const zoom = s.stab >= 0 ? smooth(s.stab * 3) * (1 - smooth((s.stab - 0.75) * 4)) : s.raise >= 0 ? s.raise * 0.35 : s.bite >= 0 ? smooth(s.bite * 2.5) * (1 - smooth((s.bite - 0.75) * 4)) : s.soul >= 0 ? 0 : s.vampire ? s.cape * 0.25 : 0;
   const color = m.characterColor(character);
   const key = `window:${isDark}:${color}`;
   if (!facades.has(key)) facades.set(key, facade(isDark, color));
@@ -909,8 +994,41 @@ const blade: Part[] = [
   m.box([0.1, 0.3, 0.1], [0, -0.27, 0], '#6b3f26', undefined, true),
 ];
 const bombBall: Part[] = [m.ball(0.3, [0, 0, 0], '#24222c', 10), m.box([0.14, 0.14, 0.14], [0, 0.32, 0], '#8b7a70'), m.ball(0.09, [0.06, 0.46, 0], '#ffb12e', 6, true)];
-const orb: Part[] = [m.ball(0.2, [0, 0, 0], '#ffe9a0', 10, true), ...Array.from({ length: 6 }, (_, i) =>
-  m.ball(0.06, [Math.sin(i * 1.047) * 0.45, Math.cos(i * 1.047) * 0.45, 0], '#fff6cf', 5, true))];
+// Her rolün kendine ait eşyaları ve işaretleri.
+const ringOf = (n: number, r: number, size: number, color: string, flatRing = false): Part[] => Array.from({ length: n }, (_, i) => {
+  const a = (i / n) * Math.PI * 2;
+  return m.ball(size, flatRing ? [Math.sin(a) * r, 0, Math.cos(a) * r] : [Math.sin(a) * r, Math.cos(a) * r, 0], color, 6, true);
+});
+/** Kahin: mor kristal küre, çevresinde yıldızlar, yerde büyü halkası. */
+const crystal: Part[] = [m.ball(0.25, [0, 0, 0], '#b77bff', 12, true), m.ball(0.12, [-0.07, 0.09, 0.14], '#f1ddff', 7, true), m.taper(0.14, 0.2, 0.1, [0, -0.27, 0], '#e9bd5f', 10)];
+const star: Part[] = [m.box([0.17, 0.045, 0.045], [0, 0, 0], '#f3d8ff', undefined, true), m.box([0.045, 0.17, 0.045], [0, 0, 0], '#f3d8ff', undefined, true)];
+const rune: Part[] = [...ringOf(18, 1.15, 0.065, '#a45cff', true), ...ringOf(6, 0.75, 0.1, '#d9b3ff', true)];
+/** Dedektif: büyüteç ve bulduğu iz. */
+const lens: Part[] = [...ringOf(18, 0.34, 0.06, '#f2c45a'), m.cyl(0.3, 0.03, [0, 0, 0], '#9fdcff', 16, [Math.PI / 2, 0, 0], true),
+  m.box([0.11, 0.42, 0.09], [0, -0.56, 0], '#6b3f26'), m.box([0.1, 0.1, 0.02], [-0.11, 0.11, 0.05], '#ffffff', [0, 0, 0.7], true)];
+const clueMark: Part[] = [m.box([0.14, 0.42, 0.14], [0, 0.18, 0], '#ffd23a', undefined, true), m.ball(0.09, [0, -0.16, 0], '#ffd23a', 8, true)];
+/** Gözcü: dürbün ve her şeyi gören göz. */
+const spyglass: Part[] = [m.cyl(0.09, 0.34, [0, 0, 0.1], '#8a5a2e', 10, [Math.PI / 2, 0, 0]), m.cyl(0.115, 0.26, [0, 0, 0.38], '#e9bd5f', 10, [Math.PI / 2, 0, 0]), m.cyl(0.095, 0.03, [0, 0, 0.53], '#bfeaff', 10, [Math.PI / 2, 0, 0], true)];
+const eye: Part[] = [
+  ...[-4, -3, -2, -1, 0, 1, 2, 3, 4].flatMap((i) => [-1, 1].map((k) => m.ball(0.075, [i * 0.17, k * 0.34 * Math.cos((i / 4) * (Math.PI / 2)), 0], '#fff3c4', 6, true))),
+  m.ball(0.2, [0, 0, 0], '#49d3ff', 10, true), m.ball(0.1, [0, 0, 0.17], '#101830', 8, true), m.ball(0.035, [0.05, 0.06, 0.26], '#ffffff', 5, true),
+];
+/** İz Sürücü: fener ve parlayan ayak izleri. */
+const lantern: Part[] = [m.box([0.2, 0.24, 0.2], [0, -0.2, 0], '#ffcf5a', undefined, true), m.cone(0.18, 0.12, [0, -0.02, 0], '#3b2a20', 4), m.box([0.24, 0.04, 0.24], [0, -0.33, 0], '#3b2a20'), m.cyl(0.02, 0.1, [0, 0.07, 0], '#3b2a20', 6)];
+const print: Part[] = [m.cyl(0.13, 0.03, [0, 0, 0.05], '#ffb347', 10, undefined, true), ...[-0.08, 0, 0.08].map((x) => m.ball(0.04, [x, 0, 0.21], '#ffb347', 5, true))];
+/** Doktor: iksir şişesi. */
+const potion: Part[] = [m.ball(0.15, [0, 0, 0], '#4ee08a', 10, true), m.cyl(0.06, 0.14, [0, 0.17, 0], '#d9f6ff', 8), m.cyl(0.07, 0.05, [0, 0.26, 0], '#8a5a2e', 8)];
+/** Muhafız: mızrak. */
+const spear: Part[] = [m.cyl(0.035, 1.9, [0, 0.35, 0], '#8a5a2e', 6), m.cone(0.11, 0.34, [0, 1.45, 0], '#eef1f7', 4, undefined, true), m.box([0.2, 0.06, 0.06], [0, 1.26, 0], '#e9bd5f')];
+/** Engelleyici: kapıya çakılan tahtalar ve çekiç. */
+const plank: Part[] = [m.box([1.7, 0.2, 0.08], [0, 0, 0], '#9a6236'), ...[-0.7, 0.7].map((x) => m.ball(0.05, [x, 0, 0.06], '#eef1f7', 6, true))];
+const hammer: Part[] = [m.box([0.08, 0.46, 0.08], [0, 0.14, 0], '#8a5a2e'), m.box([0.34, 0.16, 0.16], [0, 0.42, 0], '#c9ced8')];
+/** Vuruş ve kapı tıklatma çizgileri. */
+const knocks: Part[] = [-0.7, 0, 0.7].map((a) => m.box([0.07, 0.24, 0.05], [Math.sin(a) * 0.32, Math.cos(a) * 0.32, 0], '#fff3b0', [0, 0, -a], true));
+const slash: Part[] = Array.from({ length: 9 }, (_, i) => {
+  const a = -1.1 + i * 0.27;
+  return m.box([0.26, 0.11 - Math.abs(i - 4) * 0.018, 0.04], [Math.sin(a) * 0.62, Math.cos(a) * 0.62, 0], '#f4f7ff', [0, 0, -a], true);
+});
 
 /** Kapıdan meydanın kenarından geçip öbür kapıya; k 0..1. */
 function path(from: Vec3, to: Vec3, k: number): { pos: Vec3; rotY: number } {
@@ -918,8 +1036,6 @@ function path(from: Vec3, to: Vec3, k: number): { pos: Vec3; rotY: number } {
   const [a, b, f] = k < 0.5 ? [from, via, k * 2] : [via, to, (k - 0.5) * 2];
   return { pos: mix(a, b, f), rotY: Math.atan2(b[0] - a[0], b[2] - a[2]) };
 }
-const hop = (t: number) => Math.abs(Math.sin(t * 11)) * 0.16;
-
 export function replayFrame(input: VillageInput, steps: Step[], t: number): Frame {
   const base = villageFrame({ ...input, night: true, commute: false, selected: null }, t);
   const house = (id: string) => lot(SEATS[Math.max(0, input.players.findIndex((p) => p.id === id))]);
@@ -931,44 +1047,139 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     if (i >= 0) rigs[i] = { ...rigs[i], ...change };
   };
 
+  /** Bir oyuncunun köydeki figürünü yeni duruşuyla değiştirir. */
+  const redraw = (key: string, parts: Rig[]) => {
+    for (const part of parts) {
+      const i = rigs.findIndex((r) => r.key === part.key);
+      if (i >= 0) rigs[i] = part; else rigs.push(part);
+    }
+  };
+
   let focus: Vec3 | null = null;
   const go = steps.find((s) => s.t === 'go');
   let goEnd = 0;
   if (go && go.t === 'go') {
-    const from = house(input.you).door, to = house(go.house).door;
+    const from = house(input.you).door, target = house(go.house), to = target.door;
+    // İşini kapının sağında, kameraya yan dönerek yapar; böylece hem kapı hem hareket görünür.
+    const spot: Vec3 = go.deed === 'trap' ? [to[0] + 0.75, 0, to[2] - 0.75] : [to[0] + 0.62, 0, to[2] - 0.62];
+    const facing = -0.5;
     const stuck = !!go.caught;
     goEnd = stuck ? walk + caught : walk * 2 + act;
     const back = clamp((t - walk - act) / walk);
     const moving = t < walk || (!stuck && back > 0 && back < 1);
-    const p = back > 0 && !stuck ? path(to, from, back) : path(from, to, clamp(t / walk));
+    const p = back > 0 && !stuck ? path(spot, from, back) : path(from, stuck ? to : spot, clamp(t / walk));
     const shake = stuck && t > walk && t < goEnd ? Math.sin(t * 40) * 0.08 : 0;
-    const pos: Vec3 = [p.pos[0] + shake, moving ? hop(t) : 0, p.pos[2]];
     const visible = stuck || t < goEnd;
-    patch(`player-${input.you}`, { pos, rotY: p.rotY, visible });
-    patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible });
+    const doing = !stuck && t >= walk && t < walk + act;
+    const u = clamp((t - walk) / act);
+    const ease = smooth(u * 4) * (1 - smooth((u - 0.85) / 0.15));
+
+    let pose: Pose = moving ? stride(t * 10) : STILL;
+    let rotY = p.rotY, low = 0;
+    if (stuck && t >= walk) {
+      // Tuzağa yakalanan çırpınır.
+      pose = { legL: 0.2, legR: -0.2, armL: -2.6 + Math.sin(t * 22) * 0.5, armR: -2.6 - Math.sin(t * 19) * 0.5 };
+    } else if (doing) {
+      rotY = go.deed === 'guard' ? 0.45 : facing;
+      const arms = (armL: number, armR: number): Pose => ({ legL: 0, legR: 0, armL: armL * ease, armR: armR * ease });
+      switch (go.deed) {
+        case 'visit': pose = arms(0.1, -1.5 + Math.sin(u * Math.PI * 8) * 0.4); break;
+        case 'seer': pose = arms(-1.25 + Math.sin(t * 5) * 0.2, -1.25 - Math.sin(t * 5) * 0.2); break;
+        case 'inspect': pose = arms(0.3, -1.45 + Math.sin(t * 4) * 0.25); low = 0.07 * ease; break;
+        case 'watch': pose = arms(-1.9, -2.05); break;
+        case 'track': pose = arms(-1.1 + Math.sin(t * 3) * 0.15, 0.3); low = 0.1 * ease; break;
+        case 'heal': pose = arms(-0.3, -1.7 + Math.sin(t * 7) * 0.2); break;
+        case 'guard': pose = arms(-1.3, -0.7); break;
+        case 'block': pose = arms(-0.9, -1.6 + Math.sin(u * Math.PI * 9) * 0.9); break;
+        case 'bomb': pose = arms(-0.9 - Math.sin(u * Math.PI) * 0.4, -0.9); low = 0.16 * Math.sin(clamp(u * 1.6) * Math.PI); break;
+        case 'trap': pose = arms(-0.95 + Math.sin(t * 12) * 0.2, -0.95 - Math.sin(t * 12) * 0.2); low = 0.16 * ease; break;
+        case 'knife': pose = arms(-0.3, Math.sin(u * Math.PI * 4) > 0 ? -2.7 : -0.8); break;
+        case 'bite': pose = arms(-2.2 + Math.sin(t * 10) * 0.2, -2.2 - Math.sin(t * 10) * 0.2); break;
+      }
+    }
+    const pos: Vec3 = [p.pos[0] + shake, moving ? bob(t * 10) : -low, p.pos[2]];
+    redraw(`player-${input.you}`, figure(`player-${input.you}`, m.figure(input.players.find((x) => x.id === input.you)!.character), pos, rotY, pose, { visible }));
+    patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible: visible && !doing });
     focus = pos;
 
     // Kapıda yapılan iş
-    const doing = t >= walk && t < walk + act;
-    const u = clamp((t - walk) / act);
-    const above: Vec3 = [to[0], 2.5 + Math.sin(t * 8) * 0.12, to[2]];
-    const pop = 0.6 + Math.sin(u * Math.PI) * 0.5;
-    if (go.deed === 'heal') {
+    const fx = (key: string, parts: Part[], at3: Vec3, extra: Partial<Rig> = {}, on = true) =>
+      rigs.push(rig(`fx-${key}`, parts, at3, { rotY: Math.PI / 4, ...extra, visible: doing && on }));
+    const fwd = (d: number, y: number): Vec3 => [spot[0] + Math.sin(rotY) * d, y, spot[2] + Math.cos(rotY) * d];
+    const rightHand = handAt(pos, rotY, 1, pose.armR), leftHand = handAt(pos, rotY, -1, pose.armL);
+    const front: Vec3 = [Math.sin(target.rotY), 0, Math.cos(target.rotY)];
+    const onDoor = (y: number, out: number): Vec3 => [target.home[0] + front[0] * out, y, target.home[2] + front[2] * out];
+    const overDoor: Vec3 = [to[0], 2.75 + Math.sin(t * 6) * 0.1, to[2]];
+    const pop = smooth(u * 3);
+
+    if (go.deed === 'visit') {
+      const hit = Math.sin(u * Math.PI * 8);
+      fx('knock', knocks, [rightHand[0] - 0.12, rightHand[1] + 0.1, rightHand[2] + 0.12], { scale: 1.4 + Math.max(0, -hit) * 0.7 }, hit < -0.2);
+    } else if (go.deed === 'seer') {
+      const ball = fwd(0.72, 1.12 + Math.sin(t * 4) * 0.06);
+      fx('crystal', crystal, ball, { scale: 0.5 + pop * 0.7 });
+      fx('rune', rune, [spot[0], 0.08, spot[2]], { rotY: t * 1.6, scale: pop });
       for (let i = 0; i < 6; i++) {
-        const k = (u * 1.5 + i / 6) % 1;
-        rigs.push(rig(`fx-plus${i}`, plus, [to[0] + Math.sin(i * 2.2) * 0.8, 0.8 + k * 2.4, to[2] + Math.cos(i * 2.2) * 0.8], { visible: doing && !stuck, rotY: Math.PI / 4 }));
+        const a = t * 3 + i * 1.047;
+        fx(`star${i}`, star, [ball[0] + Math.sin(a) * 0.62, ball[1] + Math.sin(a * 2 + i) * 0.22, ball[2] + Math.cos(a) * 0.62], { scale: 0.7 + Math.sin(t * 9 + i) * 0.3 });
       }
-    } else if (go.deed === 'bite') {
+      fx('vision', eye, overDoor, { scale: smooth((u - 0.4) * 3) * 0.8 }, u > 0.4);
+    } else if (go.deed === 'inspect') {
+      const sweep: Vec3 = [rightHand[0] + Math.sin(t * 4) * 0.12, rightHand[1] + 0.5, rightHand[2] - Math.sin(t * 4) * 0.12];
+      fx('lens', lens, sweep, { scale: 0.6 + pop * 0.5 });
+      fx('clue', clueMark, overDoor, { scale: Math.sin(clamp((u - 0.55) * 2.6) * Math.PI / 2) * 1.2 }, u > 0.55);
+      for (let i = 0; i < 4; i++) fx(`glint${i}`, star, [to[0] + Math.sin(i * 1.9) * 0.45, 0.35 + i * 0.3, to[2] + Math.cos(i * 1.9) * 0.45], { scale: Math.max(0, Math.sin(t * 7 + i * 1.7)) });
+    } else if (go.deed === 'watch') {
+      fx('spyglass', spyglass, [rightHand[0], 1.5, rightHand[2]], { rotY });
+      const blink = u % 0.45 > 0.4 ? 0.15 : 1;
+      fx('eye', eye, [to[0], 3.0, to[2]], { scale: smooth(u * 2.5) * blink * 1.15 });
+    } else if (go.deed === 'track') {
+      fx('lantern', lantern, leftHand, { scale: 1.1 });
+      // Ayak izleri kapıdan uzaklaşarak tek tek belirir.
+      const away = Math.atan2(PLAZA[0] - to[0], PLAZA[2] - to[2]);
+      for (let i = 0; i < 7; i++) {
+        const d = 0.45 + i * 0.48, side = i % 2 ? 0.17 : -0.17;
+        fx(`print${i}`, print, [to[0] + Math.sin(away) * d + Math.cos(away) * side, 0.09, to[2] + Math.cos(away) * d - Math.sin(away) * side], { rotY: away, scale: 1.2 }, u > 0.08 + i * 0.11);
+      }
+    } else if (go.deed === 'heal') {
+      fx('potion', potion, [rightHand[0], rightHand[1] + 0.1, rightHand[2]], { scale: 1.2 });
+      for (let i = 0; i < 8; i++) {
+        const k = (u * 1.5 + i / 8) % 1;
+        fx(`plus${i}`, plus, [to[0] + Math.sin(i * 2.2) * 0.8, 0.6 + k * 2.6, to[2] + Math.cos(i * 2.2) * 0.8], { scale: 0.5 + Math.sin(k * Math.PI) * 0.7 });
+      }
+    } else if (go.deed === 'guard') {
+      fx('shield', shieldParts, fwd(0.55, 1.05), { rotY, scale: pop * 0.95 });
+      fx('spear', spear, rightHand, { rotY });
+      fx('ward', shieldParts, overDoor, { scale: pop * (0.6 + Math.sin(t * 6) * 0.06) });
+    } else if (go.deed === 'block') {
+      [-1, 1].forEach((k, i) => {
+        const fly = smooth((u - 0.1 - i * 0.28) * 4);
+        fx(`plank${i}`, plank, onDoor(0.95 + (1 - fly) * 1.8, 1.45), { rotY: target.rotY, tilt: (1 - fly) * 1.4 }, u > 0.1 + i * 0.28);
+        fx(`nail${i}`, knocks, onDoor(1.25, 1.62), { rotY: target.rotY, scale: 1.3 }, fly >= 1 && Math.sin(u * Math.PI * 9 + k) > 0.7);
+      });
+      fx('hammer', hammer, rightHand, { rotY, tilt: -pose.armR * 0.3 });
+      fx('barred', bar, overDoor, { scale: smooth((u - 0.6) * 4) * 0.6 }, u > 0.6);
+    } else if (go.deed === 'bomb') {
+      const set: Vec3 = fwd(0.8, 0.95 - smooth(u * 2.2) * 0.62);
+      fx('bomb', bombBall, set, { scale: 1.1 + (u > 0.6 ? Math.sin(t * 24) * 0.08 : 0) });
+      for (let i = 0; i < 5; i++) {
+        const k = (t * 3 + i / 5) % 1;
+        fx(`fuse${i}`, star, [set[0] + Math.sin(i * 2.5) * k * 0.35, set[1] + 0.52 + k * 0.3, set[2] + Math.cos(i * 2.5) * k * 0.35], { scale: (1 - k) * 0.9 }, u > 0.45);
+      }
+    } else if (go.deed === 'trap') {
+      for (let i = 0; i < 4; i++) fx(`set${i}`, star, [to[0] + Math.sin(t * 5 + i * 1.57) * 0.7, 0.3 + (i % 2) * 0.2, to[2] + Math.cos(t * 5 + i * 1.57) * 0.7], { scale: 0.8 }, u > 0.4);
+    } else if (go.deed === 'knife') {
+      fx('blade', blade, [rightHand[0], rightHand[1] + 0.25, rightHand[2]], { rotY, tilt: pose.armR < -1.5 ? -0.5 : 1.9 });
+      fx('slash', slash, [to[0] + 0.1, 1.3, to[2] + 0.1], { scale: 0.9 + u * 0.4 }, pose.armR > -1.5 && u > 0.2);
+    } else {
       for (let i = 0; i < 8; i++) {
         const a = t * 6 + i * 0.785;
         const pos3: Vec3 = [to[0] + Math.sin(a) * 0.9, 1.6 + Math.sin(t * 9 + i) * 0.5, to[2] + Math.cos(a) * 0.9];
         const up = Math.sin(t * 24 + i * 2) > 0;
-        rigs.push(rig(`fx-batA${i}`, batUp, pos3, { visible: doing && !stuck && up, rotY: Math.PI / 4, scale: 1.4 }));
-        rigs.push(rig(`fx-batB${i}`, batDown, pos3, { visible: doing && !stuck && !up, rotY: Math.PI / 4, scale: 1.4 }));
+        fx(`batA${i}`, batUp, pos3, { scale: 1.4 }, up);
+        fx(`batB${i}`, batDown, pos3, { scale: 1.4 }, !up);
       }
-    } else if (go.deed !== 'trap') {
-      const parts = go.deed === 'guard' ? shieldParts : go.deed === 'knife' ? blade : go.deed === 'block' ? bar : go.deed === 'bomb' ? bombBall : orb;
-      rigs.push(rig('fx-deed', parts, above, { visible: doing && !stuck, rotY: Math.PI / 4, scale: go.deed === 'block' ? pop * 0.7 : pop * 1.3 }));
+      for (let i = 0; i < 4; i++) fx(`mist${i}`, smoke, [spot[0] + Math.sin(t * 2 + i * 1.57) * 0.6, 0.25, spot[2] + Math.cos(t * 2 + i * 1.57) * 0.6], { scale: 0.7 * ease });
     }
   }
 
@@ -1002,9 +1213,13 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     const acting = lt >= walk && lt < walk + act;
     const shake = acting && s.does === 'trapped' ? Math.sin(t * 40) * 0.09 : 0;
     const dir = back > 0 ? -1 : 1;
-    rigs.push(rig(`ghost${i}`, m.shadow(), [p[0] + shake, moving ? hop(t) : 0, p[2]], {
-      visible: lt >= 0 && lt < walk * 2 + act, rotY: Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), scale: 1.05,
-    }));
+    const pose: Pose = moving ? stride(t * 10 + j)
+      : !acting ? STILL
+      : s.does === 'trapped' ? { legL: 0.2, legR: -0.2, armL: -2.5 + Math.sin(t * 22) * 0.5, armR: -2.5 - Math.sin(t * 19) * 0.5 }
+      : s.does === 'walk' ? { legL: 0, legR: 0, armL: 0, armR: -1.45 + Math.sin(t * 14) * 0.35 }
+      : { legL: 0, legR: 0, armL: -2.2, armR: -2.2 + Math.sin(t * 12) * 0.3 };
+    rigs.push(...figure(`ghost${i}`, m.shadowFigure(), [p[0] + shake, moving ? bob(t * 10 + j) : 0, p[2]],
+      Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }));
     if (s.does === 'attack') {
       for (let b = 0; b < 5; b++) {
         const a = t * 6 + b * 1.256;
@@ -1028,6 +1243,6 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
 
   return {
     ...base, rigs, labels: [],
-    camera: { ...base.camera, target, width: 26 - 13 * z, height: 16.8 - 8.4 * z },
+    camera: { ...base.camera, target, width: 26 - 15.5 * z, height: 16.8 - 10 * z },
   };
 }

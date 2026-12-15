@@ -87,7 +87,7 @@ export function Game({ room }: { room: RoomStore }) {
     return () => clearTimeout(timer);
   }, [g.day, replayMs]);
   // Gece sahneleri hâlâ geceyken oynar; sonradan yalnızca Avcı'nın atışı gösterilir.
-  const scenes = windowScenes(events, g.phase === 'dawn');
+  const scenes = windowScenes(g.events, g.phase === 'dawn');
   const cutscene = scenes.length > 0 && !replaying && (g.phase === 'dawn' || announcing);
   const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
   const nightTime = g.phase === 'night' || g.phase === 'dawn';
