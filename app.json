@@ -13,7 +13,9 @@
         "NSBonjourServices": [
           "_gecemeclisi._tcp"
         ]
-      }
+      },
+      "supportsTablet": true,
+      "requireFullScreen": true
     },
     "android": {
       "package": "com.gecemeclisi.oyun",
