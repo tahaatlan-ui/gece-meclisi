@@ -207,3 +207,4 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Köy: yürüyüş meclis binasını sol/sağdan dolanır (aroundHall); yan ve alt evler çembere daha çok döner; evler toprak zemin, taş dizisi ve çimen öbekleriyle yere oturur.
 - Oyunda köy hafifçe sola kayar (inset = sütun genişliğinin %30’u), hem sol üst hem sağ kartlar evleri az örter, oy sayıları örtülmez.
 - Özelleştir: her parça 20 seçenek (şapka/maskede 0 = yok), 4 sütun x 5 satır; satırlar renk ailesidir: 1 kırmızı, 2 turuncu/sarı/kahve, 3 yeşil, 4 mavi, 5 mor/pembe/krem. Ekran sırası LOOK_ORDER, kayıtlı numaralar sabit.
+- Kurban meydanda yığılır (fallen, protokol 14), gece yavaşça yok olur; darağacı ilmiği boyna yatay halka, ip enseden kirişe.

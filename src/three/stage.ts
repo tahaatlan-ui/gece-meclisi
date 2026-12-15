@@ -184,6 +184,8 @@ export interface VillageInput {
   commute?: boolean;
   /** Bu sabah bombayla yıkılacak evlerin sahipleri; sırayla (BLAST_GAP aralıkla) patlar. */
   blasts?: string[];
+  /** Son gecenin kurbanları: gündüz meydanda yığılıp kalır, gece olurken kaybolur. */
+  fallen?: string[];
 }
 
 /** Yerleşim ekrana göre verilir: u sağa, v yukarı (uzağa). */
@@ -672,6 +674,24 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       pos[1] = bob(t * 10 + i, gait);
       rotY = walk.rotY;
     }
+    // Son gecenin kurbanı: meydana herkesle yürür, orada sendeleyip yığılır; gece olurken gövdesi yavaşça yok olur.
+    if (input.fallen?.includes(pl.id)) {
+      const walkEnd = (input.commute ?? true) ? COMMUTE : 0;
+      const sway = input.night ? 0 : clamp((t - walkEnd - 0.2) / 0.6), fall = input.night ? 1 : (input.commute ?? true) ? clamp((t - walkEnd - 0.8) / 0.7) : 1;
+      const fade = !input.night ? 0 : (input.commute ?? true) ? smooth(t / COMMUTE) : 1;
+      const down = fall * fall;
+      const lying = rig(`fallen-${pl.id}`, m.character(pl.character), [gather[0], 0.04 + (1 - fade) * 0.1 * down - fade * 0.45, gather[2]], {
+        rotY: Math.atan2(PLAZA[0] - gather[0], PLAZA[2] - gather[2]) + sway * Math.sin(t * 9) * 0.12 * (1 - fall),
+        tilt: -down * 1.5, scale: Math.max(0.001, 1 - fade * 0.9), visible: (fall > 0 || input.night) && fade < 0.98,
+      });
+      const standing = !input.night && fall <= 0;
+      rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), standing ? pos : gather, standing ? rotY : 0, standing ? pose : STILL, { visible: standing }), blob(`player-${pl.id}`, pos, standing), lying);
+      rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
+      rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5, s.home[2]], { visible: false }));
+      rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35, pos[2]], { visible: false }));
+      labels.push({ id: pl.id, pos: [s.home[0], 3.55, s.home[2]], body: [s.home[0], 1.3, s.home[2]] });
+      return;
+    }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
     rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), pos, rotY, pose, { visible }), blob(`player-${pl.id}`, pos, visible));
@@ -1106,9 +1126,9 @@ export const TRAPDOOR_AT = 2.4;
 const DECK = 1.2;
 const WOOD = '#6b3f26', DARK_WOOD = '#47291a';
 const noose: Part[] = Array.from({ length: 14 }, (_, i) =>
-  m.ball(0.05, [Math.sin(i * 0.449) * 0.2, 2.52 + Math.cos(i * 0.449) * 0.24, 0], '#c9a86a', 6));
+  m.ball(0.05, [Math.sin(i * 0.449) * 0.22, 2.68, -0.02 + Math.cos(i * 0.449) * 0.22], '#c9a86a', 6));
 /** İp kirişe bağlıdır; parçalar kirişten uzaklaştıkça daha çok sallanır. */
-const ROPE_TOP = 4.36, ROPE_END = 2.74, ROPE_BITS = 12;
+const ROPE_TOP = 4.36, ROPE_END = 2.68, ROPE_BITS = 12;
 const ropeBit: Part[] = [m.box([0.06, (ROPE_TOP - ROPE_END) / ROPE_BITS + 0.02, 0.06], [0, 0, 0], '#c9a86a')];
 /** Menteşesi arkada; öne doğru uzanır, devrilince aşağı açılır. */
 const hatch: Part[] = [m.box([1.1, 0.1, 1.0], [0, 0, 0.5], '#8a5531'), m.box([0.9, 0.03, 0.08], [0, 0.07, 0.5], DARK_WOOD)];
@@ -1162,10 +1182,10 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
       rig('me', m.character(character), [Math.sin(t * 41) * 0.018 * dread + swing, y, 0.05], { scale: 1.1 }),
       rig('hatch', hatch, [0, DECK - 0.06, -0.45], { tilt: open * 1.45 }),
       // Boş kalan ilmik yerinde sallanır.
-      rig('noose', noose, [swing, y - DECK, 0.28]),
+      rig('noose', noose, [swing, y - DECK, 0.05]),
       ...Array.from({ length: ROPE_BITS }, (_, i) => {
         const k = (i + 0.5) / ROPE_BITS;
-        return rig(`rope${i}`, ropeBit, [swing * k, ROPE_TOP - k * (ROPE_TOP - ROPE_END), -0.3]);
+        return rig(`rope${i}`, ropeBit, [swing * k, ROPE_TOP - k * (ROPE_TOP - ROPE_END - (y - DECK)), -0.3]);
       }),
       rig('ghost', ghost, [Math.sin(t * 4) * 0.18, 1.5 + soul * 2.6, 0.95], { visible: soul > 0 && soul < 0.97, scale: 1.25 - soul * 0.5 }),
     ],

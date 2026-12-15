@@ -103,6 +103,8 @@ export interface GameView {
   seen: Clue[];
   /** Sabah bombayla yıkılacak evler (sahibinin kimliği); köy bunları tek tek patlatır. */
   blasts: string[];
+  /** Son gecenin kurbanları: ertesi gün meydanda yığılıp kalır, gece olurken kaybolur. */
+  fallen: string[];
   deaths: string[];
   votes: Record<string, string | null> | null;
   chat: ChatMessage[];
@@ -143,6 +145,7 @@ export class Game {
   private ruins = new Set<string>();
   /** Bu gece yıkılanlar: sabaha kadar görünmez. */
   private freshRuins = new Set<string>();
+  private nightDeaths: string[] = [];
 
   constructor(
     lobbyPlayers: LobbyPlayer[],
@@ -314,6 +317,7 @@ export class Game {
   /** Gece sırası TASARIM.md bölüm 5'tekiyle aynıdır. */
   private resolveNight(): void {
     this.freshRuins.clear();
+    this.nightDeaths = [];
     const alive = this.players.filter((p) => p.alive); // gece başındaki durum
     const locked = new Set(alive.filter((p) => p.lockedDay === this.day).map((p) => p.id));
     const pickOf = (p: Player) => (locked.has(p.id) ? null : this.picks.get(p.id) ?? null);
@@ -531,6 +535,7 @@ export class Game {
       return [p.id, steps];
     }));
 
+    this.nightDeaths = [...this.deaths];
     this.afterAnnouncement = 'day';
     // Önce, hâlâ geceyken, herkesin canlandırması bitsin; sonra sabah duyurusu.
     const seconds = Math.max(0, ...this.players.map((p) =>
@@ -690,6 +695,7 @@ export class Game {
       replay: this.phase === 'dawn' ? this.replays.get(id) ?? [] : [],
       seen: me.seen,
       blasts: this.phase === 'morning' ? [...this.freshRuins] : [],
+      fallen: this.phase === 'dawn' ? [] : [...this.nightDeaths],
       deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,
       chat: this.chat.filter((m) => over || m.channel === 'village'

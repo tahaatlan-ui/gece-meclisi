@@ -123,7 +123,7 @@ export function Game({ room }: { room: RoomStore }) {
 
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
-    players, you: g.you.id, night: nightTime, blasts: blastsNow,
+    players, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
