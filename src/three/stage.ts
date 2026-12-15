@@ -967,9 +967,9 @@ export const TRAPDOOR_AT = 2.4;
 const DECK = 1.2;
 const WOOD = '#6b3f26', DARK_WOOD = '#47291a';
 const noose: Part[] = Array.from({ length: 14 }, (_, i) =>
-  m.ball(0.05, [Math.sin(i * 0.449) * 0.2, 3.06 + Math.cos(i * 0.449) * 0.24, 0], '#c9a86a', 6));
+  m.ball(0.05, [Math.sin(i * 0.449) * 0.2, 2.52 + Math.cos(i * 0.449) * 0.24, 0], '#c9a86a', 6));
 /** İp kirişe bağlıdır; parçalar kirişten uzaklaştıkça daha çok sallanır. */
-const ROPE_TOP = 4.36, ROPE_END = 3.28, ROPE_BITS = 12;
+const ROPE_TOP = 4.36, ROPE_END = 2.74, ROPE_BITS = 12;
 const ropeBit: Part[] = [m.box([0.06, (ROPE_TOP - ROPE_END) / ROPE_BITS + 0.02, 0.06], [0, 0, 0], '#c9a86a')];
 /** Menteşesi arkada; öne doğru uzanır, devrilince aşağı açılır. */
 const hatch: Part[] = [m.box([1.1, 0.1, 1.0], [0, 0, 0.5], '#8a5531'), m.box([0.9, 0.03, 0.08], [0, 0.07, 0.5], DARK_WOOD)];
@@ -991,7 +991,6 @@ const gallowsCache = new Map<string, Rig[]>();
 export function gallowsFrame(character: CharacterId, isDark: boolean, t: number): Frame {
   const open = clamp((t - TRAPDOOR_AT) / 0.22);
   const fall = clamp((t - TRAPDOOR_AT - 0.1) / 0.45);
-  const y = DECK - fall * fall * 3.4;
   const soul = clamp((t - TRAPDOOR_AT - 0.9) / 1.3);
   // Kapak açılmadan önce titrer, kamera usulca yaklaşır.
   const dread = t < TRAPDOOR_AT ? clamp((t - 0.8) / 1.4) : 0;
@@ -999,6 +998,8 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
   // Kapak açılınca ip sallanır ve yavaşça durur.
   const free = t - TRAPDOOR_AT - 0.3; // beden ilmikten ayrıldıktan sonra
   const swing = free > 0 ? Math.sin(free * 6) * 0.3 * Math.exp(-free * 1.1) : 0;
+  // Kapak açılınca beden biraz çöker, ip gerilir; cansız beden ilmikte asılı kalıp usulca sallanır.
+  const y = DECK - 0.3 * smooth(fall) + (free > 0 ? Math.sin(free * 7) * 0.05 * Math.exp(-free * 1.2) : 0);
 
   const key = `gallows:${isDark}`;
   if (!gallowsCache.has(key)) {
@@ -1019,10 +1020,10 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
       glows: isDark ? [-3.7, 3.3].map((x) => ({ pos: [x, 2.16, 0.9] as Vec3, radius: 1.1, color: '#ff9a2e', strength: 0.5 })) : [],
     },
     rigs: [
-      rig('me', m.character(character), [Math.sin(t * 41) * 0.018 * dread, y, 0.05], { scale: 1.1, visible: fall < 0.95 }),
+      rig('me', m.character(character), [Math.sin(t * 41) * 0.018 * dread + swing, y, 0.05], { scale: 1.1 }),
       rig('hatch', hatch, [0, DECK - 0.06, -0.45], { tilt: open * 1.45 }),
       // Boş kalan ilmik yerinde sallanır.
-      rig('noose', noose, [swing, 0, -0.3]),
+      rig('noose', noose, [swing, y - DECK, 0.28]),
       ...Array.from({ length: ROPE_BITS }, (_, i) => {
         const k = (i + 0.5) / ROPE_BITS;
         return rig(`rope${i}`, ropeBit, [swing * k, ROPE_TOP - k * (ROPE_TOP - ROPE_END), -0.3]);

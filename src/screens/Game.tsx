@@ -399,7 +399,7 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 6, fontWeight: '700', fontSize: 13, textAlign: 'center', overflow: 'hidden' },
   tip: { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11.5, opacity: 0.92, overflow: 'hidden' },
   action: { borderWidth: 1.5, borderRadius: 14, padding: 8, gap: 5, alignItems: 'stretch', opacity: 0.96 },
-  ballot: { position: 'absolute', left: 16, top: 84, width: 240, gap: 6, borderRadius: 12, borderWidth: 2, padding: 10 },
+  ballot: { position: 'absolute', right: 16, top: 84, width: 240, gap: 6, borderRadius: 12, borderWidth: 2, padding: 10 },
   ballotTitle: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
   ballotRow: { gap: 1 },
   ballotTarget: { fontSize: 14, fontWeight: '800' },
