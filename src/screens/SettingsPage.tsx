@@ -11,35 +11,24 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
       <Title>{t.menu.settings}</Title>
 
       <Card>
-        <Label bold>{t.menu.language}</Label>
         <Row>
+          <Label bold>{t.menu.language}</Label>
           <Button small selected={settings.lang === null} label={t.settings.auto} onPress={() => setLang(null)} />
           {LANGS.map((l) => (
             <Button key={l} small selected={settings.lang === l} label={l.toUpperCase()} onPress={() => setLang(l)} />
           ))}
         </Row>
-      </Card>
-
-      <Card>
-        <Label bold>{t.settings.sound}</Label>
-        <Button small selected={settings.sound} label={toggle(settings.sound)}
-          onPress={() => update({ sound: !settings.sound })} />
-      </Card>
-
-      <Card>
-        <Label bold>{t.settings.animated}</Label>
-        <Button small selected={settings.animatedMenu} label={toggle(settings.animatedMenu)}
-          onPress={() => update({ animatedMenu: !settings.animatedMenu })} />
+        <Row>
+          <Button small selected={settings.sound} label={`${t.settings.sound}: ${toggle(settings.sound)}`}
+            onPress={() => update({ sound: !settings.sound })} />
+          <Button small selected={settings.tips} label={`${t.settings.tips}: ${toggle(settings.tips)}`}
+            onPress={() => update({ tips: !settings.tips })} />
+          <Button small selected={settings.animatedMenu} label={`${t.settings.animated}: ${toggle(settings.animatedMenu)}`}
+            onPress={() => update({ animatedMenu: !settings.animatedMenu })} />
+        </Row>
         <Label muted>{t.settings.animatedHint}</Label>
       </Card>
 
-      <Card>
-        <Label bold>{t.settings.tips}</Label>
-        <Button small selected={settings.tips} label={toggle(settings.tips)}
-          onPress={() => update({ tips: !settings.tips })} />
-      </Card>
-
-      <Label muted>{t.settings.theme}</Label>
       <Button small label={t.ui.back} onPress={onBack} />
     </>
   );

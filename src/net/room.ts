@@ -1,7 +1,7 @@
 // Kurucu telefondaki oda mantığı. Soketlerden habersizdir, bu yüzden test edilebilir.
 import { dealRoles, SLOTS, validateMix, type Slot } from '../game/deal';
 import { Game } from '../game/engine';
-import { addPlayer, createLobby, pickCharacter, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
+import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
 import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
 
 export interface Peer {
@@ -22,8 +22,10 @@ export class Room {
   private peers = new Map<Peer, Connection>();
   private tokens = new Map<string, string>();
   private nextId = 1;
+  /** Her botun sıradaki kararı: hangi aşama için ve ne zaman. */
+  private botPlans = new Map<string, { key: string; due: number }>();
 
-  constructor(private now: () => number = Date.now) {}
+  constructor(private now: () => number = Date.now, private random: () => number = Math.random) {}
 
   connect(peer: Peer, local = false): void {
     this.peers.set(peer, { playerId: null, seen: this.now(), local });
@@ -100,7 +102,42 @@ export class Room {
         this.disconnect(peer);
       }
     }
-    if (this.game?.tick()) this.broadcast();
+    const moved = this.game?.tick();
+    const played = this.playBots();
+    if (moved || played) this.broadcast();
+  }
+
+  /** Botlar, sıra onlardayken birkaç saniye düşünüp geçerli bir hedefi rastgele seçer. */
+  private playBots(): boolean {
+    const game = this.game;
+    if (!game) return false;
+    let changed = false;
+    for (const bot of this.lobby.players) {
+      if (!bot.bot) continue;
+      const { phase, day, action } = game.viewFor(bot.id);
+      if (!action || action.done) continue;
+      const key = `${phase}${day}`;
+      const plan = this.botPlans.get(bot.id);
+      if (plan?.key !== key) {
+        this.botPlans.set(bot.id, { key, due: this.now() + 1500 + this.random() * 4000 });
+      } else if (this.now() >= plan.due) {
+        const target = action.targets[Math.floor(this.random() * action.targets.length)] ?? null;
+        changed = game.act(bot.id, target, phase, day) || changed;
+      }
+    }
+    return changed;
+  }
+
+  addBot(): void {
+    if (this.game) return;
+    this.lobby = addBot(this.lobby, `p${this.nextId++}`);
+    this.broadcast();
+  }
+
+  removeBot(): void {
+    if (this.game) return;
+    this.lobby = removeBot(this.lobby);
+    this.broadcast();
   }
 
   setSlot(slot: Slot, count: number): void {
@@ -124,6 +161,7 @@ export class Room {
   start(): void {
     const { players, mix, revealOnDeath, daySeconds } = this.lobby;
     if (this.game || validateMix(mix, players.length).length) return;
+    this.botPlans.clear();
     this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now, Math.random, daySeconds * 1000);
     this.broadcast();
   }
@@ -133,7 +171,7 @@ export class Room {
     if (this.game?.phase !== 'over') return;
     this.game = null;
     const present = new Set([...this.peers.values()].map((c) => c.playerId));
-    this.lobby = { ...this.lobby, players: this.lobby.players.filter((p) => present.has(p.id)) };
+    this.lobby = { ...this.lobby, players: this.lobby.players.filter((p) => p.bot || present.has(p.id)) };
     this.broadcast();
   }
 

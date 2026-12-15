@@ -38,6 +38,14 @@ function Halos({ geometry }: { geometry: BufferGeometry }) {
   );
 }
 
+/**
+ * Gölgeler aynı düzlemde üst üste biner. Derinlik yuvarlanmazsa iki üçgen arasındaki küçücük hesap farkı
+ * bazı piksellerin iki kez koyulaşmasına, ekranda titreyen çizgili yırtıklara yol açar.
+ */
+function snapDepth(shader: { fragmentShader: string }) {
+  shader.fragmentShader = shader.fragmentShader.replace(/}\s*$/, '  gl_FragDepth = floor(gl_FragCoord.z * 8192.0) / 8192.0;\n}');
+}
+
 function Shadows({ rigs, dark }: { rigs: Rig[]; dark: boolean }) {
   const geometry = useMemo(() => {
     const g = new BufferGeometry();
@@ -48,7 +56,8 @@ function Shadows({ rigs, dark }: { rigs: Rig[]; dark: boolean }) {
   // LessDepth: üst üste binen gölgeler iki kez koyulaşmaz.
   return (
     <mesh geometry={geometry} frustumCulled={false} renderOrder={1}>
-      <meshBasicMaterial color={dark ? '#02040c' : '#1d3a1a'} transparent opacity={dark ? 0.34 : 0.26} depthFunc={LessDepth} side={DoubleSide} toneMapped={false} />
+      <meshBasicMaterial color={dark ? '#02040c' : '#1d3a1a'} transparent opacity={dark ? 0.34 : 0.26} depthFunc={LessDepth} side={DoubleSide} toneMapped={false}
+        onBeforeCompile={snapDepth} />
     </mesh>
   );
 }
@@ -138,7 +147,7 @@ function World({ frame, clip, dark, onPick, inset = 0 }: Props) {
 export function SceneView({ sky, ...world }: Props & { sky: string }) {
   return (
     <View style={StyleSheet.absoluteFill}>
-      <Canvas orthographic flat camera={{ near: 0.1, far: 300 }}>
+      <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
         <color attach="background" args={[sky]} />
         <World {...world} />
       </Canvas>

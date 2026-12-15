@@ -4,6 +4,8 @@ import { validateRoles, ROLES, type RoleCounts, type RoleId } from '../src/game/
 import type { LobbyPlayer } from '../src/game/lobby';
 import { CHARACTER_IDS } from '../src/game/characters';
 import { dealRoles, SLOT_MAX, SLOTS, validateMix } from '../src/game/deal';
+import { Room, type Peer } from '../src/net/room';
+import { PROTOCOL_VERSION, type HostMessage } from '../src/net/protocol';
 
 const check = (ok: boolean, what: string) => {
   console.log(ok ? 'OK  ' : 'HATA', what);
@@ -281,4 +283,28 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
   }
   check(finished === played, `${finished}/${played} rastgele oyun bitti`);
   console.log('     kazananlar', JSON.stringify(winners));
+}
+
+// Botlar: kurucu tek başına, 4–11 botla oyunu sonuna kadar oynayabilir.
+{
+  for (const bots of [4, 7, 11]) {
+    let clock = 0;
+    const room = new Room(() => clock);
+    let last: HostMessage | undefined;
+    const me: Peer = { send: (m) => { if (m.t !== 'pong') last = m; }, close: () => {} };
+    room.connect(me, true);
+    room.receive(me, { t: 'join', v: PROTOCOL_VERSION, name: 'Ben' });
+    for (let i = 0; i < bots; i++) room.addBot();
+    const lobby = (last as Extract<HostMessage, { t: 'lobby' }>).lobby;
+    const total = SLOTS.reduce((sum, s) => sum + lobby.mix[s], 0);
+    check(lobby.players.length === bots + 1 && total === bots + 1, `${bots} bot eklendi, rol sayısı uydu`);
+    room.start();
+    const phase = () => (last as Extract<HostMessage, { t: 'game' }>).game.phase;
+    for (let step = 0; step < 20000 && phase() !== 'over'; step++) { clock += 500; room.tick(); }
+    check(phase() === 'over', `${bots} botlu oyun bitti`);
+    room.backToLobby();
+    check(last?.t === 'lobby' && last.lobby.players.length === bots + 1, 'lobiye dönünce botlar kalır');
+    for (let i = 0; i < bots; i++) room.removeBot();
+    check(last?.t === 'lobby' && last.lobby.players.length === 1, 'botlar çıkarılabilir');
+  }
 }

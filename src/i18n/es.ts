@@ -27,6 +27,9 @@ export const es: Dict = {
   },
   slots: { koy: 'Pueblo', vampir: 'Vampiro', tarafsiz: 'Neutral', rastgele: 'Al azar' },
   lobby: {
+    addBot: '+ Añadir bot',
+    removeBot: '− Quitar bot',
+    botHint: 'Los bots sirven para probar el juego a solas: eligen al azar y no chatean.',
     day: 'Tiempo de debate',
     seconds: '{n} s',
     mix: 'Reparto de roles',

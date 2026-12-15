@@ -25,6 +25,9 @@ export const tr = {
   },
   slots: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız', rastgele: 'Rastgele' },
   lobby: {
+    addBot: '+ Bot ekle',
+    removeBot: '− Bot çıkar',
+    botHint: 'Botlar oyunu tek başına denemen için: rastgele seçim yapar, sohbet etmez.',
     day: 'Tartışma süresi',
     seconds: '{n} sn',
     mix: 'Rol dağılımı',

@@ -53,6 +53,17 @@ export function Lobby({ room }: { room: RoomStore }) {
             {p.name} · {t.characters[p.character]}{p.isHost ? ` · ${t.ui.host}` : ''}
           </Label>
         ))}
+        {room.isHost && (
+          <>
+            <Row>
+              <Button small label={t.lobby.addBot} disabled={lobby.players.length >= 12}
+                onPress={() => room.host.current?.addBot()} />
+              <Button small label={t.lobby.removeBot} disabled={!lobby.players.some((p) => p.bot)}
+                onPress={() => room.host.current?.removeBot()} />
+            </Row>
+            <Label muted>{t.lobby.botHint}</Label>
+          </>
+        )}
       </Card>
 
       <Card>
