@@ -168,7 +168,8 @@ export function Lobby({ room }: { room: RoomStore }) {
         </FitScroll>
 
         <View style={styles.footer}>
-          {errors.length > 0 && <Label muted center>{describe(errors[0])}</Label>}
+          {/* Uyarı çıksa da çıkmasa da aynı yer ayrılır: menü boyut değiştirmesin. */}
+          <View style={styles.warn}>{errors.length > 0 && <Label muted center>{describe(errors[0])}</Label>}</View>
           <Row>
             <Button small label={t.ui.leave} onPress={() => room.leave()} />
             <View style={styles.fill}>
@@ -187,6 +188,7 @@ const styles = StyleSheet.create({
   fill: { flex: 1 },
   tabs: { flexDirection: 'row', gap: 6, paddingTop: 8, paddingLeft: 10 },
   body: { padding: 10, gap: 8 },
+  warn: { minHeight: 36, justifyContent: 'center' },
   footer: { paddingLeft: 10, paddingBottom: 8, gap: 4 },
   columns: { flexDirection: 'row', gap: 12 },
   qr: { alignItems: 'center', gap: 2 },

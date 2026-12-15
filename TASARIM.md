@@ -203,3 +203,6 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Doktor kurtarma sahnesi: yarasalar, ısırık, yere düşüş, Doktor gölgesi, yeşil artılar/ışık, ayağa kalkış.
 - Seri Katil + Doktor: bıçak saldırısı, düşüş, Doktor gölgesi, yeşil artılar, ayağa kalkış (bladeDoctor).
 - Vampir + Seri Katil aynı eve: iki saldırı sırayla oynar; Doktor varsa tek iyileştirme. Muhafız'ın vurduğu saldırgan Doktor'la kurtulursa guardDoctor sahnesi.
+- Lobi: uyarı satırı için sabit yer ayrılır; Özelleştir ızgarası en uzun sekmeye göre sabit yükseklik (menü boyutu değişmez).
+- Köy: yürüyüş meclis binasını sol/sağdan dolanır (aroundHall); yan ve alt evler çembere daha çok döner; evler toprak zemin, taş dizisi ve çimen öbekleriyle yere oturur.
+- Oyunda köy sağdaki bildirim sütununun solunda kalır (inset), oy sayıları örtülmez.

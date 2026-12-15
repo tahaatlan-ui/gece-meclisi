@@ -211,7 +211,9 @@ export function Game({ room }: { room: RoomStore }) {
   const hasChat = g.canChat || heard.length > 0;
   // Karanlık temalı telefonda oyun gece köyüyle açılır; herkesin kendi ekranı, oyunu etkilemez.
   const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
-  useStage({ frame: scene, clip, night: nightAmount, next });
+  // Köy sağdaki bildirim sütununun solunda kalır: ev etiketleri ve oy sayıları örtülmez.
+  const villageInset = inVillage ? column + 6 : 0;
+  useStage({ frame: scene, clip, night: nightAmount, next, inset: villageInset });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
   const pick = (id: string) => {
@@ -286,7 +288,7 @@ export function Game({ room }: { room: RoomStore }) {
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {inVillage && (
-        <HouseLabels frame={village(0)} size={size} inset={0} names={names}
+        <HouseLabels frame={village(0)} size={size} inset={villageInset} names={names}
           targets={tappable} chosen={g.action?.chosen} onPick={tappable.length ? pick : undefined} />
       )}
 

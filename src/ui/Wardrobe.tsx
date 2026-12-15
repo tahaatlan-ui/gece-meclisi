@@ -7,6 +7,10 @@ import { itemColor } from '../three/models';
 import { Button, Press } from './components';
 import { useTheme } from './theme';
 
+/** En çok seçeneği olan parçaya göre sabit yükseklik: sekmeler arasında menü boyutu değişmez. */
+const ROW = 40; // 36 + 4 aralık
+const ROWS = Math.ceil(Math.max(...Object.values(LOOK_COUNTS)) / 4);
+
 export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: CharacterId) => void }) {
   const { t } = useI18n();
   const c = useTheme();
@@ -25,7 +29,7 @@ export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: C
           </Press>
         ))}
       </View>
-      <View style={styles.grid}>
+      <View style={[styles.grid, { minHeight: ROWS * ROW }]}>
         {Array.from({ length: LOOK_COUNTS[part] }, (_, i) => {
           const chosen = look[part] === i;
           const color = itemColor(part, i);

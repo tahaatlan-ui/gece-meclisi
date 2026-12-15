@@ -220,7 +220,10 @@ function lot(k: number) {
   // Üstteki ve yandaki evler merkeze döner (ön yüzü görünsün diye en çok 72°);
   // alttakiler merkeze dönseydi arkaları görünürdü, onlar kameraya yarım döner.
   const toCentre = Math.atan2(-u, v); // 0 = ekranın altı, + = sağ
-  const turned = Math.abs(toCentre) <= 2 ? Math.max(-1.26, Math.min(1.26, toCentre)) : Math.sign(toCentre) * 0.79;
+  // Yan ve alt evler de çembere bakar; tam arkası dönük kalmasın diye en çok 1,45 rad.
+  const abs = Math.abs(toCentre);
+  const turned = abs <= 2 ? Math.max(-1.26, Math.min(1.26, toCentre)) * (abs > 1.5 ? 1 + (abs - 1.5) * 0.46 : 1)
+    : Math.sign(toCentre) * Math.max(0.95, 1.45 - (abs - 2) * 0.45);
   const rotY = Math.PI / 4 + turned;
   const face: Vec3 = [Math.sin(rotY), 0, Math.cos(rotY)];
   const home = at(u, v);
@@ -229,6 +232,48 @@ function lot(k: number) {
 }
 
 const COMMUTE = 3;
+
+/** Meclis binasının zemindeki izi (ekran yönünde, kenarlardan pay bırakılmış). */
+const HALL_UV = toUV(HALL[0], HALL[2]);
+const HALL_BOX = { u0: HALL_UV[0] - 2.9, u1: HALL_UV[0] + 2.9, v0: HALL_UV[1] - 2.2, v1: HALL_UV[1] + 2.3 };
+const hitsHall = (a: Vec3, b: Vec3): boolean => {
+  const [au, av] = toUV(a[0], a[2]), [bu, bv] = toUV(b[0], b[2]);
+  for (let i = 1; i < 24; i++) {
+    const k = i / 24, u = au + (bu - au) * k, v = av + (bv - av) * k;
+    if (u > HALL_BOX.u0 && u < HALL_BOX.u1 && v > HALL_BOX.v0 && v < HALL_BOX.v1) return true;
+  }
+  return false;
+};
+/** a'dan b'ye giden yol meclis binasının içinden geçmesin: sol taraftakiler binanın solundan, sağdakiler sağından dolanır. */
+function aroundHall(a: Vec3, b: Vec3): Vec3[] {
+  if (!hitsHall(a, b)) return [a, b];
+  const [au] = toUV(a[0], a[2]);
+  const side = au < HALL_UV[0] ? -1 : 1;
+  const u = side < 0 ? HALL_BOX.u0 - 0.5 : HALL_BOX.u1 + 0.5;
+  const top = at(u, HALL_BOX.v1 + 0.5), bottom = at(u, HALL_BOX.v0 - 0.5);
+  // Yukarıdan gelen (v büyük) üst köşeden girer, aşağıdan gelen alt köşeden.
+  const [, av] = toUV(a[0], a[2]);
+  const first = av > HALL_UV[1] ? top : bottom, second = av > HALL_UV[1] ? bottom : top;
+  for (const route of [[first], [first, second]]) {
+    const pts = [a, ...route, b];
+    if (pts.slice(1).every((q, i) => !hitsHall(pts[i], q))) return pts;
+  }
+  return [a, first, second, b];
+}
+/** Kırık çizgi üzerinde 0..1 konumu; yürüyüş yönü ile birlikte. */
+function along(points: Vec3[], k: number): { pos: Vec3; rotY: number } {
+  const len = points.slice(1).map((q, i) => Math.hypot(q[0] - points[i][0], q[2] - points[i][2]));
+  const total = len.reduce((x, y) => x + y, 0) || 1;
+  let left = clamp(k) * total;
+  for (let i = 0; i < len.length; i++) {
+    if (left <= len[i] || i === len.length - 1) {
+      const f = len[i] ? Math.min(1, left / len[i]) : 1, a = points[i], b = points[i + 1];
+      return { pos: mix(a, b, f), rotY: Math.atan2(b[0] - a[0], b[2] - a[2]) };
+    }
+    left -= len[i];
+  }
+  return { pos: points[points.length - 1], rotY: 0 };
+}
 
 const flat = (key: string, parts: Part[], pos: Vec3 = [0, 0, 0], extra: Partial<Rig> = {}): Rig => rig(key, parts, pos, { flat: true, ...extra });
 
@@ -619,12 +664,13 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     if (commuting) {
       const k = smooth(t / COMMUTE);
       const [from, to] = input.night ? [gather, s.door] : [s.door, gather];
-      pos = mix(from, to, k);
+      const walk = along(aroundHall(from, to), k);
+      pos = [...walk.pos] as Vec3;
       // Yola çıkarken ve varırken adımlar kısalır.
       const gait = Math.min(1, Math.sin(Math.PI * (t / COMMUTE)) * 2.5);
       pose = stride(t * 10 + i, gait);
       pos[1] = bob(t * 10 + i, gait);
-      rotY = Math.atan2(to[0] - from[0], to[2] - from[2]);
+      rotY = walk.rotY;
     }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
@@ -1184,8 +1230,7 @@ const slash: Part[] = Array.from({ length: 9 }, (_, i) => {
 /** Kapıdan meydanın kenarından geçip öbür kapıya; k 0..1. */
 function path(from: Vec3, to: Vec3, k: number): { pos: Vec3; rotY: number } {
   const via: Vec3 = [PLAZA[0] + 0.9, 0, PLAZA[2] + 0.9];
-  const [a, b, f] = k < 0.5 ? [from, via, k * 2] : [via, to, (k - 0.5) * 2];
-  return { pos: mix(a, b, f), rotY: Math.atan2(b[0] - a[0], b[2] - a[2]) };
+  return along([...aroundHall(from, via), ...aroundHall(via, to).slice(1)], k);
 }
 export function replayFrame(input: VillageInput, steps: Step[], t: number): Frame {
   const base = villageFrame({ ...input, night: true, commute: false, selected: null }, t);

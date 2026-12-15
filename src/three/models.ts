@@ -364,6 +364,26 @@ export type HouseState = 'alive' | 'dead' | 'ruin';
 const WALLS = ['#94552f', '#a05d34', '#8a4f2c', '#9b5d38', '#885030', '#a26238'];
 const DOORS = ['#a9672f', '#7a3a2a', '#2f5f4a', '#3a4f7a', '#7a2f45', '#b5892f'];
 
+/** Evin yere oturması: ezilmiş toprak, kenarda dolgu taşları, taşların arasından çimen. */
+const settle = (style: number): Part[] => {
+  const out: Part[] = [
+    cyl(2.3, 0.03, [0.05, 0.012, 0.1], '#6f6a3a', 18), cyl(2.15, 0.04, [0.05, 0.02, 0.1], '#7a6a45', 16), cyl(1.8, 0.05, [0.05, 0.028, 0.1], '#66583b', 14),
+    box([2.42, 0.12, 2.12], [0, 0.06, 0], '#6a5c52'),
+  ];
+  const tones = ['#9a8a80', '#83756f', '#ab9b8c'];
+  // Arka ve sol kenara da taş dizisi (ön ve sağda zaten var).
+  for (let i = 0; i <= 8; i++) {
+    out.push(ball(0.17 + (i % 3) * 0.03, [-1.15 + (i * 2.3) / 8, 0.12, -1.0], tones[i % 3], 6));
+    out.push(ball(0.17 + ((i + 2) % 3) * 0.03, [-1.15, 0.12, -1.0 + (i * 2.0) / 8], tones[(i + 2) % 3], 6));
+  }
+  // Taşların ve duvarın dibinde çimen öbekleri.
+  for (let i = 0; i < 18; i++) {
+    const a = i * 0.349 + style * 0.7, rx = 1.5 + ((i * 7 + style) % 5) * 0.06, rz = 1.35 + ((i * 3 + style) % 4) * 0.05;
+    out.push(cone(0.07, 0.26, [Math.sin(a) * rx, 0.13, Math.cos(a) * rz], ['#5a9a34', '#6aae3c', '#4a8a30'][i % 3], 4, [0.15 * Math.sin(i), 0, 0.15 * Math.cos(i)]));
+  }
+  return out;
+};
+
 export const house = (p: Palette, style = 0, state: HouseState = 'alive'): Part[] => once(`h:${p.dark}:${style}:${state}:${ruinLook}`, () => {
   if (state === 'ruin') return ruinOf(p, style);
   const roofColor = ['#68392a', '#5a3026', '#2b4d63', '#713f27', '#4e2d3a', '#2e3f60'][style % 6];
@@ -375,6 +395,7 @@ export const house = (p: Palette, style = 0, state: HouseState = 'alive'): Part[
   const chimney = style % 4 < 2 ? 0.66 : -0.66;
   const tall = style % 3 === 1 ? 0.3 : 0;
   return [
+    ...settle(style),
     box([2.2, 0.34, 1.9], [0, 0.17, 0], '#8b7a70'), ...rocks(2.3, 2),
     box([1.9, 1.2 + tall, 1.65], [0, 0.94 + tall / 2, 0], wood),
     ...planks(1.9, 1.2 + tall, 0.94 + tall / 2, 0.84, wood),
