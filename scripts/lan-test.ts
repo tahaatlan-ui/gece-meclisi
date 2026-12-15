@@ -52,9 +52,9 @@ async function main() {
   await wait();
   check(view().players[1].character === 'gunes', 'karakter seçimi');
 
-  host.setRole('doktor', 2);
+  host.setSlot('koy', 2);
   await wait();
-  check(a.state.lobby?.roles.doktor === 2, 'rol ayarı herkese gitti');
+  check(a.state.lobby?.mix.koy === 2, 'takım sayısı herkese gitti');
 
   a.session.close();
   await wait();
@@ -62,7 +62,7 @@ async function main() {
 
   const others = ['Ali', 'Ece', 'Can', 'Su'].map(join);
   await wait();
-  host.setRole('doktor', 1);
+  host.setSlot('koy', 4);
   host.start();
   await wait();
   check(others.every((o) => o.state.role !== undefined), 'oyun başladı, herkes rolünü aldı');

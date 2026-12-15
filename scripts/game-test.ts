@@ -3,6 +3,7 @@ import { Game, DURATIONS, IMPLEMENTED, type Phase } from '../src/game/engine';
 import { validateRoles, ROLES, type RoleCounts, type RoleId } from '../src/game/roles';
 import type { LobbyPlayer } from '../src/game/lobby';
 import { CHARACTER_IDS } from '../src/game/characters';
+import { dealRoles, SLOT_MAX, SLOTS, validateMix } from '../src/game/deal';
 
 const check = (ok: boolean, what: string) => {
   console.log(ok ? 'OK  ' : 'HATA', what);
@@ -40,10 +41,11 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const { game, who, skip, act } = setup(basic);
   const [v, d, k] = [who('vampir'), who('doktor'), who('koylu')];
   skip();
-  game.setNote(k, 'şüpheliyim');
+  game.setNote(k, '', 'şüpheliyim');
   act(v, k); skip();
   check(!game.viewFor(d).players.find((p) => p.id === k)!.alive, 'saldırı öldürdü');
-  check(game.viewFor(d).notes[0]?.text === 'şüpheliyim', 'vampir kurbanının notu açıldı');
+  check(game.viewFor(d).notes.length === 0, 'gece ölenin notu gizli');
+  check(game.viewFor(d).story === null, 'perde arkası oyun bitmeden gönderilmiyor');
   skip();
   check(game.phase === 'day' && !game.say(k, 'selam') && game.say(d, 'selam'), 'ölü yazamaz, yaşayan yazar');
   skip();
@@ -57,7 +59,7 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const { game, who, skip, act } = setup({ vampir: 1, katil: 1, koylu: 3 });
   const [v, sk, k] = [who('vampir'), who('katil'), who('koylu')];
   skip();
-  game.setNote(k, 'gizli');
+  game.setNote(k, '', 'gizli');
   act(v, sk); act(sk, k); skip();
   const view = game.viewFor(v);
   check(view.players.find((p) => p.id === sk)!.alive, 'Seri Katil vampir saldırısından etkilenmedi');
@@ -85,6 +87,49 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   const { game, skip } = setup(basic);
   for (let i = 0; i < 30 && game.phase !== 'over'; i++) skip();
   check(game.viewFor('p0').winner === 'draw', 'sessiz oyun berabere biter');
+}
+
+{ // Asılanın rolü ve kişi bazlı notları ekrana gelir; oyun sonunda özet açılır
+  const game = new Game(people(5), basic, false, () => clock, () => 0.5);
+  const ids = game.viewFor('p0').players.map((p) => p.id);
+  const role = (id: string) => game.viewFor(id).you.role;
+  const v = ids.find((id) => role(id) === 'vampir')!;
+  const k = ids.find((id) => role(id) === 'koylu')!;
+  const other = ids.find((id) => id !== k && id !== v)!;
+  const skip = () => { clock += DURATIONS[game.phase as keyof typeof DURATIONS]; game.tick(); };
+  game.setNote(k, v, 'gece evinde değildi');
+  game.setNote(k, '', 'genel');
+  game.setNote(k, 'yok', 'sızmasın');
+  skip(); skip(); skip(); skip();
+  check(game.viewFor(other).notes.length === 0, 'asılmadan not görünmez');
+  for (const id of ids) if (id !== k) game.act(id, k, game.phase, game.day);
+  game.act(k, v, game.phase, game.day);
+  const view = game.viewFor(other);
+  check(view.players.find((p) => p.id === k)!.role === 'koylu', 'asılanın rolü açıklandı');
+  check(view.notes[0]?.lines.map((l) => `${l.about}:${l.text}`).join() === `null:genel,${v}:gece evinde değildi`, 'asılanın kişi notları açıldı');
+  skip();
+  for (const id of ids) if (id !== k && id !== v) game.act(v, id, game.phase, game.day);
+  for (let i = 0; i < 40 && game.phase !== 'over'; i++) skip();
+  const story = game.viewFor(other).story!;
+  check(story.some((e) => e.t === 'hang' && e.target === k) && story.some((e) => e.t === 'attack' && e.actor === v), 'oyun sonu özeti dolu');
+}
+{ // Takım sayılarından dağıtım: sayılar tutar, vampirler azınlıkta kalır
+  let ok = true;
+  for (let i = 0; i < 4000; i++) {
+    const n = 5 + Math.floor(Math.random() * 8);
+    const mix = { koy: 0, vampir: 1, tarafsiz: 0, rastgele: 0 };
+    for (let left = n - 1; left > 0; left--) {
+      const slot = SLOTS[Math.floor(Math.random() * SLOTS.length)];
+      if (mix[slot] < SLOT_MAX[slot]) mix[slot]++; else mix.koy++;
+    }
+    if (validateMix(mix, n).length) continue;
+    const counts = dealRoles(mix);
+    const team = (t: string) => (Object.keys(counts) as RoleId[]).filter((r) => ROLES[r].team === t).reduce((a, r) => a + counts[r]!, 0);
+    const total = Object.values(counts).reduce((a, b) => a + b!, 0);
+    ok &&= total === n && team('vampir') >= mix.vampir && team('vampir') * 2 < n && team('koy') >= mix.koy && team('tarafsiz') >= mix.tarafsiz
+      && (Object.keys(counts) as RoleId[]).every((r) => counts[r]! <= ROLES[r].max);
+  }
+  check(ok, 'takım sayılarına göre dağıtım kurallara uyuyor');
 }
 
 // ---- Adım 5 rolleri ----

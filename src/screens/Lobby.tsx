@@ -3,13 +3,17 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Network from 'expo-network';
 import { useI18n } from '../i18n';
 import { CHARACTER_IDS } from '../game/characters';
-import { IMPLEMENTED } from '../game/engine';
-import { ROLES, validateRoles, type RoleError, type RoleId } from '../game/roles';
+import { SLOT_MAX, SLOTS, validateMix, type MixError } from '../game/deal';
+import { roomCode } from '../net/qr';
+import { PORT } from '../net/protocol';
+import { useSettings } from '../store/settings';
+import { QrCode } from '../ui/QrCode';
 import type { RoomStore } from '../store/useRoom';
 import { Button, Card, Label, Row, Screen, Title } from '../ui/components';
 
 export function Lobby({ room }: { room: RoomStore }) {
   const { t } = useI18n();
+  const { settings } = useSettings();
   const [ip, setIp] = useState('');
   useKeepAwake();
 
@@ -20,11 +24,11 @@ export function Lobby({ room }: { room: RoomStore }) {
   const lobby = room.lobby;
   if (!lobby) return null;
   const me = lobby.players.find((p) => p.id === room.you);
-  const errors = validateRoles(lobby.roles, lobby.players.length);
+  const errors = validateMix(lobby.mix, lobby.players.length);
+  const total = SLOTS.reduce((sum, s) => sum + lobby.mix[s], 0);
 
-  const describe = (e: RoleError) => {
+  const describe = (e: MixError) => {
     let text: string = t.errors[e.code];
-    if (e.code === 'roleMax') text = text.replace('{role}', t.roles[e.role].name).replace('{max}', String(e.max));
     if (e.code === 'total') text = text.replace('{total}', String(e.total)).replace('{players}', String(e.players));
     return text;
   };
@@ -32,7 +36,14 @@ export function Lobby({ room }: { room: RoomStore }) {
   return (
     <Screen>
       <Title>{t.ui.lobby}</Title>
-      {room.isHost && !!ip && <Label muted>IP: {ip}</Label>}
+      {room.isHost && !!ip && ip !== '0.0.0.0' && (
+        <Card>
+          <Label bold>{t.lobby.qr}</Label>
+          <QrCode value={roomCode(ip, PORT)} />
+          <Label muted>IP: {ip}</Label>
+        </Card>
+      )}
+      {settings.tips && <Label muted>💡 {t.tips.lobby}</Label>}
 
       <Card>
         <Label bold>{t.ui.players} ({lobby.players.length}/12)</Label>
@@ -55,20 +66,20 @@ export function Lobby({ room }: { room: RoomStore }) {
       </Card>
 
       <Card>
-        <Label bold>{t.ui.roles}</Label>
-        {IMPLEMENTED
-          .filter((id) => room.isHost || (lobby.roles[id] ?? 0) > 0)
-          .map((id) => {
-            const n = lobby.roles[id] ?? 0;
-            return (
-              <Row key={id}>
-                {room.isHost && <Button small label="−" disabled={n === 0} onPress={() => room.host.current?.setRole(id, n - 1)} />}
-                <Label>{n}</Label>
-                {room.isHost && <Button small label="+" disabled={n >= ROLES[id].max} onPress={() => room.host.current?.setRole(id, n + 1)} />}
-                <Label>{t.roles[id].name}</Label>
-              </Row>
-            );
-          })}
+        <Label bold>{t.lobby.mix}</Label>
+        <Label muted>{t.lobby.mixHint}</Label>
+        {SLOTS.map((slot) => {
+          const n = lobby.mix[slot];
+          return (
+            <Row key={slot}>
+              {room.isHost && <Button small label="−" disabled={n === 0} onPress={() => room.host.current?.setSlot(slot, n - 1)} />}
+              <Label bold>{n}</Label>
+              {room.isHost && <Button small label="+" disabled={n >= SLOT_MAX[slot]} onPress={() => room.host.current?.setSlot(slot, n + 1)} />}
+              <Label>{t.slots[slot]}</Label>
+            </Row>
+          );
+        })}
+        <Label muted>{t.lobby.total.replace('{total}', String(total)).replace('{players}', String(lobby.players.length))}</Label>
         <Button small label={`${t.ui.reveal}: ${lobby.revealOnDeath ? t.ui.yes : t.ui.no}`}
           disabled={!room.isHost} onPress={() => room.host.current?.setReveal(!lobby.revealOnDeath)} />
       </Card>

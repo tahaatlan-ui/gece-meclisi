@@ -2,7 +2,7 @@ import { CHARACTER_IDS, type CharacterId } from '../game/characters';
 import type { GameView, Phase } from '../game/engine';
 import type { JoinError, Lobby } from '../game/lobby';
 
-export const PROTOCOL_VERSION = 3;
+export const PROTOCOL_VERSION = 4;
 export const PORT = 47800;
 export const PING_MS = 3000;
 export const TIMEOUT_MS = 10000;
@@ -14,7 +14,7 @@ export type ClientMessage =
   | { t: 'join'; v: number; name: string; token?: string }
   | { t: 'act'; target: string | null; phase: Phase; day: number }
   | { t: 'chat'; text: string }
-  | { t: 'note'; text: string }
+  | { t: 'note'; about: string; text: string }
   | { t: 'character'; id: CharacterId }
   | { t: 'ping' };
 
@@ -62,7 +62,10 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
   if (m.t === 'join' && typeof m.name === 'string' && typeof m.v === 'number') {
     return { t: 'join', v: m.v, name: m.name, token: typeof m.token === 'string' ? m.token : undefined };
   }
-  if ((m.t === 'chat' || m.t === 'note') && typeof m.text === 'string') return { t: m.t, text: m.text };
+  if (m.t === 'chat' && typeof m.text === 'string') return { t: 'chat', text: m.text };
+  if (m.t === 'note' && typeof m.text === 'string' && typeof m.about === 'string') {
+    return { t: 'note', about: m.about, text: m.text };
+  }
   if (m.t === 'act' && (m.target === null || typeof m.target === 'string') &&
       typeof m.phase === 'string' && typeof m.day === 'number') {
     return { t: 'act', target: m.target, phase: m.phase as Phase, day: m.day };

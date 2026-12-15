@@ -2,7 +2,8 @@
 import type { CharacterId } from './characters';
 import { eventsFor, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
 import type { LobbyPlayer } from './lobby';
-import { editNote, revealedNote, type DeathCause } from './notes';
+import { editNote, revealedNotes, type DeathCause, type NoteLine, type Notes } from './notes';
+import type { AttackResult, StoryEntry } from './story';
 import { ROLES, type RoleCounts, type RoleId } from './roles';
 
 /** Lobide seçilebilen roller. */
@@ -44,7 +45,7 @@ interface Player {
   role: RoleId;
   alive: boolean;
   online: boolean;
-  note: string;
+  notes: Notes;
   causes: DeathCause[];
   selfHealUsed: boolean;
   jesterWon: boolean;
@@ -91,8 +92,11 @@ export interface GameView {
   votes: Record<string, string | null> | null;
   chat: ChatMessage[];
   canChat: boolean;
-  notes: { player: string; text: string }[];
-  myNote: string;
+  /** Asılanların köye açılan notları. */
+  notes: { player: string; lines: NoteLine[] }[];
+  myNotes: Notes;
+  /** Oyun bitince dolar: perde arkasında olan her şey. */
+  story: StoryEntry[] | null;
   winner: Winner | null;
   winnerIds: string[];
 }
@@ -106,6 +110,7 @@ export class Game {
   private players: Player[];
   private picks = new Map<string, string | null>();
   private log: NightLogEntry[] = [];
+  private story: StoryEntry[] = [];
   private deaths: string[] = [];
   private lastVotes: Record<string, string | null> | null = null;
   private hunters: string[] = [];
@@ -135,7 +140,7 @@ export class Game {
     }
     this.players = lobbyPlayers.map((p, i) => ({
       id: p.id, name: p.name, character: p.character, role: deck[i],
-      alive: true, online: true, note: '', causes: [], selfHealUsed: false,
+      alive: true, online: true, notes: {}, causes: [], selfHealUsed: false,
       jesterWon: false, lastChat: 0, seen: [], lockedDay: 0, lastTrap: null, vests: VESTS,
     }));
     this.enter('reveal');
@@ -163,9 +168,11 @@ export class Game {
     return true;
   }
 
-  setNote(id: string, text: string): void {
+  /** about: hakkında not alınan oyuncu; '' = genel not. */
+  setNote(id: string, about: string, text: string): void {
     const p = this.find(id);
-    if (p && this.phase !== 'over') p.note = editNote(p.note, text, p.alive);
+    if (!p || this.phase === 'over' || (about !== '' && !this.find(about))) return;
+    p.notes = editNote(p.notes, about, text, p.alive);
   }
 
   setOnline(id: string, online: boolean): void {
@@ -282,13 +289,17 @@ export class Game {
       const t = pickOf(blocker)!;
       if (!trappers.some((p) => pickOf(p) === t) && role(t) !== 'katil') blocked = t;
     }
-    if (blocked && !locked.has(blocked)) this.log.push({ kind: 'blocked', target: blocked, actor: blocker!.id });
+    if (blocked && !locked.has(blocked)) {
+      this.log.push({ kind: 'blocked', target: blocked, actor: blocker!.id });
+      this.tell({ t: 'block', actor: blocker!.id, target: blocked });
+    }
     const free = (p: Player) => !locked.has(p.id) && p.id !== blocked;
 
     const traps = new Set<string>();
     for (const p of trappers.filter(free)) {
       traps.add(pickOf(p)!);
       p.lastTrap = pickOf(p);
+      this.tell({ t: 'trap', actor: p.id, target: pickOf(p)! });
     }
     for (const p of alive) if (p.role === 'tuzakci' && !trappers.filter(free).includes(p)) p.lastTrap = null;
 
@@ -316,7 +327,11 @@ export class Game {
       caught.add(actor);
       this.find(actor)!.lockedDay = this.day + 1;
       this.log.push({ kind: 'trapped', target: actor });
-      if (actor === carrier?.id || role(actor) === 'katil') this.log.push({ kind: 'savedTrap', target: house, actor });
+      this.tell({ t: 'caught', actor, target: house });
+      if (actor === carrier?.id || role(actor) === 'katil') {
+        this.log.push({ kind: 'savedTrap', target: house, actor });
+        this.tell({ t: 'attack', actor, target: house, by: actor === carrier?.id ? 'vampire' : 'serialKiller', result: 'savedTrap' });
+      }
     }
     const able = (p: Player) => free(p) && !caught.has(p.id);
 
@@ -356,17 +371,24 @@ export class Game {
       }
     };
     const attacked = new Set<string>();
+    const told = (a: (typeof attacks)[number], result: AttackResult) =>
+      this.tell({ t: 'attack', actor: a.actor, target: a.target, by: a.cause === 'vampire' ? 'vampire' : 'serialKiller', result });
     for (const a of attacks) {
       attacked.add(a.target);
       const guard = guards.get(a.target);
       if (guard) {
         guards.delete(a.target); // muhafız yalnızca ilk saldırganı durdurur
         this.log.push({ kind: 'savedGuard', target: a.target, actor: guard.id });
+        told(a, 'savedGuard');
+        if (!healed.has(a.actor)) this.tell({ t: 'killedByGuard', actor: guard.id, target: a.actor });
+        if (!healed.has(guard.id)) this.tell({ t: 'guardDied', actor: a.actor, target: guard.id });
         hit('diedByGuard', a.actor, guard.id, 'guard');
         hit('diedGuarding', guard.id, a.actor, 'guard');
       } else if (vested.has(a.target)) {
         this.log.push({ kind: 'savedVest', target: a.target });
+        told(a, 'savedVest');
       } else if (a.cause !== 'vampire' || role(a.target) !== 'katil') {
+        told(a, healed.has(a.target) ? 'savedDoctor' : 'died');
         hit('died', a.target, a.actor, a.cause);
       }
     }
@@ -376,6 +398,8 @@ export class Game {
       const t = pickOf(b);
       if (t === b.id && this.bombs.size >= BOMBS_NEEDED) {
         // Bombalı bir evde bulunan herkes ölür; hiçbir koruma işlemez.
+        const dead = alive.filter((p) => this.bombs.has(visits.get(p.id) ?? p.id)).map((p) => p.id);
+        this.tell({ t: 'blast', actor: b.id, dead });
         for (const p of alive) {
           if (this.bombs.has(visits.get(p.id) ?? p.id)) {
             this.log.push({ kind: 'diedBlast', target: p.id, actor: b.id });
@@ -385,6 +409,7 @@ export class Game {
         this.bombs.clear();
       } else if (t && t !== b.id) {
         this.bombs.add(t);
+        this.tell({ t: 'bomb', actor: b.id, target: t });
         this.deathThisRound = true; // hazırlık sürerken oyun berabere sayılmasın
       }
     }
@@ -393,8 +418,16 @@ export class Game {
     for (const p of alive.filter(able)) {
       const t = pickOf(p);
       if (!t) continue;
-      if (p.role === 'kahin') p.seen.push({ kind: 'vampire', target: t, yes: isVampire(this.find(t)!) && role(t) !== 'lider' });
-      if (p.role === 'dedektif') p.seen.push({ kind: 'trace', target: t, yes: attacked.has(visits.get(t) ?? '') });
+      if (p.role === 'kahin') {
+        const yes = isVampire(this.find(t)!) && role(t) !== 'lider';
+        p.seen.push({ kind: 'vampire', target: t, yes });
+        this.tell({ t: 'vampireCheck', actor: p.id, target: t, yes });
+      }
+      if (p.role === 'dedektif') {
+        const yes = attacked.has(visits.get(t) ?? '');
+        p.seen.push({ kind: 'trace', target: t, yes });
+        this.tell({ t: 'traceCheck', actor: p.id, target: t, yes });
+      }
       if (p.role === 'gozcu') {
         p.seen.push({ kind: 'visitors', target: t, ids: [...visits].filter(([who, house]) => house === t && who !== p.id).map(([who]) => who) });
       }
@@ -420,6 +453,9 @@ export class Game {
       const condemned = this.find(top[0][0])!;
       if (condemned.role === 'soytari') condemned.jesterWon = true;
       this.kill(condemned.id, 'hanged');
+      this.tell({ t: 'hang', target: condemned.id, votes: best });
+    } else {
+      this.tell({ t: 'noHang' });
     }
     this.lastVotes = votes;
     this.afterAnnouncement = 'night';
@@ -434,6 +470,7 @@ export class Game {
     this.lastVotes = null;
     if (target) {
       this.log.push({ kind: 'hunterShot', target, actor: hunter });
+      this.tell({ t: 'hunter', actor: hunter, target });
       this.kill(target, 'hunter');
     }
     // Vurulanı duyur, sonra kaldığı yerden devam et.
@@ -454,6 +491,10 @@ export class Game {
   private finish(winner: Winner): void {
     this.winner = winner;
     this.enter('over');
+  }
+
+  private tell(entry: StoryEntry extends infer E ? E extends StoryEntry ? Omit<E, 'day'> : never : never): void {
+    this.story.push({ day: this.day, ...entry } as StoryEntry);
   }
 
   // ---- Görünürlük ----
@@ -503,7 +544,9 @@ export class Game {
     const over = this.phase === 'over';
     const targets = this.targetsFor(id);
     const sees = (p: Player) =>
-      over || p.id === id || (this.revealOnDeath && !p.alive) || (isVampire(me) && isVampire(p));
+      over || p.id === id || (this.revealOnDeath && !p.alive) || (isVampire(me) && isVampire(p))
+      // Asılanın rolü her zaman notlarıyla birlikte açılır.
+      || p.causes[0] === 'hanged';
     const pack = this.phase === 'night' && isVampire(me) && me.alive;
 
     let votes = this.phase === 'result' ? this.lastVotes : null;
@@ -541,11 +584,11 @@ export class Game {
       chat: this.chat.filter((m) => m.channel === 'village' || isVampire(me) && me.alive || over),
       canChat: this.channelFor(me) !== null,
       notes: this.players.flatMap((p) => {
-        const text = revealedNote(p.note, p.causes);
-        // Gece ölümlerinin notu, sabah duyurusuyla birlikte açılır.
-        return text ? [{ player: p.id, text }] : [];
+        const lines = revealedNotes(p.notes, p.causes);
+        return lines.length ? [{ player: p.id, lines }] : [];
       }),
-      myNote: me.note,
+      myNotes: me.notes,
+      story: over ? this.story : null,
       winner: this.winner,
       winnerIds,
     };

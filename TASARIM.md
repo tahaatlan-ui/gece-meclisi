@@ -73,7 +73,10 @@ Kurucunun kendi ekranı da diğerleri gibi yalnızca `playerView` çıktısını
 - Vampirler gece kendi aralarında yazışır. Hedefi Lider seçer (Lider yoksa çoğunluk, eşitlikte rastgele).
 - Saldırıyı tek vampir taşır: önce Vampir, yoksa Lider, o da yoksa Engelleyici (tek kalan vampirse engellemek yerine saldırır).
 - Oylama: en çok oy alan asılır, eşitlikte kimse asılmaz. "Pas" verilebilir. Kimin kime oy verdiği görünür, oy ağırlıkları ve toplamlar gösterilmez (Muhtar gizli kalır).
-- Ölünce rolün açıklanması lobi ayarıdır (varsayılan: açık).
+- Ölünce rolün açıklanması lobi ayarıdır (varsayılan: açık). Asılanın rolü her zaman açıklanır.
+- Kurucu yalnızca **Köy / Vampir / Tarafsız / Rastgele** sayılarını seçer; roller kurayla belirlenir (`src/game/deal.ts`). En az 1 vampir gerekir ve vampirler her zaman oyuncuların yarısından azdır.
+- Oyun bitince perde arkasında olan her şey jenerik gibi akar (`src/ui/Credits.tsx`).
+- Odaya otomatik bulma, QR kod ya da IP adresiyle katılınır.
 
 ## 4. Roller
 
@@ -172,15 +175,9 @@ Olaylar yalnızca kendi evinin penceresinden, dışarıdan görünür (ev içi m
 
 ## 8. Not defteri
 
-- Her oyuncunun kendine özel bir not defteri vardır (en fazla 500 karakter). Yalnızca yaşarken yazılır.
+- Her oyuncunun kendine özel not defteri vardır: genel not (500 karakter) ve her oyuncu için ayrı not (200 karakter). Yalnızca yaşarken yazılır.
 - Not yazıldıkça kurucuya gider; kurucu, açılma koşulu oluşmadan kimseye göndermez.
-
-| Ölüm şekli | Notu köy görür mü |
-|---|---|
-| Seri Katil saldırısı (aynı gece vampir de saldırmış olsa) | Hayır |
-| Asılma | Evet |
-| Vampir saldırısı | Evet |
-| Bomba, Muhafız, Avcı | Evet |
+- Yalnızca **asılan** oyuncunun notları açılır: rolüyle birlikte herkesin ekranının ortasına gelir. Başka şekilde ölenin notu gizli kalır.
 
 ## 9. Kazanan kontrolü (bu sırayla)
 

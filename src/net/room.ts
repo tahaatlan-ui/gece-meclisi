@@ -1,7 +1,7 @@
 // Kurucu telefondaki oda mantığı. Soketlerden habersizdir, bu yüzden test edilebilir.
-import { Game, IMPLEMENTED } from '../game/engine';
-import { addPlayer, createLobby, pickCharacter, removePlayer, setRoleCount, type Lobby } from '../game/lobby';
-import { validateRoles, type RoleId } from '../game/roles';
+import { dealRoles, SLOTS, validateMix, type Slot } from '../game/deal';
+import { Game } from '../game/engine';
+import { addPlayer, createLobby, pickCharacter, removePlayer, setSlot, type Lobby } from '../game/lobby';
 import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
 
 export interface Peer {
@@ -44,7 +44,7 @@ export class Room {
       this.lobby = pickCharacter(this.lobby, id, message.id);
       this.broadcast();
     } else if (this.game) {
-      if (message.t === 'note') this.game.setNote(id, message.text);
+      if (message.t === 'note') this.game.setNote(id, message.about, message.text);
       else if (message.t === 'chat') { if (this.game.say(id, message.text)) this.broadcast(); }
       else if (this.game.act(id, message.target, message.phase, message.day)) this.broadcast();
     }
@@ -103,9 +103,9 @@ export class Room {
     if (this.game?.tick()) this.broadcast();
   }
 
-  setRole(role: RoleId, count: number): void {
-    if (this.game || !IMPLEMENTED.includes(role)) return;
-    this.lobby = setRoleCount(this.lobby, role, count);
+  setSlot(slot: Slot, count: number): void {
+    if (this.game || !SLOTS.includes(slot)) return;
+    this.lobby = setSlot(this.lobby, slot, count);
     this.broadcast();
   }
 
@@ -116,9 +116,9 @@ export class Room {
   }
 
   start(): void {
-    const { players, roles, revealOnDeath } = this.lobby;
-    if (this.game || validateRoles(roles, players.length).length) return;
-    this.game = new Game(players, roles, revealOnDeath, this.now);
+    const { players, mix, revealOnDeath } = this.lobby;
+    if (this.game || validateMix(mix, players.length).length) return;
+    this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now);
     this.broadcast();
   }
 

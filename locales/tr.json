@@ -1,7 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Gece Meclisi",
-    "NSLocalNetworkUsageDescription": "Aynı ağdaki arkadaşlarınla oynamak için yerel ağ erişimi gerekir."
+    "NSLocalNetworkUsageDescription": "Aynı ağdaki arkadaşlarınla oynamak için yerel ağ erişimi gerekir.",
+    "NSCameraUsageDescription": "Odanın QR kodunu okutmak için kamera kullanılır."
   },
   "android": {
     "app_name": "Gece Meclisi"

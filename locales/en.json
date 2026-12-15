@@ -1,7 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Crimson Village",
-    "NSLocalNetworkUsageDescription": "Local network access is needed to play with friends on the same Wi-Fi."
+    "NSLocalNetworkUsageDescription": "Local network access is needed to play with friends on the same Wi-Fi.",
+    "NSCameraUsageDescription": "The camera is used to scan the room QR code."
   },
   "android": {
     "app_name": "Crimson Village"
