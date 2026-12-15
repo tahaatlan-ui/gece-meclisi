@@ -25,7 +25,7 @@
     "react-native": "~0.88.0",
     "react-native-tcp-socket": "^6.0.0",
     "react-native-zeroconf": "^0.17.0",
-    "three": "latest"
+    "three": "~0.187.0"
   },
   "devDependencies": {
     "@types/react": "~19.3.0",
