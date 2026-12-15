@@ -43,8 +43,8 @@ float noise(vec2 p) {
   vec2 i = floor(p), f = fract(p); f = f * f * (3.0 - 2.0 * f);
   return mix(mix(hash(i), hash(i + vec2(1.0, 0.0)), f.x), mix(hash(i + vec2(0.0, 1.0)), hash(i + 1.0), f.x), f.y);
 }
-/* Ayrıntı bir pikselden küçülürse titreşmesin diye silinir. */
-float fine(float size, float pixel) { return clamp(size / max(pixel, 1e-5) - 1.0, 0.0, 1.0); }
+/* Ayrıntı yaklaşık iki pikselden küçülürse kamera kıpırdarken karıncalanır; bu yüzden erken silinir. */
+float fine(float size, float pixel) { return clamp(size / max(pixel, 1e-5) * 0.4 - 0.8, 0.0, 1.0); }
 float seam(float x, float width, float pixel) { return 1.0 - smoothstep(width, width + pixel, min(fract(x), 1.0 - fract(x))); }
 float detail(vec3 base) {
   if (vSurf < 0.5 || uDetail < 0.5) return 1.0;

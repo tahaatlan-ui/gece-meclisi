@@ -612,8 +612,7 @@ export function menuFrame(t: number): Frame {
     // Yürüdüğü yöne bakar.
     rigs.push(...figure(`player-${p.id}`, m.figure(p.character), pos, a + Math.PI / 2, stride(t * 4 + i, 0.6)), blob(`player-${p.id}`, pos, true));
   });
-  const breathe = Math.sin(t * 0.09);
-  const camera = { ...frame.camera, width: 25.6 + breathe * 1.1, height: 16.4 + breathe * 0.7, target: [Math.sin(t * 0.05) * 0.6, 0, 0] as Vec3 };
+  const camera = { ...frame.camera, width: 25.6, height: 16.4, target: [0, 0, 0] as Vec3 };
   return { ...frame, rigs, labels: [], camera };
 }
 
