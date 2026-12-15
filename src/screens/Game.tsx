@@ -30,15 +30,6 @@ export function Game({ room }: { room: RoomStore }) {
   const [seconds, setSeconds] = useState(0);
   const [note, setNote] = useState(g.myNote);
   const [size, setSize] = useState({ width: 0, height: 0 });
-  // Oyunda yeni bir gün başlayınca notta hazır bir "Gün N: " satırı açılır (7. güne kadar); kâğıt açık olmasa da.
-  useEffect(() => {
-    if (!g.you.alive || g.day < 1 || g.day > 7) return;
-    const head = t.note.day.replace('{n}', String(g.day));
-    if (note.split('\n').some((line) => line.startsWith(head))) return;
-    const next = `${note}${note && !note.endsWith('\n') ? '\n' : ''}${head}`;
-    setNote(next);
-    room.session.current?.send({ t: 'note', text: next });
-  }, [g.day, g.you.alive]);
   const { settings } = useSettings();
   /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
   const [card, setCard] = useState<string | null>(null);
@@ -314,7 +305,7 @@ export function Game({ room }: { room: RoomStore }) {
       {g.phase !== 'over' && (
         <View style={styles.note}>
           {g.seen.length > 0 && <Button small label={`🔎 ${t.game.findings}`} onPress={() => setSheet('findings')} />}
-          <NoteTab written={note.replace(/^.*?\d+:\s*$/gm, '').trim().length > 0} onPress={() => setSheet('note')} />
+          <NoteTab written={note.replace(/Gün\s*\d+:/g, '').trim().length > 0} onPress={() => setSheet('note')} />
         </View>
       )}
 

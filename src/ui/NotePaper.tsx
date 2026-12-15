@@ -1,4 +1,5 @@
 // Ekranın köşesinde duran not kâğıdı; dokununca büyüyüp üzerine yazılır.
+import { useRef } from 'react';
 import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { play } from '../audio/sounds';
 import { useI18n } from '../i18n';
@@ -33,8 +34,35 @@ interface Props {
   onClose: () => void;
 }
 
+/** Not "Gün N: yazı" satırlarından oluşur; her günün başlığı sabittir, yalnızca sağına yazılır. */
+function parse(value: string, head: (n: number) => string, rows: number): string[] {
+  const out: string[] = [];
+  const lines = value.split('\n');
+  for (let n = 1; n <= rows; n++) {
+    const h = head(n).trim();
+    const line = lines.find((l) => l.startsWith(h));
+    out.push(line ? line.slice(h.length).trim() : '');
+  }
+  return out;
+}
+
 export function NotePaper({ value, saved, onChange, alive, day, others, onClose }: Props) {
   const { t } = useI18n();
+  const rows = Math.max(1, Math.min(7, day));
+  const head = (n: number) => t.note.day.replace('{n}', String(n));
+  const texts = parse(value, head, rows);
+  const refs = useRef<({ focus(): void; blur(): void } | null)[]>([]);
+  const commit = (list: string[]) =>
+    onChange(list.map((x, i) => (x.trim() ? `${head(i + 1).trim()} ${x.trim()}` : '')).filter(Boolean).join('\n'));
+  const edit = (i: number, raw: string) => {
+    const enter = /\n/.test(raw);
+    const text = raw.replace(/\n/g, '');
+    const list = texts.map((x, k) => (k === i ? text : x));
+    const room = NOTE_LIMIT - list.reduce((n, x, k) => n + (k === i ? 0 : x.length + 7), 0);
+    list[i] = text.slice(0, Math.max(0, room - 7));
+    commit(list);
+    if (enter) { if (i + 1 < rows) refs.current[i + 1]?.focus(); else refs.current[i]?.blur(); }
+  };
   return (
     <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
@@ -49,11 +77,14 @@ export function NotePaper({ value, saved, onChange, alive, day, others, onClose 
           </Pressable>
         </View>
         <ScrollView keyboardShouldPersistTaps="handled">
-          <View>
-            {Array.from({ length: 6 }, (_, i) => <View key={i} style={[styles.rule, { top: 25 + i * 24 }]} />)}
-            <TextInput value={value} onChangeText={onChange} editable={alive} multiline disableFullscreenUI
-              maxLength={NOTE_LIMIT} placeholder={t.note.placeholder} placeholderTextColor={FADED} style={styles.input} />
-          </View>
+          {texts.map((text, i) => (
+            <View key={i} style={styles.dayRow}>
+              <Text style={styles.dayHead}>{head(i + 1).trim()}</Text>
+              <TextInput ref={(r: { focus(): void; blur(): void } | null) => { refs.current[i] = r; }} value={text} onChangeText={(x: string) => edit(i, x)} editable={alive}
+                multiline disableFullscreenUI placeholder={i === 0 ? t.note.placeholder : ''} placeholderTextColor={FADED}
+                style={styles.dayInput} />
+            </View>
+          ))}
           <Text style={styles.hint}>{t.note.hint}</Text>
           {others.length > 0 && <Text style={styles.sub}>{t.game.notes}</Text>}
           {others.map((n) => <Text key={n.name} style={styles.other}>{n.name}: {n.text}</Text>)}
@@ -76,6 +107,9 @@ const styles = StyleSheet.create({
   close: { color: INK, fontSize: 20, fontWeight: '700' },
   rule: { position: 'absolute', left: 0, right: 0, height: 1, backgroundColor: RULE },
   input: { color: INK, fontSize: 16, lineHeight: 24, minHeight: 146, padding: 0, paddingTop: 1, textAlignVertical: 'top', fontFamily: SERIF },
+  dayRow: { flexDirection: 'row', alignItems: 'flex-start', gap: 6, borderBottomWidth: 1, borderColor: RULE, paddingVertical: 4 },
+  dayHead: { color: '#b5564a', fontSize: 16, lineHeight: 24, fontWeight: '800', fontFamily: SERIF },
+  dayInput: { flex: 1, color: INK, fontSize: 16, lineHeight: 24, minHeight: 24, padding: 0, textAlignVertical: 'top', fontFamily: SERIF },
   hint: { color: FADED, fontSize: 12, fontStyle: 'italic', marginTop: 6 },
   sub: { color: INK, fontWeight: '800', marginTop: 10, fontFamily: SERIF },
   other: { color: INK, marginTop: 4, fontFamily: SERIF },

@@ -695,6 +695,7 @@ const PLUS_GREEN = '#54ff86';
 const BIG = 1.35;
 
 const plus: Part[] = [m.box([0.34, 0.11, 0.1], [0, 0, 0], PLUS_GREEN, undefined, true), m.box([0.11, 0.34, 0.1], [0, 0, 0], PLUS_GREEN, undefined, true)];
+const healRing: Part[] = [m.cyl(1.9, 0.05, [0, 0, 0], '#54ff86', 24, undefined, true)];
 const bolt: Part[] = [m.box([0.6, 0.06, 0.06], [0, 0, 0], '#f4e2a8', undefined, true), m.cone(0.11, 0.22, [0.38, 0, 0], '#e8ecf5', 4, [0, 0, -Math.PI / 2])];
 const shieldParts: Part[] = [m.cyl(0.55, 0.1, [0, 0, 0], '#7f9bd0', 6, [Math.PI / 2, 0, 0]), m.cyl(0.36, 0.12, [0, 0, 0.02], '#b9cdf2', 6, [Math.PI / 2, 0, 0]), m.ball(0.14, [0, 0, 0.1], '#ffd75a', 8)];
 const jaw: Part[] = [-0.45, -0.15, 0.15, 0.45].map((x) => m.cone(0.13, 0.55, [x, 0, 0], '#d8dbe4', 4));
@@ -1288,9 +1289,13 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
       }
     } else if (go.deed === 'heal') {
       fx('potion', potion, [rightHand[0], rightHand[1] + 0.1, rightHand[2]], { scale: 1.2 });
-      for (let i = 0; i < 8; i++) {
-        const k = (u * 1.5 + i / 8) % 1;
-        fx(`plus${i}`, plus, [to[0] + Math.sin(i * 2.2) * 0.8, 0.6 + k * 2.6, to[2] + Math.cos(i * 2.2) * 0.8], { scale: 0.5 + Math.sin(k * Math.PI) * 0.7 });
+      // Evin her yanından yükselen büyük yeşil artılar + yerde parlayan halka
+      const ring = 0.85 + Math.sin(u * Math.PI * 4) * 0.08;
+      fx('healRing', healRing, [target.home[0], 0.07, target.home[2]], { rotY: 0, scale: ring * Math.min(1, u * 4) });
+      for (let i = 0; i < 16; i++) {
+        const k = (u * 1.3 + i / 16) % 1, a = i * 2.4;
+        fx(`plus${i}`, plus, [target.home[0] + Math.sin(a) * 1.5, 0.5 + k * 3.4, target.home[2] + Math.cos(a) * 1.5],
+          { rotY: a, scale: (1.5 + (i % 3) * 0.35) * Math.sin(k * Math.PI) + 0.05 });
       }
     } else if (go.deed === 'guard') {
       fx('shield', shieldParts, fwd(0.55, 1.05), { rotY, scale: pop * 0.95 });

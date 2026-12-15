@@ -196,3 +196,7 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Pencere sahnesinde tuzak benim yanımda dikenli tuzak olarak durur; gölge ona basıp sıçrar ve geri çekilir.
 - Bomba bırakma: bomba elden kapının önüne yere bırakılır, fitili yanar.
 - Notlar: yeni gün başlayınca "Gün N: " satırı kâğıt açılmadan otomatik eklenir; asılınca tüm satırlar köye açılır.
+
+- Not defterinde her gün için sabit "Gün N:" başlığı vardır; yalnız sağına yazılır, Enter sonraki güne geçer.
+- Final jeneriği kendiliğinden akar, sonda durur; dokununca elle yukarı kaydırılabilir.
+- Doktor iyileştirmesi: evin çevresinde büyük yeşil artılar + yeşil halka.
