@@ -11,7 +11,7 @@ import { ROLES, type RoleCounts, type RoleId } from './roles';
 /** Lobide seçilebilen roller. */
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
 
-export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 5_000, hunter: 15_000 };
+export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, defense: 15_000, result: 5_000, hunter: 15_000 };
 export const CHAT_LIMIT = 200;
 const CHAT_KEEP = 100;
 const CHAT_GAP = 700;
@@ -24,7 +24,7 @@ export type Phase = keyof typeof DURATIONS | 'over';
 export type Winner = 'koy' | 'vampir' | 'katil' | 'bombaci' | 'draw';
 
 /** Gece seçiminin ne işe yaradığı; ekran başlığı ve düğmeler için. */
-export type ActionKind = 'visit' | 'attack' | 'block' | 'trap' | 'guard' | 'bomb' | 'vest' | 'vote' | 'shot';
+export type ActionKind = 'visit' | 'attack' | 'block' | 'trap' | 'guard' | 'bomb' | 'vest' | 'vote' | 'shot' | 'ready' | 'verdict';
 
 /** Bilgi rollerinin gece sonuçları; yalnızca sahibine gönderilir. */
 export type Clue =
@@ -37,7 +37,8 @@ export interface ChatMessage {
   id: number;
   from: string;
   text: string;
-  channel: 'village' | 'vampire';
+  /** 'ghost': yalnızca ölülerin duyduğu konuşma. */
+  channel: 'village' | 'vampire' | 'ghost';
 }
 
 interface Player {
@@ -96,6 +97,10 @@ export interface GameView {
   votes: Record<string, string | null> | null;
   chat: ChatMessage[];
   canChat: boolean;
+  /** Tartışmada kaç kişi "Hazırım" dedi. */
+  ready: { count: number; total: number } | null;
+  /** Savunma yapan (ve ardından hakkında karar verilen) oyuncu. */
+  accused: string | null;
   /** Asılanların köye açılan notları. */
   notes: { player: string; text: string }[];
   myNote: string;
@@ -111,6 +116,7 @@ export class Game {
   phase: Phase = 'reveal';
   day = 0;
   private endsAt = 0;
+  private accused: string | null = null;
   private replays = new Map<string, Step[]>();
   private players: Player[];
   private picks = new Map<string, string | null>();
@@ -203,9 +209,11 @@ export class Game {
   }
 
   private finishEarly(): void {
-    // Oylama süresi dolana kadar sürer: herkes oy verse de fikir değiştirilebilir.
-    if (this.phase !== 'night' && this.phase !== 'hunter') return;
-    const waiting = this.players.some((p) => p.online && this.targetsFor(p.id) && !this.picks.has(p.id));
+    // Oylama ve savunma süresi dolana kadar sürer: fikir değiştirilebilir.
+    // Tartışma, yaşayan herkes "Hazırım" derse erken biter.
+    if (this.phase !== 'night' && this.phase !== 'hunter' && this.phase !== 'day') return;
+    const done = (id: string) => (this.phase === 'day' ? !!this.picks.get(id) : this.picks.has(id));
+    const waiting = this.players.some((p) => p.online && this.targetsFor(p.id) && !done(p.id));
     if (!waiting) this.advance();
   }
 
@@ -216,6 +224,7 @@ export class Game {
       case 'dawn': return this.enter('morning');
       case 'day': return this.enter('vote');
       case 'vote': return this.resolveVote();
+      case 'defense': return this.resolveDefense();
       case 'hunter': return this.resolveHunter();
       case 'morning':
       case 'result': {
@@ -237,11 +246,12 @@ export class Game {
     if (this.day > 0) this.quietRounds = this.deathThisRound ? 0 : this.quietRounds + 1;
     if (this.quietRounds >= QUIET_LIMIT) return this.finish('draw');
     this.deathThisRound = false;
+    this.accused = null;
     this.day++;
     this.deaths = [];
     this.log = [];
     this.lastVotes = null;
-    this.chat = this.chat.filter((m) => m.channel === 'village');
+    this.chat = this.chat.filter((m) => m.channel !== 'vampire');
     this.enter('night');
   }
 
@@ -486,27 +496,46 @@ export class Game {
     else this.enter('morning');
   }
 
+  /** Kimin ne kadar oy ettiği: Muhtar iki sayılır. */
+  private weight(id: string): number {
+    return this.find(id)!.role === 'muhtar' ? 2 : 1;
+  }
+
   private resolveVote(): void {
     const votes: Record<string, string | null> = {};
     const tally = new Map<string, number>();
     for (const [voter, target] of this.picks) {
       votes[voter] = target;
-      if (target) tally.set(target, (tally.get(target) ?? 0) + (this.find(voter)!.role === 'muhtar' ? 2 : 1));
+      if (target) tally.set(target, (tally.get(target) ?? 0) + this.weight(voter));
     }
     const best = Math.max(0, ...tally.values());
     const top = [...tally].filter(([, n]) => n === best);
     this.deaths = [];
     this.log = [];
-    if (top.length === 1) {
-      const condemned = this.find(top[0][0])!;
-      if (condemned.role === 'soytari') condemned.jesterWon = true;
-      this.kill(condemned.id, 'hanged');
-      this.tell({ t: 'hang', target: condemned.id, votes: best });
-    } else {
-      this.tell({ t: 'noHang' });
-    }
     this.lastVotes = votes;
     this.afterAnnouncement = 'night';
+    this.accused = top.length === 1 ? top[0][0] : null;
+    // En çok oyu alan önce kendini savunur.
+    if (this.accused) return this.enter('defense');
+    this.tell({ t: 'noHang' });
+    this.enter('result');
+  }
+
+  /** "Affedilsin" diyenler "Asılsın" diyenlerden fazla değilse asılır. */
+  private resolveDefense(): void {
+    const condemned = this.find(this.accused!)!;
+    let hang = 0, spare = 0;
+    for (const [voter, target] of this.picks) {
+      if (target) hang += this.weight(voter); else spare += this.weight(voter);
+    }
+    if (spare > hang) {
+      this.tell({ t: 'spared', target: condemned.id });
+    } else {
+      if (condemned.role === 'soytari') condemned.jesterWon = true;
+      const votes = Object.entries(this.lastVotes ?? {}).reduce((n, [voter, t]) => n + (t === condemned.id ? this.weight(voter) : 0), 0);
+      this.kill(condemned.id, 'hanged');
+      this.tell({ t: 'hang', target: condemned.id, votes });
+    }
     // Biri asılıyorsa önce idam sahnesi (yaklaşık 5 sn) oynar, ardından karar ve not kartı 5 sn kalır.
     this.enter('result', DURATIONS.result + (this.deaths.length ? 5_000 : 0));
   }
@@ -560,6 +589,8 @@ export class Game {
     if (this.phase === 'hunter') return this.hunters[0] === id ? others : null;
     if (!me.alive) return null;
     if (this.phase === 'vote') return others;
+    if (this.phase === 'day') return [id];
+    if (this.phase === 'defense') return id === this.accused ? null : [this.accused!];
     if (this.phase !== 'night' || me.lockedDay === this.day) return null;
     if (isVampire(me)) return alive.filter((p) => !isVampire(p)).map((p) => p.id);
     switch (me.role) {
@@ -576,6 +607,8 @@ export class Game {
 
   private kindFor(me: Player): ActionKind {
     if (this.phase === 'vote') return 'vote';
+    if (this.phase === 'day') return 'ready';
+    if (this.phase === 'defense') return 'verdict';
     if (this.phase === 'hunter') return 'shot';
     if (isVampire(me)) return this.blocks(me) ? 'block' : 'attack';
     const kinds: Partial<Record<RoleId, ActionKind>> = { tuzakci: 'trap', muhafiz: 'guard', bombaci: 'bomb', hayatta: 'vest' };
@@ -583,7 +616,10 @@ export class Game {
   }
 
   private channelFor(p: Player): ChatMessage['channel'] | null {
-    if (!p.alive) return null;
+    // Ölüler kendi aralarında konuşur; atış bekleyen Avcı bilgi alamasın.
+    if (!p.alive) return this.phase === 'over' || this.hunters.includes(p.id) ? null : 'ghost';
+    // Savunmada yalnızca suçlanan konuşur.
+    if (this.phase === 'defense') return p.id === this.accused ? 'village' : null;
     if (this.phase === 'day' || this.phase === 'vote') return 'village';
     return this.phase === 'night' && isVampire(p) ? 'vampire' : null;
   }
@@ -633,7 +669,13 @@ export class Game {
       seen: me.seen,
       deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,
-      chat: this.chat.filter((m) => m.channel === 'village' || isVampire(me) && me.alive || over),
+      chat: this.chat.filter((m) => over || m.channel === 'village'
+        || (m.channel === 'vampire' ? isVampire(me) && me.alive : !me.alive && !this.hunters.includes(id))),
+      ready: this.phase === 'day' ? {
+        count: this.players.filter((p) => p.alive && this.picks.get(p.id)).length,
+        total: this.players.filter((p) => p.alive && p.online).length,
+      } : null,
+      accused: this.phase === 'defense' || this.phase === 'result' ? this.accused : null,
       canChat: this.channelFor(me) !== null,
       notes: this.players.flatMap((p) => {
         const text = revealedNote(p.note, p.causes);

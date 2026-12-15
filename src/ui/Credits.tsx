@@ -50,6 +50,7 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
       case 'traceCheck': return fill(e.yes ? s.traceYes : s.traceNo);
       case 'hang': return fill(s.hang).replace('{n}', String(e.votes));
       case 'noHang': return s.noHang;
+      case 'spared': return fill(s.spared);
       default: return fill(s[e.t]);
     }
   };

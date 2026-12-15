@@ -102,7 +102,7 @@ export function Game({ room }: { room: RoomStore }) {
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
     players: g.players, you: g.you.id, night: nightTime,
-    selected: g.action?.chosen ?? null, commute,
+    selected: g.phase === 'day' ? null : g.accused ?? g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
   const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
@@ -173,6 +173,7 @@ export function Game({ room }: { room: RoomStore }) {
     : g.phase === 'morning' ? t.tips.morning
     : g.phase === 'day' ? t.tips.day
     : g.phase === 'vote' ? t.tips.vote
+    : g.phase === 'defense' ? t.tips.defense
     : null;
 
   // Arkadaki sahne önceden hazırlansın ki geçişlerde takılma olmasın.
@@ -182,9 +183,12 @@ export function Game({ room }: { room: RoomStore }) {
     : undefined;
 
   // Sohbet köyün üstüne açılır: köy ve isim levhaları yerinden oynamaz.
+  // Yaşayan yalnızca o anın kanalını, ölü her şeyi (hayaletleri de) görür.
   const channel = g.phase === 'night' ? 'vampire' : 'village';
-  const hasChat = g.canChat || g.chat.some((m) => m.channel === channel);
-  const nightAmount = hanged ? 0 : cutscene || replaying || nightTime ? 1 : 0;
+  const heard = g.you.alive ? g.chat.filter((m) => m.channel === channel) : g.chat;
+  const hasChat = g.canChat || heard.length > 0;
+  // Karanlık temalı telefonda oyun gece köyüyle açılır; herkesin kendi ekranı, oyunu etkilemez.
+  const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
   useStage({ frame: scene, clip, night: nightAmount, next });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
@@ -194,7 +198,7 @@ export function Game({ room }: { room: RoomStore }) {
     if (id === g.you.id && (special || !g.action.targets.includes(id))) choose(null);
     else choose(id);
   };
-  const tappable = g.action ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
+  const tappable = g.action && g.action.kind !== 'ready' && g.action.kind !== 'verdict' ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
 
   const tally: Record<string, number> = {};
   for (const target of Object.values(g.votes ?? {})) if (target) tally[target] = (tally[target] ?? 0) + 1;
@@ -224,6 +228,12 @@ export function Game({ room }: { room: RoomStore }) {
   }
   if (g.phase === 'morning') notices.push(...g.seen.slice(known.current).map(clue));
   if (g.phase === 'hunter' && !g.action) notices.push(t.game.hunterWait);
+  if (g.phase === 'defense' && g.accused) {
+    // Savunma, sohbet açılmadan da herkesin önüne düşer.
+    notices.push(g.accused === g.you.id ? t.game.defend : fill(t.game.defending, name(g.accused)));
+    notices.push(...g.chat.filter((m) => m.channel === 'village' && m.from === g.accused).slice(-3).map((m) => `“${m.text}”`));
+  }
+  if (g.phase === 'result' && g.accused && g.deaths.length === 0) notices.push(fill(t.game.spared, name(g.accused)));
   if (g.phase === 'over' && g.winner) notices.push(t.game.win[g.winner]);
   if (g.phase === 'night' && g.you.locked) notices.push(t.game.locked);
 
@@ -235,8 +245,8 @@ export function Game({ room }: { room: RoomStore }) {
     ...(g.bombs ? [`${t.game.bombs.replace('{n}', String(g.bombs.length)).replace('{need}', String(BOMBS_NEEDED))}${g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}`] : []),
   ];
 
-  const messages = g.chat.filter((m) => m.channel === channel).slice(-30)
-    .map((m) => ({ id: m.id, name: name(m.from), text: m.text, mine: m.from === g.you.id }));
+  const messages = heard.slice(-30)
+    .map((m) => ({ id: m.id, name: `${m.channel === 'ghost' ? '👻 ' : ''}${name(m.from)}`, text: m.text, mine: m.from === g.you.id }));
   const last = messages.length ? messages[messages.length - 1].id : 0;
   if (chatOpen && last > readChat) setReadChat(last);
 
@@ -245,7 +255,7 @@ export function Game({ room }: { room: RoomStore }) {
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {inVillage && (
         <HouseLabels frame={village(0)} size={size} inset={0} names={names}
-          targets={tappable} chosen={g.action?.chosen} onPick={g.action ? pick : undefined} />
+          targets={tappable} chosen={g.accused ?? g.action?.chosen} onPick={tappable.length ? pick : undefined} />
       )}
 
       <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]}>
@@ -277,7 +287,19 @@ export function Game({ room }: { room: RoomStore }) {
         </View>
 
         <View style={styles.stack} pointerEvents="box-none">
-          {inVillage && g.action && (
+          {inVillage && g.action?.kind === 'ready' && g.ready && (
+            <Button primary={!g.action.chosen} selected={!!g.action.chosen}
+              label={`${g.action.chosen ? '✓ ' : ''}${t.game.ready}  ${g.ready.count}/${g.ready.total}`}
+              onPress={() => choose(g.action!.chosen ? null : g.you.id)} />
+          )}
+          {inVillage && g.action?.kind === 'verdict' && g.accused && (
+            <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
+              <Label bold center>{fill(t.game.accused, name(g.accused))}</Label>
+              <Button small selected={g.action.done && g.action.chosen !== null} label={t.game.hang} onPress={() => choose(g.accused)} />
+              <Button small selected={g.action.done && g.action.chosen === null} label={t.game.spare} onPress={() => choose(null)} />
+            </View>
+          )}
+          {inVillage && g.action && g.action.kind !== 'ready' && g.action.kind !== 'verdict' && (
             <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
               <Label bold center>{pickTitle}</Label>
               <Label muted center>
@@ -306,7 +328,8 @@ export function Game({ room }: { room: RoomStore }) {
       </View>
 
       {chatOpen && hasChat && (
-        <ChatPanel width={chatWidth} title={g.phase === 'night' ? t.game.vampireChat : t.game.chat} messages={messages}
+        <ChatPanel width={chatWidth} messages={messages}
+          title={!g.you.alive ? t.game.ghostChat : g.phase === 'night' ? t.game.vampireChat : t.game.chat}
           onSend={g.canChat ? (text) => room.session.current?.send({ t: 'chat', text }) : undefined}
           onClose={() => setChatOpen(false)} />
       )}

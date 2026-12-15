@@ -6,7 +6,7 @@ import { useI18n } from '../i18n';
 import { CHARACTER_IDS } from '../game/characters';
 import { SLOT_MAX, SLOTS, validateMix, type MixError } from '../game/deal';
 import { DAY_OPTIONS } from '../game/lobby';
-import { MAX_PLAYERS } from '../game/roles';
+import { MAX_PLAYERS, MIN_PLAYERS } from '../game/roles';
 import { roomCode } from '../net/qr';
 import { PORT } from '../net/protocol';
 import { useSettings } from '../store/settings';
@@ -120,6 +120,14 @@ export function Lobby({ room }: { room: RoomStore }) {
 
           {tab === 'rules' && (
             <>
+              {room.isHost && (
+                <Row>
+                  {(['balanced', 'surprise'] as const).map((kind) => (
+                    <Button key={kind} grow small label={t.lobby.presets[kind]} disabled={lobby.players.length < MIN_PLAYERS}
+                      onPress={() => room.host.current?.preset(kind)} />
+                  ))}
+                </Row>
+              )}
               <View style={styles.grid}>
                 {SLOTS.map((slot) => {
                   const n = lobby.mix[slot];

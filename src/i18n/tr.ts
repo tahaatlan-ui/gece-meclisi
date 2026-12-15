@@ -25,6 +25,7 @@ export const tr = {
   },
   slots: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız', rastgele: 'Rastgele' },
   lobby: {
+    presets: { balanced: 'Dengeli dağılım', surprise: 'Sürpriz roller' },
     rules: 'Kurallar',
     addBot: '+ Bot ekle',
     removeBot: '− Bot çıkar',
@@ -38,6 +39,7 @@ export const tr = {
   },
   qr: { scan: 'QR kodu okut', allow: 'Kameraya izin ver', need: 'QR okutmak için kamera izni gerekiyor.', wrong: 'Bu bir oyun QR kodu değil.', close: 'Kapat' },
   tips: {
+    defense: 'Suçlananı dinle, sonra asılsın mı affedilsin mi seç. Seçmezsen ve çoğunluk affetmezse asılır.',
     title: 'İpucu',
     lobby: 'Arkadaşların aynı Wi-Fi\'de olsun. Kurucunun QR kodunu okutarak da katılabilirler.',
     reveal: 'Rolünü kimseye gösterme. Aşağıda ne yaptığını ve nasıl kazandığını okuyabilirsin.',
@@ -50,6 +52,7 @@ export const tr = {
     dead: 'Artık oy veremezsin; olanları izle. Oyun sonunda her şey açıklanacak.',
   },
   story: {
+    spared: 'Köy {b} kişisini affetti',
     title: 'O gece neler oldu?',
     cast: 'Kim kimdi',
     attack: '{a} → {b} saldırdı',
@@ -142,6 +145,14 @@ export const tr = {
     server: "Oda kurulamadı. Uygulamayı kapatıp yeniden aç.",
   },
   game: {
+    ready: 'Hazırım',
+    ghostChat: 'Hayalet sohbeti',
+    hang: '⚖ Asılsın',
+    spare: '🕊 Affedilsin',
+    accused: '{name} suçlanıyor',
+    defend: 'Savunma sırası sende! 💬 ile yaz.',
+    defending: '{name} kendini savunuyor...',
+    spared: 'Köy {name} kişisini affetti.',
     packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli.',
     noteShort: 'Notlar',
     stayed: 'Evde kalıyorsun.',
@@ -149,6 +160,7 @@ export const tr = {
     tapHouse: "Seçmek için bir eve dokun.",
     day: "{n}. gün",
     phase: {
+      defense: 'Savunma',
       reveal: "Rolün",
       night: "Gece",
       dawn: 'Gece',
@@ -162,7 +174,7 @@ export const tr = {
     role: "Rolün",
     dead: "Öldün. İzleyebilirsin ama yazamazsın.",
     dawnWait: 'Gece sürüyor...',
-    pick: { visit: 'Gideceğin evi seç', attack: 'Saldırılacak evi seç', block: 'Kimi evde tutacaksın?', trap: 'Tuzağı hangi eve kuracaksın?', guard: 'Hangi evi bekleyeceksin?', bomb: 'Bomba koy ya da patlat', vest: 'Yelek giyecek misin?', vote: 'Kimi asalım?', shot: 'Kimi vuracaksın?' },
+    pick: { ready: 'Tartışma', verdict: 'Kararın ne?', visit: 'Gideceğin evi seç', attack: 'Saldırılacak evi seç', block: 'Kimi evde tutacaksın?', trap: 'Tuzağı hangi eve kuracaksın?', guard: 'Hangi evi bekleyeceksin?', bomb: 'Bomba koy ya da patlat', vest: 'Yelek giyecek misin?', vote: 'Kimi asalım?', shot: 'Kimi vuracaksın?' },
     wearVest: 'Yeleği giy',
     detonate: 'Hepsini patlat',
     bombs: 'Bombalı evler ({n}/{need})',

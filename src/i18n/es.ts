@@ -27,6 +27,7 @@ export const es: Dict = {
   },
   slots: { koy: 'Pueblo', vampir: 'Vampiro', tarafsiz: 'Neutral', rastgele: 'Al azar' },
   lobby: {
+    presets: { balanced: 'Reparto equilibrado', surprise: 'Roles sorpresa' },
     rules: 'Reglas',
     addBot: '+ Añadir bot',
     removeBot: '− Quitar bot',
@@ -40,6 +41,7 @@ export const es: Dict = {
   },
   qr: { scan: 'Escanear QR', allow: 'Permitir cámara', need: 'Se necesita permiso de cámara para escanear.', wrong: 'Este no es un QR del juego.', close: 'Cerrar' },
   tips: {
+    defense: 'Escucha al acusado y decide: ahorcar o perdonar. Se le ahorca salvo que más elijan perdonar.',
     title: 'Consejo',
     lobby: 'Tus amigos deben estar en la misma Wi-Fi. También pueden unirse escaneando el QR del anfitrión.',
     reveal: 'No enseñes tu rol. Abajo ves qué haces y cómo ganas.',
@@ -52,6 +54,7 @@ export const es: Dict = {
     dead: 'Ya no puedes votar; observa. Al final se revela todo.',
   },
   story: {
+    spared: 'La aldea perdonó a {b}',
     title: 'Lo que pasó de verdad',
     cast: 'Quién era quién',
     attack: '{a} → atacó a {b}',
@@ -144,6 +147,14 @@ export const es: Dict = {
     server: "No se pudo crear la sala. Reinicia la app.",
   },
   game: {
+    ready: 'Listo',
+    ghostChat: 'Chat de fantasmas',
+    hang: '⚖ Ahorcar',
+    spare: '🕊 Perdonar',
+    accused: '{name} está acusado',
+    defend: '¡Te toca defenderte! Escribe con 💬.',
+    defending: '{name} se defiende...',
+    spared: 'La aldea perdonó a {name}.',
     packHint: 'Tus compañeros vampiros llevan un símbolo sobre sus casas.',
     noteShort: 'Notas',
     stayed: 'Te quedas en casa.',
@@ -151,6 +162,7 @@ export const es: Dict = {
     tapHouse: "Toca una casa para elegir.",
     day: "Día {n}",
     phase: {
+      defense: 'Defensa',
       reveal: "Tu rol",
       night: "Noche",
       dawn: 'Noche',
@@ -164,7 +176,7 @@ export const es: Dict = {
     role: "Tu rol",
     dead: "Has muerto. Puedes mirar, pero no escribir.",
     dawnWait: 'La noche continúa...',
-    pick: { visit: 'Elige una casa para visitar', attack: 'Elige una casa para atacar', block: '¿A quién retendrás en casa?', trap: '¿En qué casa pondrás la trampa?', guard: '¿Qué casa vigilarás?', bomb: 'Pon una bomba o hazlas estallar', vest: '¿Te pones un chaleco?', vote: '¿A quién ahorcamos?', shot: '¿A quién disparas?' },
+    pick: { ready: 'Debate', verdict: '¿Tu veredicto?', visit: 'Elige una casa para visitar', attack: 'Elige una casa para atacar', block: '¿A quién retendrás en casa?', trap: '¿En qué casa pondrás la trampa?', guard: '¿Qué casa vigilarás?', bomb: 'Pon una bomba o hazlas estallar', vest: '¿Te pones un chaleco?', vote: '¿A quién ahorcamos?', shot: '¿A quién disparas?' },
     wearVest: 'Ponerme un chaleco',
     detonate: 'Hacerlas estallar',
     bombs: 'Casas minadas ({n}/{need})',

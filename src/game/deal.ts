@@ -28,6 +28,16 @@ export function validateMix(mix: Mix, players: number): MixError[] {
   return errors;
 }
 
+export type Preset = 'balanced' | 'surprise';
+
+/** Kişi sayısına uygun hazır dağılım. "Sürpriz": vampirler dışındaki herkes kurayla. */
+export function presetMix(players: number, kind: Preset): Mix {
+  const vampir = players >= 10 ? 3 : players >= 7 ? 2 : 1;
+  if (kind === 'surprise') return { koy: 0, vampir, tarafsiz: 0, rastgele: players - vampir };
+  const tarafsiz = players >= 11 ? 2 : players >= 7 ? 1 : 0;
+  return { koy: players - vampir - tarafsiz, vampir, tarafsiz, rastgele: 0 };
+}
+
 // Köyde düz köylü diğerlerinden sık çıksın.
 const WEIGHT: Partial<Record<RoleId, number>> = { koylu: 3, vampir: 2 };
 const TEAM_ODDS: Record<Team, number> = { koy: 0.6, vampir: 0.2, tarafsiz: 0.2 };

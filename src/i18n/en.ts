@@ -27,6 +27,7 @@ export const en: Dict = {
   },
   slots: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral', rastgele: 'Random' },
   lobby: {
+    presets: { balanced: 'Balanced setup', surprise: 'Surprise roles' },
     rules: 'Rules',
     addBot: '+ Add bot',
     removeBot: '− Remove bot',
@@ -40,6 +41,7 @@ export const en: Dict = {
   },
   qr: { scan: 'Scan QR code', allow: 'Allow camera', need: 'Camera permission is needed to scan.', wrong: 'This is not a game QR code.', close: 'Close' },
   tips: {
+    defense: 'Hear the accused, then choose to hang or spare. They hang unless more choose to spare.',
     title: 'Tip',
     lobby: 'Your friends need the same Wi-Fi. They can also join by scanning the host\'s QR code.',
     reveal: 'Do not show anyone your role. Read below what you do and how you win.',
@@ -52,6 +54,7 @@ export const en: Dict = {
     dead: 'You cannot vote any more; watch. Everything is revealed at the end.',
   },
   story: {
+    spared: 'The village spared {b}',
     title: 'What really happened',
     cast: 'Who was who',
     attack: '{a} → attacked {b}',
@@ -144,6 +147,14 @@ export const en: Dict = {
     server: "Could not create the room. Restart the app.",
   },
   game: {
+    ready: 'Ready',
+    ghostChat: 'Ghost chat',
+    hang: '⚖ Hang',
+    spare: '🕊 Spare',
+    accused: '{name} stands accused',
+    defend: 'Your turn to defend yourself! Write with 💬.',
+    defending: '{name} is speaking in defence...',
+    spared: 'The village spared {name}.',
     packHint: 'Your fellow vampires are marked with a symbol above their houses.',
     noteShort: 'Notes',
     stayed: 'You are staying home.',
@@ -151,6 +162,7 @@ export const en: Dict = {
     tapHouse: "Tap a house to choose.",
     day: "Day {n}",
     phase: {
+      defense: 'Defence',
       reveal: "Your role",
       night: "Night",
       dawn: 'Night',
@@ -164,7 +176,7 @@ export const en: Dict = {
     role: "Your role",
     dead: "You are dead. You may watch but not write.",
     dawnWait: 'The night goes on...',
-    pick: { visit: 'Choose a house to visit', attack: 'Choose a house to attack', block: 'Who will you keep at home?', trap: 'Which house will you trap?', guard: 'Which house will you guard?', bomb: 'Plant a bomb or set them off', vest: 'Wear a vest?', vote: 'Who should hang?', shot: 'Who will you shoot?' },
+    pick: { ready: 'Discussion', verdict: 'Your verdict?', visit: 'Choose a house to visit', attack: 'Choose a house to attack', block: 'Who will you keep at home?', trap: 'Which house will you trap?', guard: 'Which house will you guard?', bomb: 'Plant a bomb or set them off', vest: 'Wear a vest?', vote: 'Who should hang?', shot: 'Who will you shoot?' },
     wearVest: 'Wear a vest',
     detonate: 'Set them all off',
     bombs: 'Bombed houses ({n}/{need})',

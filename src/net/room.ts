@@ -1,5 +1,6 @@
 // Kurucu telefondaki oda mantığı. Soketlerden habersizdir, bu yüzden test edilebilir.
-import { dealRoles, SLOTS, validateMix, type Slot } from '../game/deal';
+import { dealRoles, presetMix, SLOTS, validateMix, type Preset, type Slot } from '../game/deal';
+import { MIN_PLAYERS } from '../game/roles';
 import { Game } from '../game/engine';
 import { ROLES } from '../game/roles';
 import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
@@ -130,8 +131,11 @@ export class Room {
         const pack = ROLES[you.role].team === 'vampir'
           ? new Set(players.filter((p) => p.role && ROLES[p.role].team === 'vampir').map((p) => p.id))
           : new Set<string>();
-        const choices = action.targets.filter((t) => !pack.has(t));
-        const target = choices[Math.floor(this.random() * choices.length)] ?? null;
+        // "Hazırım" tek seçeneklidir: kendi kimliği elenmesin.
+        const choices = action.targets.filter((t) => action.kind === 'ready' || !pack.has(t));
+        let target: string | null = choices[Math.floor(this.random() * choices.length)] ?? null;
+        // Savunmada bot çoğunlukla "Asılsın" der; vampir bot ekip arkadaşını affeder.
+        if (action.kind === 'verdict' && this.random() < 0.3) target = null;
         changed = game.act(bot.id, target, phase, day) || changed;
       }
     }
@@ -153,6 +157,14 @@ export class Room {
   setSlot(slot: Slot, count: number): void {
     if (this.game || !SLOTS.includes(slot)) return;
     this.lobby = setSlot(this.lobby, slot, count);
+    this.broadcast();
+  }
+
+  preset(kind: Preset): void {
+    if (this.game) return;
+    const n = this.lobby.players.length;
+    if (n < MIN_PLAYERS) return;
+    this.lobby = { ...this.lobby, mix: presetMix(n, kind) };
     this.broadcast();
   }
 
