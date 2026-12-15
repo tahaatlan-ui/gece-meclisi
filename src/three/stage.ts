@@ -22,6 +22,8 @@ export interface Rig {
   night?: Part[];
   /** Parçaların döndüğü eklem; verilirse `pos` bu eklemin yeridir. */
   pivot?: Vec3;
+  /** Yerdeki yarı saydam gölge lekesi. */
+  blob?: boolean;
 }
 
 export interface Camera {
@@ -122,6 +124,53 @@ function figure(key: string, f: m.Figure, pos: Vec3, rotY: number, pose: Pose = 
 function handAt(pos: Vec3, rotY: number, side: -1 | 1, angle: number, k = 1): Vec3 {
   const x = side * (0.29 + 0.1 * Math.max(0.3, Math.cos(angle))), y = 1.15 - 0.47 * Math.cos(angle), z = -0.47 * Math.sin(angle);
   return [pos[0] + (x * Math.cos(rotY) + z * Math.sin(rotY)) * k, pos[1] + y * k, pos[2] + (z * Math.cos(rotY) - x * Math.sin(rotY)) * k];
+}
+
+/** Yürüyenlerin ayağının altındaki yumuşak gölge: iç içe iki daire. */
+const BLOB: Part[] = [m.cyl(0.46, 0.012, [0, 0, 0], '#000000', 16), m.cyl(0.3, 0.012, [0, 0.014, 0], '#000000', 14)];
+const blob = (key: string, pos: Vec3, visible: boolean, scale = 1): Rig => rig(`blob-${key}`, BLOB, [pos[0], 0.075, pos[2]], { blob: true, visible, scale });
+
+// ---- Köyün canlılığı: kıvılcımlar, ateşböcekleri, kelebekler ----
+
+const ember: Part[] = [m.box([0.07, 0.07, 0.07], [0, 0, 0], '#ffb13a', [0.6, 0.6, 0], true)];
+const tongue: Part[] = [m.cone(0.17, 0.62, [0, 0.3, 0], '#ff7a1e', 5, undefined, true), m.cone(0.1, 0.42, [0, 0.24, 0.06], '#ffd23a', 5, undefined, true)];
+const firefly: Part[] = [m.ball(0.055, [0, 0, 0], '#e6ff7a', 5, true)];
+const wings = (color: string, lift: number): Part[] => [-1, 1].map((k) =>
+  m.quad([[0, 0, 0.03], [k * 0.19, lift, 0.11], [k * 0.15, lift * 0.8, -0.09], [0, 0, -0.04]], color, true));
+const BUTTERFLIES = ['#ffd23a', '#ff6f91', '#8fd0ff', '#ffffff', '#c59bff', '#ff9a3a'].map((c) => [wings(c, 0.14), wings(c, -0.02)]);
+/** Rastgele görünen ama her karede aynı kalan 0..1 sayısı. */
+const seed = (i: number, k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 9631.7; return v - Math.floor(v); };
+
+function life(night: boolean, t: number): Rig[] {
+  const out: Rig[] = [];
+  for (let i = 0; i < 3; i++) {
+    const a = i * 2.094 + 0.5;
+    out.push(rig(`tongue${i}`, tongue, [PLAZA[0] + Math.sin(a) * 0.19, 0.12, PLAZA[2] + Math.cos(a) * 0.19],
+      { rotY: t * 2 + i, scale: 0.8 + Math.sin(t * (11 + i * 3) + i * 2) * 0.22 + Math.sin(t * 23 + i) * 0.08 }));
+  }
+  for (let i = 0; i < 10; i++) {
+    const k = (t * (0.32 + seed(i, 1) * 0.3) + seed(i, 2)) % 1;
+    const a = seed(i, 3) * 6.28 + Math.sin(t * 2 + i) * 0.5;
+    const d = 0.15 + k * (0.3 + seed(i, 4) * 0.55);
+    out.push(rig(`ember${i}`, ember, [PLAZA[0] + Math.sin(a) * d, 0.6 + k * 2.7, PLAZA[2] + Math.cos(a) * d], { rotY: t * 5 + i, scale: 1.2 * (1 - k) }));
+  }
+  const grown = smooth(t / 1.5);
+  for (let i = 0; i < 18; i++) {
+    const u = (seed(i, 5) - 0.5) * 17, v = (seed(i, 6) - 0.5) * 14;
+    const pos = at(u + Math.sin(t * 0.5 + i) * 0.7, v + Math.cos(t * 0.4 + i * 2) * 0.6, 0.55 + seed(i, 7) * 1.2 + Math.sin(t * 1.3 + i) * 0.25);
+    // Yanıp söner.
+    out.push(rig(`fly${i}`, firefly, pos, { visible: night, scale: grown * Math.max(0, Math.sin(t * (1.1 + seed(i, 8)) + i * 3)) * 1.3 }));
+  }
+  BUTTERFLIES.forEach(([up, down], i) => {
+    const [u, v] = [[-4.5, 3.2], [4.5, 2.8], [-1.6, -7.4], [1.5, -7.8], [6.6, -1.4], [-7, -1.2]][i];
+    const where = (s: number): Vec3 => at(u + Math.sin(s * 0.9 + i) * 1.1 + Math.sin(s * 2.3) * 0.3, v + Math.cos(s * 0.7 + i * 2) * 0.9,
+      0.75 + Math.sin(s * 2.1 + i) * 0.3);
+    const pos = where(t), next = where(t + 0.1);
+    const open = Math.sin(t * 15 + i * 2) > 0;
+    const rotY = Math.atan2(next[0] - pos[0], next[2] - pos[2]);
+    out.push(rig(`flutterA${i}`, up, pos, { rotY, visible: !night && open }), rig(`flutterB${i}`, down, pos, { rotY, visible: !night && !open }));
+  });
+  return out;
 }
 
 // ---- Köy ----
@@ -474,6 +523,7 @@ const PUFF = { dark: puff('#8b7478'), light: puff('#d9cbc4') };
 export function villageFrame(input: VillageInput, t: number): Frame {
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
   const labels: Frame['labels'] = [];
+  rigs.push(...life(input.night, t));
 
   // Meclis bacalarından yükselen duman
   [-1.5, 1.5].forEach((x, c) => {
@@ -507,7 +557,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
-    rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), pos, rotY, pose, { visible }));
+    rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), pos, rotY, pose, { visible }), blob(`player-${pl.id}`, pos, visible));
     rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
     rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
     rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
@@ -526,9 +576,10 @@ export function wardrobeFrame(input: VillageInput, look: CharacterId, t: number)
   const frame = villageFrame(input, t);
   // Ateşin önünde, kameraya dönük durur; köydeki küçük figürler ve işaretler gizlenir.
   const spot: Vec3 = [PLAZA[0] + 2.5, 0, PLAZA[2] + 1.15];
-  const rigs = frame.rigs.map((r) => (/^(player|me|mark)-|^myhome$/.test(r.key) ? { ...r, visible: false } : r));
+  const rigs = frame.rigs.map((r) => (/^(player|me|mark|blob)-|^myhome$/.test(r.key) ? { ...r, visible: false } : r));
   // Gece de renkler olduğu gibi görünsün.
   rigs.push(rig('wardrobe', m.character(look), spot, { rotY: Math.PI / 4 + Math.sin(t * 0.7) * 0.7, night: m.lit(look) }));
+  rigs.push(blob('wardrobe', spot, true));
   return { ...frame, rigs, labels: [], camera: { target: [spot[0], 1.1, spot[2]], width: 3.4, height: 3, center: 0, yaw: Math.PI / 4, pitch: 0.42 } };
 }
 
@@ -553,12 +604,12 @@ const MENU_PLAYERS = DEFAULT_LOOKS.slice(0, 10).map((character) => ({ id: charac
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
 export function menuFrame(t: number): Frame {
   const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, selected: null }, t);
-  const rigs = frame.rigs.filter((r) => !r.key.startsWith('player-'));
+  const rigs = frame.rigs.filter((r) => !/^(blob-)?player-/.test(r.key));
   MENU_PLAYERS.forEach((p, i) => {
     const a = (i / MENU_PLAYERS.length) * Math.PI * 2 + t * 0.14;
     const pos: Vec3 = [PLAZA[0] + Math.sin(a) * 2.35, bob(t * 4 + i, 0.7), PLAZA[2] + Math.cos(a) * 2.35];
     // Yürüdüğü yöne bakar.
-    rigs.push(...figure(`player-${p.id}`, m.figure(p.character), pos, a + Math.PI / 2, stride(t * 4 + i, 0.6)));
+    rigs.push(...figure(`player-${p.id}`, m.figure(p.character), pos, a + Math.PI / 2, stride(t * 4 + i, 0.6)), blob(`player-${p.id}`, pos, true));
   });
   const breathe = Math.sin(t * 0.09);
   const camera = { ...frame.camera, width: 25.6 + breathe * 1.1, height: 16.4 + breathe * 0.7, target: [Math.sin(t * 0.05) * 0.6, 0, 0] as Vec3 };
@@ -1099,6 +1150,7 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     }
     const pos: Vec3 = [p.pos[0] + shake, moving ? bob(t * 10) : -low, p.pos[2]];
     redraw(`player-${input.you}`, figure(`player-${input.you}`, m.figure(input.players.find((x) => x.id === input.you)!.character), pos, rotY, pose, { visible }));
+    patch(`blob-player-${input.you}`, { pos: [pos[0], 0.075, pos[2]], visible });
     patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible: visible && !doing });
     focus = pos;
 
@@ -1219,7 +1271,8 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
       : s.does === 'walk' ? { legL: 0, legR: 0, armL: 0, armR: -1.45 + Math.sin(t * 14) * 0.35 }
       : { legL: 0, legR: 0, armL: -2.2, armR: -2.2 + Math.sin(t * 12) * 0.3 };
     rigs.push(...figure(`ghost${i}`, m.shadowFigure(), [p[0] + shake, moving ? bob(t * 10 + j) : 0, p[2]],
-      Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }));
+      Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }),
+    blob(`ghost${i}`, p, lt >= 0 && lt < walk * 2 + act));
     if (s.does === 'attack') {
       for (let b = 0; b < 5; b++) {
         const a = t * 6 + b * 1.256;

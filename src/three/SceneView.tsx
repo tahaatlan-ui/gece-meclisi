@@ -102,7 +102,7 @@ function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: b
   }, [rig.parts]);
   return (
     <group ref={(g: Group | null) => register(rig.key, g)} visible={false}>
-      <mesh geometry={geometry} material={solidMaterial} frustumCulled={false} />
+      <mesh geometry={geometry} material={rig.blob ? shadowMaterial : solidMaterial} renderOrder={rig.blob ? 1 : 0} frustumCulled={false} />
     </group>
   );
 }
