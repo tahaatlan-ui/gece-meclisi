@@ -15,16 +15,22 @@ export function Screen({ children }: { children: ReactNode }) {
   );
 }
 
-/** İçerik ekrana sığıyorsa hiç oynamaz; yalnızca gerçekten taşarsa kaydırılır. */
+/**
+ * İçerik ekrana sığıyorsa hiç oynamaz. Biraz taşıyorsa her telefonda aynı görünsün diye
+ * küçülüp sığdırılır; ancak çok uzunsa (rehber gibi) kaydırılır.
+ */
+const MIN_FIT = 0.72;
 export function FitScroll({ children, contentStyle }: { children: ReactNode; contentStyle?: StyleProp<ViewStyle> }) {
   const [view, setView] = useState(0);
   const [content, setContent] = useState(0);
+  const ratio = content > view + 1 && view > 0 ? view / content : 1;
+  const shrink = ratio >= MIN_FIT && ratio < 1;
   return (
-    <ScrollView style={styles.fill} contentContainerStyle={contentStyle} keyboardShouldPersistTaps="handled"
-      scrollEnabled={content > view + 1} bounces={false} overScrollMode="never"
+    <ScrollView style={styles.fill} contentContainerStyle={{ flexGrow: 1 }} keyboardShouldPersistTaps="handled"
+      scrollEnabled={ratio < MIN_FIT} bounces={false} overScrollMode="never"
       onLayout={(e: { nativeEvent: { layout: { height: number } } }) => setView(e.nativeEvent.layout.height)}
       onContentSizeChange={(_: number, h: number) => setContent(h)}>
-      {children}
+      <View style={[{ flexGrow: 1 }, contentStyle, shrink && { transform: [{ scale: ratio }], transformOrigin: 'top' }]}>{children}</View>
     </ScrollView>
   );
 }
