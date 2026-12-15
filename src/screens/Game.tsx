@@ -1,19 +1,22 @@
-import { useEffect, useState } from 'react';
-import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
+import { useEffect, useRef, useState } from 'react';
+import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import { play } from '../audio/sounds';
 import type { SoundId } from '../audio/types';
 import { useI18n } from '../i18n';
-import { BOMBS_NEEDED, CHAT_LIMIT, type Clue } from '../game/engine';
+import { BOMBS_NEEDED, type Clue } from '../game/engine';
 import { ROLES } from '../game/roles';
 import { useSettings } from '../store/settings';
 import { Credits } from '../ui/Credits';
 import { HangCard } from '../ui/HangCard';
 import { HouseLabels } from '../ui/HouseLabels';
 import type { RoomStore } from '../store/useRoom';
-import { Button, Card, Field, Label, Row, Title } from '../ui/components';
-import { Notebook } from '../ui/Notebook';
-import { useTheme } from '../ui/theme';
+import { Button, Label, Press } from '../ui/components';
+import { ChatPanel } from '../ui/ChatPanel';
+import { NotePaper, NoteTab } from '../ui/NotePaper';
+import { RoleCard } from '../ui/RoleCard';
+import { ROLE_ICONS } from '../ui/roleIcons';
+import { SERIF, useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
 import { useStage } from '../three/SceneStage';
 import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, TRAPDOOR_AT, villageFrame } from '../three/stage';
@@ -22,7 +25,6 @@ export function Game({ room }: { room: RoomStore }) {
   const { t } = useI18n();
   const g = room.game!;
   const [seconds, setSeconds] = useState(0);
-  const [draft, setDraft] = useState('');
   const [note, setNote] = useState(g.myNote);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { settings } = useSettings();
@@ -30,11 +32,14 @@ export function Game({ room }: { room: RoomStore }) {
   const [seenHang, setSeenHang] = useState(0);
   const [credits, setCredits] = useState(false);
   const [replay, setReplay] = useState(0);
-  const [open, setOpen] = useState(true);
+  const [sheet, setSheet] = useState<'role' | 'note' | null>(null);
+  const [chatOpen, setChatOpen] = useState(false);
+  const [readChat, setReadChat] = useState(0);
   const theme = useTheme();
-  const { isDark } = theme;
   useKeepAwake();
-  const panelWidth = Math.min(380, Math.round(useWindowDimensions().width * 0.38));
+  const screen = useWindowDimensions();
+  const chatWidth = Math.min(340, Math.round(screen.width * 0.34));
+  const column = Math.min(220, Math.max(160, Math.round(screen.width * 0.2)));
 
   useEffect(() => {
     const update = () => setSeconds(Math.max(0, Math.ceil((room.endsAt - Date.now()) / 1000)));
@@ -79,11 +84,9 @@ export function Game({ room }: { room: RoomStore }) {
     players: g.players, you: g.you.id, night: nightTime,
     walkTo, selected: g.action?.chosen ?? null,
   }, time);
-  const scene = hanged
-    ? (time: number) => gallowsFrame(player(hanged).character, false, time)
-    : cutscene
-    ? (time: number) => cutsceneFrame(events, player(g.you.id).character, true, time)
-    : village;
+  const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
+  const window_ = (time: number) => cutsceneFrame(events.length ? events : ['died'], player(g.you.id).character, true, time);
+  const scene = hanged ? gallows(hanged) : cutscene ? window_ : village;
 
   const clip = hanged ? `hang-${g.day}-${replay}`
     : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${nightTime}-${walkTo}`;
@@ -124,6 +127,12 @@ export function Game({ room }: { room: RoomStore }) {
     return () => clearTimeout(timer);
   }, [hanged]);
 
+  // Tartışma başlayınca sohbet kendiliğinden açılır, aşama değişince kapanır.
+  useEffect(() => setChatOpen(g.phase === 'day'), [g.phase]);
+  /** Bu gece öğrenilenleri sabah göstermek için. */
+  const known = useRef(g.seen.length);
+  if (g.phase === 'night') known.current = g.seen.length;
+
   const tip = !g.you.alive ? t.tips.dead
     : g.phase === 'reveal' ? t.tips.reveal
     : g.phase === 'night' ? (g.you.locked ? t.tips.nightLocked : isVampire ? t.tips.nightVampire : t.tips.night)
@@ -132,15 +141,19 @@ export function Game({ room }: { room: RoomStore }) {
     : g.phase === 'vote' ? t.tips.vote
     : null;
 
-  // Panel açıkken köy kalan alana sığar; isim levhaları aynı hesaba göre yerleşir.
-  const inset = open ? panelWidth : 0;
+  // Arkadaki sahne önceden hazırlansın ki geçişlerde takılma olmasın.
+  const next = g.phase === 'vote' ? gallows(g.you.id)
+    : g.phase === 'night' ? window_
+    : (hanged && hangShown) || cutscene ? village
+    : undefined;
+
+  // Sohbet açıkken köy kalan alana sığar; isim levhaları aynı hesaba göre yerleşir.
+  const inset = chatOpen ? chatWidth : 0;
   const nightAmount = hanged ? 0 : cutscene || nightTime ? 1 : 0;
-  useStage({ frame: scene, clip, night: nightAmount, inset });
+  useStage({ frame: scene, clip, night: nightAmount, inset, next });
   const inVillage = !hanged && !cutscene;
 
-  // Gece seçimi köyde yapılır; yandaki listede yalnızca oylama ve atış vardır.
-  const atNight = g.phase === 'night' && !!g.action;
-  const special = atNight && (g.action!.kind === 'vest' || g.action!.kind === 'bomb') && g.action!.targets.includes(g.you.id);
+  const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
   const pick = (id: string) => {
     if (!g.action) return;
     // Kendi evine dokunmak yelek giymek ya da bomba patlatmak sayılmasın; bunların düğmesi var.
@@ -149,171 +162,135 @@ export function Game({ room }: { room: RoomStore }) {
   };
   const tappable = g.action ? (g.phase === 'night' ? [...g.action.targets, g.you.id] : g.action.targets) : [];
 
-  const send = () => {
-    if (!draft.trim()) return;
-    room.session.current?.send({ t: 'chat', text: draft });
-    setDraft('');
-  };
+  const tally: Record<string, number> = {};
+  for (const target of Object.values(g.votes ?? {})) if (target) tally[target] = (tally[target] ?? 0) + 1;
+  const names = Object.fromEntries(g.players.map((p) => [p.id, {
+    name: p.online ? p.name : `${p.name} ⚠`, mine: p.id === g.you.id, dead: !p.alive, votes: tally[p.id],
+    icon: p.role && p.id !== g.you.id ? ROLE_ICONS[p.role] : undefined,
+  }]));
+
+  // Kimin kime oy verdiği; geceleri vampirlerin seçimleri.
+  const picks = g.phase === 'night' || g.phase === 'vote' || g.phase === 'result'
+    ? Object.entries((g.phase === 'night' ? g.packPicks : g.votes) ?? {}).flatMap(([id, target]) => {
+        if (!target && g.phase === 'night') return [];
+        const block = g.phase === 'night' && player(id).role === 'engelleyici' ? '🔒 ' : '';
+        return [`${name(id)} → ${block}${target ? name(target) : t.game.skip}`];
+      })
+    : [];
+
+  const notices: string[] = [];
+  if (g.phase === 'dawn' && !cutscene) notices.push(t.game.dawnWait);
+  if (announcing) {
+    if (g.deaths.length === 0) notices.push(g.phase === 'result' && g.votes ? t.game.noHang : t.game.nobody);
+    for (const id of g.deaths) {
+      const role = player(id).role;
+      notices.push(`${fill(g.phase === 'result' && g.votes ? t.game.hanged : t.game.died, name(id))}${role ? ` (${t.roles[role].name})` : ''}`);
+    }
+    for (const e of g.events) notices.push(t.events[e.kind]);
+  }
+  if (g.phase === 'morning') notices.push(...g.seen.slice(known.current).map(clue));
+  if (g.phase === 'hunter' && !g.action) notices.push(t.game.hunterWait);
+  if (g.phase === 'over' && g.winner) notices.push(t.game.win[g.winner]);
+  if (g.phase === 'night' && g.you.locked) notices.push(t.game.locked);
+
+  const roleLines = [
+    ...(!g.you.alive ? [t.game.dead] : []),
+    ...(isVampire ? [t.game.packHint] : []),
+    ...g.seen.map(clue),
+    ...(g.you.vests !== null ? [t.game.vests.replace('{n}', String(g.you.vests))] : []),
+    ...(g.bombs ? [`${t.game.bombs.replace('{n}', String(g.bombs.length)).replace('{need}', String(BOMBS_NEEDED))}${g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}`] : []),
+  ];
+
+  const channel = g.phase === 'night' ? 'vampire' : 'village';
+  const messages = g.chat.filter((m) => m.channel === channel).slice(-30)
+    .map((m) => ({ id: m.id, name: name(m.from), text: m.text, mine: m.from === g.you.id }));
+  const last = messages.length ? messages[messages.length - 1].id : 0;
+  if (chatOpen && last > readChat) setReadChat(last);
+  const hasChat = g.canChat || messages.length > 0;
 
   return (
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {inVillage && (
-        <HouseLabels frame={village(0)} size={size} inset={inset}
-          names={Object.fromEntries(g.players.map((p) => [p.id, { name: p.name, mine: p.id === g.you.id, dead: !p.alive }]))}
+        <HouseLabels frame={village(0)} size={size} inset={inset} names={names}
           targets={tappable} chosen={g.action?.chosen} onPick={g.action ? pick : undefined} />
       )}
 
-      <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]} pointerEvents="none">
-        <Title>{t.game.phase[g.phase]}</Title>
-        <Label muted>
+      <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]}>
+        <Text style={[styles.phase, { color: theme.accent }]}>{t.game.phase[g.phase]}</Text>
+        <Label muted center>
           {g.day > 0 ? t.game.day.replace('{n}', String(g.day)) : ''}
           {g.phase !== 'over' ? `  ⏳ ${seconds}` : ''}
         </Label>
+        <Press label={t.roles[g.you.role].name} onPress={() => setSheet('role')} style={styles.badge}>
+          <Image source={ROLE_ICONS[g.you.role]} style={[styles.emblem, !g.you.alive && styles.faded]} />
+          <Text style={[styles.role, { color: theme.gold }]}>{g.you.alive ? '' : '✝ '}{t.roles[g.you.role].name}</Text>
+        </Press>
       </View>
 
-      {atNight && inVillage && (
-        <View style={[styles.actionBar, { right: inset + 50 }]} pointerEvents="box-none">
-          <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
-            <Label bold center>{pickTitle}</Label>
-            <Label muted center>
-              {!g.action!.done ? t.game.tapHouse
-                : g.action!.chosen === null ? t.game.stayed
-                : g.action!.chosen === g.you.id ? optionLabel(g.you.id)
-                : `✓ ${name(g.action!.chosen)}`}
-            </Label>
-            <Row>
-              {special && <Button small label={optionLabel(g.you.id)} selected={g.action!.chosen === g.you.id} onPress={() => choose(g.you.id)} />}
-              <Button small label={t.game.stay} selected={g.action!.done && g.action!.chosen === null} onPress={() => choose(null)} />
-            </Row>
-            {g.packPicks && Object.entries(g.packPicks).map(([id, target]) =>
-              target && <Label key={id} muted>{name(id)} → {player(id).role === 'engelleyici' ? '🔒 ' : ''}{name(target)}</Label>)}
+      {g.phase !== 'over' && (
+        <View style={styles.note}>
+          <NoteTab written={note.length > 0} onPress={() => setSheet('note')} />
+        </View>
+      )}
+
+      <View style={[styles.column, { width: column, right: inset + 8 }]} pointerEvents="box-none">
+        <View style={styles.stack} pointerEvents="none">
+          {!cutscene && !hanged && notices.map((text, i) => (
+            <Text key={i} style={[styles.notice, { backgroundColor: theme.bg, borderColor: theme.gold, color: theme.text }]}>{text}</Text>
+          ))}
+          {settings.tips && tip && inVillage && !chatOpen && (
+            <Text style={[styles.tip, { backgroundColor: theme.card, color: theme.muted }]}>💡 {tip}</Text>
+          )}
+        </View>
+
+        <View style={styles.stack} pointerEvents="box-none">
+          {inVillage && g.action && (
+            <View style={[styles.action, { backgroundColor: theme.bg, borderColor: theme.gold }]}>
+              <Label bold center>{pickTitle}</Label>
+              <Label muted center>
+                {!g.action.done ? t.game.tapHouse
+                  : g.action.chosen === null ? (g.phase === 'night' ? t.game.stayed : t.game.confirmed)
+                  : g.action.chosen === g.you.id ? optionLabel(g.you.id)
+                  : `✓ ${name(g.action.chosen)}`}
+              </Label>
+              {special && <Button small label={optionLabel(g.you.id)} selected={g.action.chosen === g.you.id} onPress={() => choose(g.you.id)} />}
+              <Button small label={g.phase === 'night' ? t.game.stay : t.game.skip}
+                selected={g.action.done && g.action.chosen === null} onPress={() => choose(null)} />
+            </View>
+          )}
+          {inVillage && picks.length > 0 && (
+            <View style={[styles.picks, { backgroundColor: theme.card }]} pointerEvents="none">
+              {picks.map((line) => <Text key={line} style={[styles.pick, { color: theme.muted }]}>{line}</Text>)}
+            </View>
+          )}
+          <View style={styles.buttons} pointerEvents="box-none">
+            {cutscene && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
+            {hasChat && !chatOpen && g.phase !== 'over' && (
+              <Button small label={`💬${last > readChat ? ' ●' : ''}`} onPress={() => setChatOpen(true)} />
+            )}
           </View>
         </View>
+      </View>
+
+      {chatOpen && hasChat && (
+        <ChatPanel width={chatWidth} title={g.phase === 'night' ? t.game.vampireChat : t.game.chat} messages={messages}
+          onSend={g.canChat ? (text) => room.session.current?.send({ t: 'chat', text }) : undefined}
+          onClose={() => setChatOpen(false)} />
       )}
 
-      <KeyboardAvoidingView style={styles.side} pointerEvents="box-none"
-        behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
-        <View style={styles.buttons} pointerEvents="box-none">
-          {cutscene && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
-          <Button small label={open ? '▶' : '◀'} onPress={() => setOpen(!open)} />
-        </View>
-        {open && (
-          <ScrollView style={[styles.panel, { width: panelWidth, backgroundColor: theme.bg }]} contentContainerStyle={styles.content}
-            keyboardShouldPersistTaps="handled">
-      {settings.tips && tip && <Label muted>💡 {tip}</Label>}
-
-      <Card>
-        <Label bold>{t.game.role}: {t.roles[g.you.role].name}</Label>
-        <Label>{t.roles[g.you.role].desc}</Label>
-        <Label muted>{t.goals[ROLES[g.you.role].goal]}</Label>
-        {!g.you.alive && <Label bold>{t.game.dead}</Label>}
-        {g.seen.map((c, i) => <Label key={i}>{clue(c)}</Label>)}
-        {g.you.locked && <Label bold>{t.game.locked}</Label>}
-        {g.you.vests !== null && <Label>{t.game.vests.replace('{n}', String(g.you.vests))}</Label>}
-        {g.bombs && (
-          <Label>{t.game.bombs.replace('{n}', String(g.bombs.length)).replace('{need}', String(BOMBS_NEEDED))}
-            {g.bombs.length ? `: ${g.bombs.map(name).join(', ')}` : ''}</Label>
-        )}
-      </Card>
-
-      {g.phase === 'dawn' && !cutscene && <Label muted>{t.game.dawnWait}</Label>}
-
-      {g.events.length > 0 && (
-        <Card>
-          <Label bold>{t.nightTitle}</Label>
-          {g.events.map((e) => <Label key={e.kind}>{t.events[e.kind]}</Label>)}
-        </Card>
-      )}
-
-      {announcing && (
-        <Card>
-          {g.deaths.length === 0 && <Label>{g.phase === 'result' && g.votes ? t.game.noHang : t.game.nobody}</Label>}
-          {g.deaths.map((id) => {
-            const role = player(id).role;
-            const text = g.phase === 'result' && g.votes ? t.game.hanged : t.game.died;
-            return (
-              <Label key={id} bold>
-                {fill(text, name(id))}{role ? ` (${t.roles[role].name})` : ''}
-              </Label>
-            );
-          })}
-        </Card>
-      )}
-
-      {g.phase === 'hunter' && !g.action && <Label>{t.game.hunterWait}</Label>}
-
-      {g.phase === 'over' && g.winner && (
-        <Card>
-          <Label bold>{t.game.win[g.winner]}</Label>
-          {g.winnerIds.length > 0 && <Label>{t.game.winners}: {g.winnerIds.map(name).join(', ')}</Label>}
-        </Card>
-      )}
-
-      {g.action && !atNight && (
-        <Card>
-          <Label bold>{pickTitle}</Label>
-          {g.action.targets.map((id) => (
-            <Button key={id} label={optionLabel(id)}
-              selected={g.action!.chosen === id} onPress={() => choose(id)} />
-          ))}
-          <Button label={g.phase === 'night' ? t.game.stay : t.game.skip}
-            selected={g.action.done && g.action.chosen === null} onPress={() => choose(null)} />
-          {g.action.done && <Label muted>{t.game.confirmed}</Label>}
-          {g.packPicks && Object.entries(g.packPicks).map(([id, target]) =>
-            target && <Label key={id} muted>{name(id)} → {player(id).role === 'engelleyici' ? '🔒 ' : ''}{name(target)}</Label>)}
-        </Card>
-      )}
-
-      <Card>
-        {g.players.map((p) => (
-          <Label key={p.id} muted={!p.alive}>
-            {p.alive ? '●' : '✝'} {p.name} · {t.characters[p.character]}
-            {p.role ? ` · ${t.roles[p.role].name}` : ''}
-            {g.votes && p.id in g.votes ? ` → ${g.votes[p.id] ? name(g.votes[p.id]!) : t.game.skip}` : ''}
-            {p.online ? '' : ` (${t.game.offline})`}
-          </Label>
-        ))}
-      </Card>
-
-      {(g.chat.length > 0 || g.canChat) && (
-        <Card>
-          <Label bold>{g.phase === 'night' ? t.game.vampireChat : t.game.chat}</Label>
-          {g.chat.filter((m) => (m.channel === 'vampire') === (g.phase === 'night')).slice(-30).map((m) => (
-            <Label key={m.id}>{name(m.from)}: {m.text}</Label>
-          ))}
-          {g.canChat && (
-            <Row>
-              <Field value={draft} onChangeText={setDraft} placeholder={t.game.message}
-                maxLength={CHAT_LIMIT} onSubmitEditing={send} />
-              <Button small label={t.game.send} onPress={send} />
-            </Row>
-          )}
-        </Card>
-      )}
-
-      {g.notes.length > 0 && (
-        <Card>
-          <Label bold>{t.game.notes}</Label>
-          {g.notes.map((n) => <Label key={n.player}>{name(n.player)}: {n.text}</Label>)}
-        </Card>
-      )}
-
-      {g.phase !== 'over' && (
-        <Notebook value={note} alive={g.you.alive}
+      {sheet === 'note' && g.phase !== 'over' && (
+        <NotePaper value={note} alive={g.you.alive} onClose={() => setSheet(null)}
+          others={g.notes.map((n) => ({ name: name(n.player), text: n.text }))}
           onChange={(text) => {
             setNote(text);
             room.session.current?.send({ t: 'note', text });
           }} />
       )}
-
-      {g.phase === 'over' && room.isHost && (
-        <Button label={t.game.again} onPress={() => room.host.current?.backToLobby()} />
+      {sheet === 'role' && (
+        <RoleCard role={g.you.role} goal={t.goals[ROLES[g.you.role].goal]} lines={roleLines}
+          onClose={() => setSheet(null)} onLeave={() => room.leave()} />
       )}
-      <Button small label={t.ui.leave} onPress={() => room.leave()} />
-          </ScrollView>
-        )}
-      </KeyboardAvoidingView>
 
       {hanged && hangShown && seenHang !== g.day && <HangCard game={g} player={hanged} onClose={() => setSeenHang(g.day)} />}
       {credits && (
@@ -326,11 +303,19 @@ export function Game({ room }: { room: RoomStore }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  hud: { position: 'absolute', top: 12, left: 44, borderWidth: 1, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8 },
-  side: { position: 'absolute', left: 0, right: 0, top: 0, bottom: 0, flexDirection: 'row', justifyContent: 'flex-end' },
-  buttons: { justifyContent: 'flex-end', alignItems: 'flex-end', gap: 8, padding: 10 },
-  panel: { flexGrow: 0, borderTopLeftRadius: 18, borderBottomLeftRadius: 18 },
-  actionBar: { position: 'absolute', left: 0, bottom: 8, alignItems: 'center' },
-  action: { borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 6, gap: 3, alignItems: 'center', opacity: 0.95 },
-  content: { padding: 12, paddingRight: 36, gap: 10, paddingBottom: 24 },
+  hud: { position: 'absolute', top: 8, left: 30, width: 124, borderWidth: 1, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 8, alignItems: 'center' },
+  phase: { fontSize: 21, fontWeight: '800', fontFamily: SERIF, textAlign: 'center' },
+  badge: { alignItems: 'center', gap: 2, marginTop: 6 },
+  emblem: { width: 58, height: 58 },
+  faded: { opacity: 0.45 },
+  role: { fontSize: 13, fontWeight: '800', fontFamily: SERIF, textAlign: 'center' },
+  note: { position: 'absolute', left: 40, bottom: 14 },
+  column: { position: 'absolute', top: 8, bottom: 8, justifyContent: 'space-between' },
+  stack: { gap: 6 },
+  notice: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 6, fontWeight: '700', fontSize: 13, textAlign: 'center', overflow: 'hidden' },
+  tip: { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11.5, opacity: 0.92, overflow: 'hidden' },
+  action: { borderWidth: 1.5, borderRadius: 14, padding: 8, gap: 5, alignItems: 'stretch', opacity: 0.96 },
+  picks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, borderRadius: 10, padding: 6, opacity: 0.92 },
+  pick: { fontSize: 10.5 },
+  buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
 });

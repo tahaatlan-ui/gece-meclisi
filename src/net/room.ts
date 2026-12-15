@@ -1,6 +1,7 @@
 // Kurucu telefondaki oda mantığı. Soketlerden habersizdir, bu yüzden test edilebilir.
 import { dealRoles, SLOTS, validateMix, type Slot } from '../game/deal';
 import { Game } from '../game/engine';
+import { ROLES } from '../game/roles';
 import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
 import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
 
@@ -114,14 +115,19 @@ export class Room {
     let changed = false;
     for (const bot of this.lobby.players) {
       if (!bot.bot) continue;
-      const { phase, day, action } = game.viewFor(bot.id);
+      const { phase, day, action, you, players } = game.viewFor(bot.id);
       if (!action || action.done) continue;
       const key = `${phase}${day}`;
       const plan = this.botPlans.get(bot.id);
       if (plan?.key !== key) {
         this.botPlans.set(bot.id, { key, due: this.now() + 1500 + this.random() * 4000 });
       } else if (this.now() >= plan.due) {
-        const target = action.targets[Math.floor(this.random() * action.targets.length)] ?? null;
+        // Vampir bot, oylamada kendi ekibine oy vermez.
+        const pack = ROLES[you.role].team === 'vampir'
+          ? new Set(players.filter((p) => p.role && ROLES[p.role].team === 'vampir').map((p) => p.id))
+          : new Set<string>();
+        const choices = action.targets.filter((t) => !pack.has(t));
+        const target = choices[Math.floor(this.random() * choices.length)] ?? null;
         changed = game.act(bot.id, target, phase, day) || changed;
       }
     }

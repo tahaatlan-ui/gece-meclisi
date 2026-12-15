@@ -144,6 +144,8 @@ export const es: Dict = {
     server: "No se pudo crear la sala. Reinicia la app.",
   },
   game: {
+    packHint: 'Tus compañeros vampiros llevan un símbolo sobre sus casas.',
+    noteShort: 'Notas',
     stayed: 'Te quedas en casa.',
     replay: "▶ Ver otra vez",
     tapHouse: "Toca una casa para elegir.",

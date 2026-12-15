@@ -71,7 +71,7 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
         <Text style={styles.head}>{t.story.cast}</Text>
         {game.players.map((p) => (
           <Text key={p.id} style={styles.line}>
-            {p.alive ? '' : '✝ '}{p.name} · {t.characters[p.character]} · {p.role ? t.roles[p.role].name : ''}
+            {p.alive ? '' : '✝ '}{p.name} · {p.role ? t.roles[p.role].name : ''}
           </Text>
         ))}
 

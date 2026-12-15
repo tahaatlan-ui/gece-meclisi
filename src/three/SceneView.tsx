@@ -2,7 +2,7 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { BufferGeometry, Color, type Group, type OrthographicCamera } from 'three';
-import { bake, halos } from './mesh';
+import { bake, halos, type Light } from './mesh';
 import {
   bakeLayer, DUSK, haloMaterial, SHADOW, shadowMaterial, SKY, solidMaterial, toGeometry, uniforms, WHITE, type Baked,
 } from './materials';
@@ -15,41 +15,62 @@ const TRANSITION = 5;
 let nightNow = -1;
 const baked = new Map<string, Baked>();
 
-/**
- * Sahneyi parça parça hazırlar; her parça bir kez hazırlanıp saklanır. Hazırlanırken ekran donmasın
- * diye parçalar arasında nefes alınır, yenisi bitene kadar eski görüntü kalır.
- */
-function useLayers(frame: Frame): Baked[] {
+/** Bir sahnenin hazırlanacak parçaları. */
+function plan(frame: Frame) {
   const { scenery, night } = frame;
   const layers = scenery.layers ?? [{ key: scenery.key, rigs: scenery.rigs }];
-  const nightLayers = night ? night.layers ?? [{ key: night.key, rigs: night.rigs }] : null;
+  const dark = night ? night.layers ?? [{ key: night.key, rigs: night.rigs }] : null;
   const keys = layers.map((l) => (night ? `dual:${l.key}` : l.key));
-  const ready = () => (keys.every((k) => baked.has(k)) ? keys.map((k) => baked.get(k)!) : null);
-  const [shown, setShown] = useState<Baked[]>(() => ready() ?? []);
+  const lit = (look: Frame['scenery']['look'], extra?: Light[]) =>
+    (extra ? { ...look, lights: [...(look.lights ?? []), ...extra] } : look);
+  const make = (i: number) => bakeLayer(layers[i].rigs, lit(scenery.look, layers[i].lights),
+    night && { rigs: dark![i].rigs, look: lit(night.look, dark![i].lights) });
+  return { keys, make };
+}
+
+/**
+ * Eksik parçaları aralarda nefes alarak hazırlar; bitince haber verir. `keep`: atılmaması gerekenler.
+ */
+function prepare(frame: Frame, keep: string[], done: () => void): () => void {
+  const { keys, make } = plan(frame);
+  let timer: ReturnType<typeof setTimeout>;
+  const step = () => {
+    const i = keys.findIndex((k) => !baked.has(k));
+    if (i < 0) return done();
+    baked.set(keys[i], make(i));
+    // En eskiler atılır.
+    for (const [k, b] of baked) {
+      if (baked.size <= 90) break;
+      if (keys.includes(k) || keep.includes(k)) continue;
+      baked.delete(k);
+      b.solid.dispose();
+      b.shade?.dispose();
+    }
+    timer = setTimeout(step, 0);
+  };
+  timer = setTimeout(step, 0);
+  return () => clearTimeout(timer);
+}
+
+/**
+ * Ekranda gösterilen sahne. Yeni sahnenin bütün parçaları hazır olana kadar eskisi olduğu gibi
+ * kalır; yarısı eski yarısı yeni bir görüntü hiç çıkmaz. `next` hazırsa arkada önceden kurulur.
+ */
+function useScene(props: SceneProps) {
+  const [, setVersion] = useState(0);
+  const { keys } = plan(props.frame(0));
+  const ready = keys.every((k) => baked.has(k));
+  const shown = useRef<{ props: SceneProps; keys: string[] } | null>(null);
+  if (ready) shown.current = { props, keys };
+
   const signature = keys.join('|');
+  useEffect(() => (ready ? undefined : prepare(props.frame(0), shown.current?.keys ?? [], () => setVersion((v) => v + 1))),
+    [signature, ready]);
 
-  useEffect(() => {
-    let timer: ReturnType<typeof setTimeout>;
-    const step = () => {
-      const i = keys.findIndex((k) => !baked.has(k));
-      if (i < 0) return setShown(ready()!);
-      baked.set(keys[i], bakeLayer(layers[i].rigs, scenery.look, night && { rigs: nightLayers![i].rigs, look: night.look }));
-      // En eskiler atılır.
-      for (const [k, b] of baked) {
-        if (baked.size <= 60) break;
-        if (keys.includes(k)) continue;
-        baked.delete(k);
-        b.solid.dispose();
-        b.shade?.dispose();
-      }
-      timer = setTimeout(step, 0);
-    };
-    if (ready()) setShown(ready()!);
-    else timer = setTimeout(step, 0);
-    return () => clearTimeout(timer);
-  }, [signature]);
+  const nextSignature = ready && props.next ? plan(props.next(0)).keys.join('|') : '';
+  useEffect(() => (nextSignature ? prepare(props.next!(0), keys, () => {}) : undefined), [nextSignature]);
 
-  return shown;
+  return shown.current && { props: shown.current.props, layers: shown.current.keys.map((k) => baked.get(k)!) };
 }
 
 /** Hareketli parçaların şekli bir kez kurulur. */
@@ -85,18 +106,25 @@ export interface SceneProps {
   night?: number;
   /** Sağdaki panelin kapladığı genişlik; sahne kalan alana ortalanır. */
   inset?: number;
+  /** Birazdan gösterilecek sahne; boş vakitte hazırlanır. */
+  next?: (t: number) => Frame;
 }
 
-function World({ frame, clip, night = 0, inset = 0 }: SceneProps) {
+function World(props: SceneProps) {
+  const live = useScene(props);
+  return live && <Stage {...live.props} layers={live.layers} />;
+}
+
+function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { layers: Baked[] }) {
   const groups = useRef(new Map<string, Group>());
   const elapsed = useRef(0);
+  const playing = useRef(clip);
   const camera = useThree((s) => s.camera) as OrthographicCamera;
   const size = useThree((s) => s.size);
   const background = useRef(new Color()).current;
   const scene = useThree((s) => s.scene);
   const first = frame(0);
   const dual = !!first.night;
-  const still = useLayers(first);
   const glowing = first.night ?? first.scenery;
   const shine = useMemo(() => {
     const { pos, col } = halos(glowing.glows, first.camera.yaw, first.camera.pitch);
@@ -106,10 +134,14 @@ function World({ frame, clip, night = 0, inset = 0 }: SceneProps) {
   useEffect(() => () => shine.dispose(), [shine]);
   const register = (key: string, g: Group | null) => { if (g) groups.current.set(key, g); else groups.current.delete(key); };
 
-  useEffect(() => { elapsed.current = 0; }, [clip]);
   useEffect(() => { scene.background = background; }, [scene]);
 
   useFrame((_, delta) => {
+    // Yeni sahne ilk karesinden başlar.
+    if (playing.current !== clip) {
+      playing.current = clip;
+      elapsed.current = 0;
+    }
     elapsed.current += delta;
     const f = frame(elapsed.current);
     for (const r of f.rigs) {
@@ -145,12 +177,10 @@ function World({ frame, clip, night = 0, inset = 0 }: SceneProps) {
     camera.updateProjectionMatrix();
   });
 
-  // Zemin hazır olmadan köylüler boşlukta görünmesin.
-  if (!still.length) return null;
   return (
     <>
-      {still.map((b, i) => <mesh key={`s${i}`} geometry={b.solid} material={solidMaterial} frustumCulled={false} />)}
-      {still.map((b, i) => b.shade && <mesh key={`h${i}`} geometry={b.shade} material={shadowMaterial} frustumCulled={false} renderOrder={1} />)}
+      {layers.map((b, i) => <mesh key={`s${i}`} geometry={b.solid} material={solidMaterial} frustumCulled={false} />)}
+      {layers.map((b, i) => b.shade && <mesh key={`h${i}`} geometry={b.shade} material={shadowMaterial} frustumCulled={false} renderOrder={1} />)}
       <mesh geometry={shine} material={haloMaterial} frustumCulled={false} renderOrder={2} />
       {first.rigs.map((r) => <Mover key={`${r.key}:${dual}`} rig={r} dual={dual} dark={first.scenery.look.dark} register={register} />)}
     </>

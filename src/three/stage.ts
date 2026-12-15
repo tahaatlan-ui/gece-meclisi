@@ -33,13 +33,20 @@ export interface Camera {
   center: number;
 }
 
+export interface Layer {
+  key: string;
+  rigs: Rig[];
+  /** Yalnızca bu parçayı aydınlatan ek ışıklar (evin kendi pencereleri). */
+  lights?: Light[];
+}
+
 export interface Scenery {
   key: string;
   rigs: Rig[];
   look: Look;
   glows: Glow[];
   /** Ayrı ayrı hazırlanıp saklanan parçalar; yoksa `rigs` tek parçadır. */
-  layers?: { key: string; rigs: Rig[] }[];
+  layers?: Layer[];
 }
 
 export interface Frame {
@@ -107,11 +114,27 @@ const RU = 10.9, RV = 9.9;
 /** Süs ve fenerlerin yeri halkayla birlikte açılır. */
 const SPREAD = 1.25;
 const PLAZA: Vec3 = at(0, -2.4);
+/** Gündüz toplanma çemberi (ekran yönüyle): herkes bu çemberde kendi evinin yönünde durur. */
+const RING_U = 3.7, RING_V = 3.15;
 const HALL: Vec3 = at(0, 2.6);
 const HALL_TURN = Math.PI / 4; // ön yüzü ekrana baksın
 
-function lot(i: number, n: number) {
-  const a = (i / n) * Math.PI * 2 + Math.PI / n;
+
+/**
+ * Köyde her zaman 12 arsa vardır; oyuncular sırayla karşılıklı arsalara yerleşir. Böylece biri
+ * katılınca kimsenin evi yer değiştirmez ve yalnızca yeni ev hazırlanır.
+ */
+const LOTS = 12;
+const SEATS = [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11];
+const angle = (k: number) => (k / LOTS) * Math.PI * 2 + Math.PI / LOTS;
+
+export function gatherSpot(k: number): Vec3 {
+  const fire = toUV(PLAZA[0], PLAZA[2]);
+  return at(fire[0] + Math.sin(angle(k)) * RING_U, fire[1] + Math.cos(angle(k)) * RING_V);
+}
+
+function lot(k: number) {
+  const a = angle(k);
   const u = Math.sin(a) * RU, v = Math.cos(a) * RV;
   // Üstteki ve yandaki evler merkeze döner (ön yüzü görünsün diye en çok 72°);
   // alttakiler merkeze dönseydi arkaları görünürdü, onlar kameraya yarım döner.
@@ -179,9 +202,9 @@ function curve(a: Point, b: Point, c: Point, d: Point, steps = 8): [Point, Point
  * Zemin tek bir renk alanıdır: çimen, patikalar ve meydan köşe renkleriyle birbirine karışır,
  * hiçbir yerde karo kenarı görünmez. Köyün içi ince, dışı seyrek örülür.
  */
-function ground(n: number): Part[] {
+function ground(): Part[] {
   const flat2 = (p: Vec3): Point => [p[0], p[2]];
-  const doors = Array.from({ length: n }, (_, i) => flat2(lot(i, n).door));
+  const doors = Array.from({ length: LOTS }, (_, i) => flat2(lot(i).door));
   const plaza = flat2(PLAZA);
   const roads: [Point, Point][] = [];
   doors.forEach((door, i) => {
@@ -189,7 +212,7 @@ function ground(n: number): Part[] {
     const mid: Point = [(door[0] + plaza[0]) / 2 + (noise(i, 1) - 0.5) * 1.2, (door[1] + plaza[1]) / 2 + (noise(i, 2) - 0.5) * 1.2];
     roads.push(...curve(door, door, mid, plaza), ...curve(door, mid, plaza, plaza));
     // Kapıdan kapıya yuvarlak halka.
-    roads.push(...curve(doors[(i + n - 1) % n], door, doors[(i + 1) % n], doors[(i + 2) % n]));
+    roads.push(...curve(doors[(i + LOTS - 1) % LOTS], door, doors[(i + 1) % LOTS], doors[(i + 2) % LOTS]));
   });
   roads.push([plaza, [HALL[0] + 1.4, HALL[2] + 1.4]]);
 
@@ -224,9 +247,9 @@ function ground(n: number): Part[] {
     const dirt = blend(DIRT[0], DIRT[1], soft(x * 1.1 + 4, z * 1.1 + 7));
     color = blend(color, dirt, 1 - smooth((roadAt(p) - 0.16) / 0.68));
     const centre = Math.hypot(x - plaza[0], z - plaza[1]);
-    color = blend(color, dirt, 1 - smooth((centre - 2.9) / 0.8));
+    color = blend(color, dirt, 1 - smooth((centre - 3.7) / 0.8));
     // Meydanda iç içe iki taş halka.
-    for (const r of [1.25, 2.95]) color = blend(color, STONE_EDGE, (1 - smooth(Math.abs(centre - r) / 0.32)) * 0.7);
+    for (const r of [1.25, 3.55]) color = blend(color, STONE_EDGE, (1 - smooth(Math.abs(centre - r) / 0.32)) * 0.7);
     return '#' + color.map((v) => Math.round(v).toString(16).padStart(2, '0')).join('');
   };
 
@@ -242,7 +265,7 @@ function ground(n: number): Part[] {
       if (Math.abs(u) > 25 || v < -22 || v > 25) continue;
       // Yol ve meydan kenarı ince, düz çimen kaba örülür.
       const mid: Point = [(i + 0.5) * S, (j + 0.5) * S];
-      const near = Math.min(roadAt(mid), Math.hypot(mid[0] - plaza[0], mid[1] - plaza[1]) - 3);
+      const near = Math.min(roadAt(mid), Math.hypot(mid[0] - plaza[0], mid[1] - plaza[1]) - 3.6);
       const parts1 = near < 1.3 ? 5 : outward(u, v) > 1.45 ? 1 : 3;
       const w = S / parts1;
       for (let a = 0; a < parts1; a++) for (let b = 0; b < parts1; b++) cell(i * S + a * w, j * S + b * w, w);
@@ -251,8 +274,21 @@ function ground(n: number): Part[] {
   return parts;
 }
 
-const grounds = new Map<number, Part[]>();
-const groundOf = (n: number) => grounds.get(n) ?? grounds.set(n, ground(n)).get(n)!;
+/** Zemin ve orman kare parçalar halinde hazırlanır: ekran uzun süre donmaz. */
+const CHUNK = 14;
+
+function chunked<T>(items: T[], at2: (item: T) => Vec3): { id: string; items: T[] }[] {
+  const cells = new Map<string, T[]>();
+  for (const item of items) {
+    const [x, , z] = at2(item);
+    const id = `${Math.floor(x / CHUNK)},${Math.floor(z / CHUNK)}`;
+    cells.get(id)?.push(item) ?? cells.set(id, [item]);
+  }
+  return [...cells].map(([id, list]) => ({ id, items: list }));
+}
+
+let floors: Rig[] | null = null;
+const groundRigs = () => (floors ??= chunked(ground(), (p) => p.points![0]).map((c) => flat(`ground${c.id}`, c.items)));
 let woods: Rig[] | null = null;
 
 /** Köyü saran çam ormanı; dışarı doğru seyrelip mor sise karışır. */
@@ -293,13 +329,24 @@ const WARM: Vec3 = [1.25, 0.72, 0.26];
 
 const sceneryCache = new Map<string, Scenery>();
 
-function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
-  const p = m.palette(input.isDark);
-  const key = `village:${input.isDark}:` + input.players.map((x) => `${x.character}${x.alive ? '' : '†'}`).join(',');
-  const cached = sceneryCache.get(key);
-  if (cached) return cached;
+/** Oyuncu olmayan arsada küçük bir bahçe durur. */
+function garden(k: number): Rig[] {
+  const s = lot(k);
+  const side = (x: number, z: number): Vec3 => [
+    s.home[0] + x * Math.cos(s.rotY) + z * Math.sin(s.rotY), 0, s.home[2] - x * Math.sin(s.rotY) + z * Math.cos(s.rotY),
+  ];
+  return [
+    rig(`g${k}a`, m.fence(), side(0, -0.9), { rotY: s.rotY }),
+    rig(`g${k}b`, m.bush(), side(-1, 0), { scale: 1.3 }),
+    rig(`g${k}c`, m.flowerPatch(), side(0.4, 0.3), { scale: 1.4 }),
+    rig(`g${k}d`, k % 3 === 0 ? m.hay() : k % 3 === 1 ? m.stump() : m.rock(), side(0.9, -0.2)),
+    rig(`g${k}e`, m.flowerPatch(), side(-0.5, 0.9)),
+  ];
+}
 
-  const n = input.players.length;
+/** Oyunculara göre değişmeyen her şey: zemin hariç süs, orman, meclis ve fenerler. Bir kez kurulur. */
+function shared(isDark: boolean) {
+  const p = m.palette(isDark);
   const lights: Light[] = [];
   const glows: Glow[] = [];
   const glow = (pos: Vec3, radius: number, strength: number, color = '#ff9a2e') => {
@@ -324,26 +371,54 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
   lights.push({ pos: [PLAZA[0], 1, PLAZA[2]], radius: 5.6, color: [1.5, 0.78, 0.24] });
   glow([PLAZA[0], 0.8, PLAZA[2]], 2, 0.8);
 
-  // Her ev ayrı bir parça: biri ölünce yalnızca onun evi ve zemin yeniden hazırlanır.
-  const shared = rigs.length;
-  const houses: { key: string; rigs: Rig[] }[] = [];
-  input.players.forEach((pl, i) => {
-    const s = lot(i, n);
-    const first = rigs.length;
-    rigs.push(rig(`house-${pl.id}`, m.house(p, m.characterColor(pl.character), i), s.home, { rotY: s.rotY, scale: 0.94 }));
-    if (!pl.alive) {
-      rigs.push(rig(`grave-${pl.id}`, m.grave(), s.door, { rotY: s.rotY }));
+  const layers: Layer[] = [
+    ...groundRigs().map((f) => ({ key: f.key, rigs: [f] })),
+    ...chunked(rigs, (r) => r.pos).map((c) => ({ key: `static:${c.id}`, rigs: c.items })),
+  ];
+  return { p, lights, glows, rigs: [...groundRigs(), ...rigs], layers };
+}
+
+const sharedCache = new Map<boolean, ReturnType<typeof shared>>();
+
+function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
+  const key = `village:${input.isDark}:` + input.players.map((x) => `${x.character}${x.alive ? '' : '†'}`).join(',');
+  const cached = sceneryCache.get(key);
+  if (cached) return cached;
+
+  let base = sharedCache.get(input.isDark);
+  if (!base) sharedCache.set(input.isDark, (base = shared(input.isDark)));
+  const { p } = base;
+  const rigs: Rig[] = [...base.rigs];
+  const layers: Layer[] = [...base.layers];
+  const glows: Glow[] = [...base.glows];
+
+  for (let k = 0; k < LOTS; k++) {
+    const i = SEATS.indexOf(k);
+    const pl = input.players[i];
+    if (!pl) {
+      const g = garden(k);
+      rigs.push(...g);
+      layers.push({ key: `garden:${k}`, rigs: g });
+      continue;
     }
-    houses.push({ key: `house:${n}:${i}:${pl.character}:${pl.alive}`, rigs: rigs.slice(first) });
+    const s = lot(k);
+    const own = [rig(`house-${pl.id}`, m.house(p, m.characterColor(pl.character), k), s.home, { rotY: s.rotY, scale: 0.94 })];
+    if (!pl.alive) own.push(rig(`grave-${pl.id}`, m.grave(), s.door, { rotY: s.rotY }));
+    rigs.push(...own);
+    const lights: Light[] = [];
     const c = Math.cos(s.rotY), si = Math.sin(s.rotY);
-    for (const [x, y, z, r, k] of HOUSE_GLOWS) {
-      const pos: Vec3 = [s.home[0] + (x * c + z * si) * 0.94, y * 0.96, s.home[2] + (-x * si + z * c) * 0.94];
-      // Ölünün evinde ışık yanmaz.
-      if (!pl.alive) continue;
-      lights.push({ pos, radius: r, color: WARM });
-      glow(pos, 0.8, k);
+    // Ölünün evinde ışık yanmaz.
+    if (pl.alive) {
+      for (const [x, y, z, r, strength] of HOUSE_GLOWS) {
+        const pos: Vec3 = [s.home[0] + (x * c + z * si) * 0.94, y * 0.96, s.home[2] + (-x * si + z * c) * 0.94];
+        lights.push({ pos, radius: r, color: WARM });
+        if (p.dark) glows.push({ pos, radius: 0.8, color: '#ff9a2e', strength: strength * 0.6 });
+      }
+      // Kapının önüne vuran sıcak ışık.
+      if (p.dark) glows.push({ pos: [s.door[0], 0.3, s.door[2]], radius: 1.9, color: '#ff8a26', strength: 0.2 });
     }
-  });
+    layers.push({ key: `house:${k}:${pl.character}:${pl.alive}`, rigs: own, lights });
+  }
 
   // Köyün çevresinde mor sis bulutları.
   if (p.dark) {
@@ -360,17 +435,10 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
     }
   }
 
-  const floor = flat('ground', groundOf(n));
-  const mask = input.players.map((x) => (x.alive ? 1 : 0)).join('');
-  const layers = [
-    { key: `ground:${n}:${mask}`, rigs: [floor] },
-    { key: `static:${n}`, rigs: rigs.slice(0, shared) },
-    ...houses,
-  ];
   const result: Scenery = {
-    key, rigs: [floor, ...rigs], glows, layers,
+    key, rigs, glows, layers,
     look: {
-      dark: p.dark, lights,
+      dark: p.dark, lights: base.lights,
       fog: { color: p.sky, amount: (x, z) => { const [u, v] = toUV(x, z); return clamp((outward(u, v) - 1.45) / 1.1) * (p.dark ? 0.82 : 0.55); } },
     },
   };
@@ -390,7 +458,6 @@ const puff = (tone: string): Part[] => [
 const PUFF = { dark: puff('#8b7478'), light: puff('#d9cbc4') };
 
 export function villageFrame(input: VillageInput, t: number): Frame {
-  const n = input.players.length;
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
   const labels: Frame['labels'] = [];
 
@@ -405,16 +472,15 @@ export function villageFrame(input: VillageInput, t: number): Frame {
   });
 
   input.players.forEach((pl, i) => {
-    const s = lot(i, n);
+    const s = lot(SEATS[i]);
     const mine = pl.id === input.you;
-    // Gündüz herkes meydanda ateşin çevresinde; gece yalnızca sen dışarıdasın.
-    const a = (i / n) * Math.PI * 2 + 0.3;
-    const gather: Vec3 = [PLAZA[0] + Math.sin(a) * 2.25, 0, PLAZA[2] + Math.cos(a) * 2.25];
+    // Gündüz herkes meydanda, çemberin kendi evine bakan yerinde; gece yalnızca sen dışarıdasın.
+    const gather = gatherSpot(SEATS[i]);
     let pos = input.night ? s.door : gather;
     let rotY = input.night ? s.rotY : Math.atan2(PLAZA[0] - gather[0], PLAZA[2] - gather[2]);
     const target = input.players.findIndex((x) => x.id === input.walkTo);
     const walking = mine && input.night && target >= 0 && target !== i && t < WALK.go * 2 + WALK.stay;
-    if (walking) ({ pos, rotY } = walkPos(s.door, lot(target, n).door, t));
+    if (walking) ({ pos, rotY } = walkPos(s.door, lot(SEATS[target]).door, t));
 
     // Akşam herkes meydandan evine, sabah evinden meydana yürür.
     const commuting = input.walkTo === null && t < COMMUTE;
@@ -468,7 +534,6 @@ const PLUS_GREEN = '#54ff86';
 const BIG = 1.35;
 
 const plus: Part[] = [m.box([0.34, 0.11, 0.1], [0, 0, 0], PLUS_GREEN, undefined, true), m.box([0.11, 0.34, 0.1], [0, 0, 0], PLUS_GREEN, undefined, true)];
-const knife: Part[] = [m.box([0.5, 0.09, 0.04], [0.26, 0, 0], '#f2f5ff', undefined, true), m.box([0.18, 0.13, 0.09], [-0.07, 0, 0], '#4a3020')];
 const bolt: Part[] = [m.box([0.6, 0.06, 0.06], [0, 0, 0], '#f4e2a8', undefined, true), m.cone(0.11, 0.22, [0.38, 0, 0], '#e8ecf5', 4, [0, 0, -Math.PI / 2])];
 const shieldParts: Part[] = [m.cyl(0.55, 0.1, [0, 0, 0], '#7f9bd0', 6, [Math.PI / 2, 0, 0]), m.cyl(0.36, 0.12, [0, 0, 0.02], '#b9cdf2', 6, [Math.PI / 2, 0, 0]), m.ball(0.14, [0, 0, 0.1], '#ffd75a', 8)];
 const jaw: Part[] = [-0.45, -0.15, 0.15, 0.45].map((x) => m.cone(0.13, 0.55, [x, 0, 0], '#d8dbe4', 4));
@@ -476,7 +541,48 @@ const halo: Part[] = Array.from({ length: 12 }, (_, i) => m.ball(0.08, [Math.sin
 const flash: Part[] = [m.ball(1, [0, 0, 0], '#ffb02e', 10, true), m.ball(0.62, [0, 0.1, 0.5], '#ffe57a', 9, true)];
 const shard: Part[] = [m.box([0.2, 0.2, 0.2], [0, 0, 0], '#ff6a1f', [0.5, 0.5, 0], true)];
 const bar: Part[] = [m.box([1.9, 0.15, 0.12], [0, 0, 0], '#e8354a', [0, 0, 0.5], true), m.box([1.9, 0.15, 0.12], [0, 0, 0], '#e8354a', [0, 0, -0.5], true)];
-const slash: Part[] = [m.box([1.5, 0.1, 0.05], [0, 0, 0], '#ff4a5a', [0, 0, -0.7], true), m.box([1.0, 0.06, 0.05], [0.2, -0.2, 0], '#ff8a94', [0, 0, -0.7], true)];
+
+// ---- Vampir baskını ----
+
+const CAPE = '#17141f', CAPE_IN = '#a5182f';
+/** Gölgenin yüksek yakası, parlayan gözleri ve dişleri; kim olduğunu belli etmez. */
+const fiend: Part[] = [
+  m.box([0.2, 0.52, 0.05], [-0.25, 1.52, -0.1], CAPE, [0, 0.35, 0.5]), m.box([0.2, 0.52, 0.05], [0.25, 1.52, -0.1], CAPE, [0, -0.35, -0.5]),
+  m.box([0.15, 0.4, 0.03], [-0.23, 1.5, -0.06], CAPE_IN, [0, 0.35, 0.5]), m.box([0.15, 0.4, 0.03], [0.23, 1.5, -0.06], CAPE_IN, [0, -0.35, -0.5]),
+  m.ball(0.042, [-0.068, 1.5, 0.175], '#ff2a3d', 6, true), m.ball(0.042, [0.068, 1.5, 0.175], '#ff2a3d', 6, true),
+  m.cone(0.022, 0.09, [-0.04, 1.37, 0.17], '#ffffff', 4, [Math.PI, 0, 0], true), m.cone(0.022, 0.09, [0.04, 1.37, 0.17], '#ffffff', 4, [Math.PI, 0, 0], true),
+];
+/** Pelerinin bir kanadı; omuzdan `side` yönüne açılır, ucu tırtıklıdır. */
+const cape = (side: number): Part[] => {
+  const x = (v: number) => v * side;
+  const panel = (points: Vec3[]) => m.quad(points, CAPE);
+  return [
+    panel([[0, 1.3, -0.14], [x(0.55), 1.52, -0.14], [x(0.5), 0.62, -0.14], [0, 0.35, -0.14]]),
+    panel([[x(0.55), 1.52, -0.14], [x(1.15), 1.3, -0.14], [x(0.86), 0.92, -0.14], [x(0.5), 0.62, -0.14]]),
+    panel([[x(1.15), 1.3, -0.14], [x(1.32), 0.5, -0.14], [x(0.98), 0.74, -0.14], [x(0.86), 0.92, -0.14]]),
+    // Kırmızı astar
+    m.quad([[x(0.08), 1.22, -0.12], [x(0.56), 1.4, -0.12], [x(0.48), 0.74, -0.12], [x(0.08), 0.52, -0.12]], CAPE_IN),
+    m.quad([[x(0.56), 1.4, -0.12], [x(1.06), 1.22, -0.12], [x(0.84), 0.98, -0.12], [x(0.48), 0.74, -0.12]], CAPE_IN),
+    m.box([1.2, 0.05, 0.05], [x(0.56), 1.42, -0.13], CAPE_IN, [0, 0, side * 0.02]),
+  ];
+};
+const capeL = cape(-1), capeR = cape(1);
+/** Yarasa: kanatlar yukarıda ve aşağıda iki poz. */
+const bat = (lift: number): Part[] => {
+  const wing = (s: number): Part => m.quad([[s * 0.06, 0.05, 0], [s * 0.42, 0.05 + lift, 0], [s * 0.3, -0.09 + lift * 0.4, 0], [s * 0.06, -0.08, 0]], '#171320', true);
+  return [m.ball(0.1, [0, 0, 0], '#171320', 7, true), m.cone(0.035, 0.09, [-0.05, 0.11, 0], '#171320', 4, undefined, true), m.cone(0.035, 0.09, [0.05, 0.11, 0], '#171320', 4, undefined, true),
+    wing(-1), wing(1), m.ball(0.022, [-0.035, 0.02, 0.095], '#ff3b4d', 4, true), m.ball(0.022, [0.035, 0.02, 0.095], '#ff3b4d', 4, true)];
+};
+const batUp = bat(0.2), batDown = bat(-0.14);
+/** Boyundaki iki diş izi. */
+const marks: Part[] = [m.ball(0.075, [-0.09, 0, 0], '#ff2038', 7, true), m.ball(0.075, [0.09, -0.04, 0], '#ff2038', 7, true), m.cone(0.05, 0.16, [-0.09, -0.11, 0], '#c3102a', 5, [Math.PI, 0, 0], true)];
+const smoke: Part[] = [m.ball(0.34, [0, 0, 0], '#3a3348', 8), m.ball(0.24, [0.28, -0.08, 0.05], '#2c2738', 8), m.ball(0.22, [-0.27, -0.04, 0.02], '#4a4258', 8)];
+/** Ölenin ardından yükselen ruh. */
+const ghost: Part[] = [
+  m.ball(0.24, [0, 0.3, 0], '#dff4ff', 10, true), m.taper(0.2, 0.3, 0.34, [0, 0.08, 0], '#cfeaff', 10), m.cone(0.3, 0.3, [0, -0.22, 0], '#b9dcf7', 8, [Math.PI, 0, 0], true),
+  m.ball(0.04, [-0.08, 0.33, 0.22], '#2b3b55', 5, true), m.ball(0.04, [0.08, 0.33, 0.22], '#2b3b55', 5, true),
+];
+const spark: Part[] = [m.box([0.16, 0.035, 0.035], [0, 0, 0], '#fff3b0', [0, 0, 0.7], true), m.box([0.16, 0.035, 0.035], [0, 0, 0], '#fff3b0', [0, 0, -0.7], true)];
 
 /** Pencere: genişlik -1.45..1.45, yükseklik 1.05..2.95. İçerisi modellenmez. */
 function facade(isDark: boolean, color: string): Rig[] {
@@ -520,46 +626,84 @@ function facade(isDark: boolean, color: string): Rig[] {
 }
 
 /** Pencerenin içindeki ışığın alabileceği renkler. */
-const LIGHTS = ['#ffcf73', '#1b2036', '#9fe8a8', '#ff8a2a', '#ff6b5e'];
+const LIGHTS = ['#ffcf73', '#1b2036', '#9fe8a8', '#ff8a2a', '#ff6b5e', '#7a5a58', '#4a2038'];
 const PANES = LIGHTS.map((color) => [m.box([3.4, 2.4, 0.1], [0, 2.0, -1.3], color, undefined, true)]);
 const facades = new Map<string, Rig[]>();
 
 interface State {
-  me: Vec3; meTilt: number;
-  shade: Vec3; shadeOn: boolean;
-  knife: number; bolt: number; shield: boolean; jaws: number;
+  me: Vec3; meTilt: number; meTurn: number; tremble: number;
+  shade: Vec3; shadeOn: boolean; vampire: boolean;
+  /** Pelerin açıklığı 0..1, yarasaların ilerleyişi (-1: yok). */
+  cape: number; swarm: number; scatter: number;
+  bite: number; bolt: number; shield: number; jaws: number;
   plus: number; halo: number; blast: number; bar: boolean; shake: number;
-  lightOut: boolean;
+  soul: number; lightOut: boolean;
+  /** Vampir aşağıdan yükselirken dumanın ilerleyişi (-1: yok). */
+  rising: number;
 }
 
 const fresh = (): State => ({
-  me: HOME, meTilt: 0, shade: OUTSIDE, shadeOn: false, knife: -1, bolt: -1, shield: false,
-  jaws: -1, plus: -1, halo: -1, blast: -1, bar: false, shake: 0, lightOut: false,
+  me: HOME, meTilt: 0, meTurn: -0.45, tremble: 0, shade: OUTSIDE, shadeOn: false, vampire: false,
+  cape: 0, swarm: -1, scatter: -1, bite: -1, bolt: -1, shield: -1,
+  jaws: -1, plus: -1, halo: -1, blast: -1, bar: false, shake: 0, soul: -1, lightOut: false, rising: -1,
 });
+
+/** Vampirin durduğu yer: kurbanın hemen arkasında, solunda. */
+const LURK: Vec3 = [-0.52, -0.04, -0.6];
 
 function apply(s: State, b: Beat, p: number, running: boolean): void {
   switch (b.action) {
+    case 'yarasalar':
+      s.swarm = p;
+      if (running) { s.tremble = p * 0.025; s.meTurn = -0.45 - smooth(p) * 0.5; }
+      break;
+    case 'belir':
+      // Yarasalar dağılırken aşağıdan yükselir, pelerinini açar.
+      s.swarm = -1; s.vampire = true; s.shadeOn = true;
+      s.rising = running ? p : -1;
+      s.shade = [LURK[0], LURK[1] - (1 - smooth(p * 1.4)) * 2.4, LURK[2]];
+      s.cape = smooth((p - 0.35) / 0.65);
+      if (running) { s.tremble = 0.02; s.meTurn = 0.35 * smooth(p) - 0.45; }
+      break;
+    case 'isir': {
+      // Geri çekilip boyna atılır.
+      const lunge = smooth((p - 0.3) / 0.22);
+      s.cape = 1 - 0.35 * lunge;
+      s.shade = [LURK[0] - (1 - lunge) * smooth(p / 0.3) * 0.22 + lunge * 0.62, LURK[1] + smooth(p / 0.3) * 0.18 - lunge * 0.34, LURK[2] + lunge * 0.5];
+      s.meTurn = -0.1;
+      s.meTilt = -0.18 * lunge;
+      if (p > 0.45) s.bite = (p - 0.45) / 0.55;
+      if (running && p > 0.45) s.shake = (1 - p) * 0.14;
+      break;
+    }
+    case 'dagil':
+      s.vampire = false; s.shadeOn = false; s.cape = 0; s.bite = -1; s.scatter = p;
+      break;
+    case 'ruh': s.soul = p; break;
     case 'kapidanGir':
       s.shadeOn = true;
-      s.shade = mix(OUTSIDE, NEAR, p);
-      break;
-    case 'bicakla':
-      if (running) { s.knife = p; s.shade = mix(NEAR, HOME, Math.sin(p * Math.PI) * 0.45); }
+      s.shade = mix(OUTSIDE, NEAR, smooth(p));
+      if (running) s.shade = [s.shade[0], Math.abs(Math.sin(p * 9)) * 0.08, s.shade[2]];
       break;
     case 'atesEt': if (running) s.bolt = p; break;
     case 'iyilestir': if (running) s.shade = [NEAR[0], Math.abs(Math.sin(p * 12)) * 0.12, NEAR[2]]; break;
     case 'yesilArtilar': s.plus = p; if (p > 0.5) s.shadeOn = false; break;
     case 'engelle': s.bar = true; s.shade = mix(NEAR, [-0.15, 0, -0.5], p); break;
-    case 'tuzakKapan': s.jaws = clamp(p * 3); break;
-    case 'kalkan': s.shield = true; break;
-    case 'yelek': s.halo = p; break;
+    case 'tuzakKapan': s.jaws = clamp(p * 3); if (running && p > 0.3 && p < 0.7) s.shake = 0.08; break;
+    case 'kalkan':
+      s.shield = p;
+      // Kalkana çarpan gölge geri savrulur.
+      s.shade = [LURK[0] - Math.sin(clamp(p * 2) * Math.PI) * 0.25 - clamp(p * 2 - 1) * 0.3, LURK[1], LURK[2]];
+      if (running && p < 0.3) s.shake = 0.08;
+      break;
+    case 'yelek': s.halo = p; s.bite = -1; s.meTilt = 0; s.shade = mix(s.shade, LURK, smooth(p * 3)); s.cape = 1; break;
     case 'patlama':
-      if (running) { s.blast = p; s.shake = (1 - p) * 0.16; }
+      if (running) { s.blast = p; s.shake = (1 - p) * 0.2; }
       else s.lightOut = true;
       break;
     case 'yereDus':
-      s.meTilt = -p * 0.5;
-      s.me = [HOME[0] + p * 0.3, -p * p * 2.6, HOME[2]];
+      s.meTilt = -p * 0.7;
+      s.me = [HOME[0] + p * 0.35, -p * p * 2.6, HOME[2]];
       if (p >= 1) s.lightOut = true;
       break;
     case 'kac':
@@ -587,34 +731,75 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
   }
 
   const jitter = Math.sin(t * 70) * s.shake;
+  const shiver = Math.sin(t * 46) * s.tremble;
   // Tuzak gölgeye kapanır; gölge yoksa (yakalanan sensen) sana.
   const caught = s.shadeOn ? s.shade : HOME;
   const gap = 1.1 - 0.75 * s.jaws;
-  // Pencerenin içindeki ışık: olayın rengine göre değişir.
-  const glow = s.lightOut ? '#1b2036' : s.plus >= 0 ? '#9fe8a8' : s.blast >= 0 ? '#ff8a2a' : s.knife > 0.35 && s.knife < 0.75 ? '#ff6b5e' : '#ffcf73';
+  const biting = s.bite >= 0 && s.bite < 0.8;
+  // Pencerenin içindeki ışık: olayın rengine göre değişir, yarasalar gelince titreyip kararır.
+  const flicker = s.swarm >= 0 && Math.sin(t * 31) + Math.sin(t * 17) > 0.2;
+  const glow = s.lightOut ? '#1b2036' : s.plus >= 0 ? '#9fe8a8' : s.blast >= 0 ? '#ff8a2a'
+    : biting ? (Math.sin(s.bite * 30) > -0.3 ? '#ff6b5e' : '#4a2038')
+    : s.vampire ? '#4a2038' : flicker ? '#7a5a58' : '#ffcf73';
   const rigs: Rig[] = [
     ...LIGHTS.map((color, i) => flat(`light${i}`, PANES[i], [0, 0, 0], { visible: color === glow })),
-    rig('me', m.character(character), [s.me[0] + jitter, s.me[1], s.me[2]], { rotY: -0.45, tilt: s.meTilt, scale: BIG, visible: s.me[1] > -2.2 }),
-    rig('shade', m.shadow(), s.shade, { rotY: 0.8, visible: s.shadeOn, scale: BIG }),
-    rig('knife', knife, [s.shade[0] + 0.45, 1.45, -0.2], { visible: s.knife >= 0 }),
-    rig('slash', slash, [HOME[0] - 0.1, 1.7, -0.15], { visible: kind === 'died' && s.knife > 0.4 && s.knife < 0.8 }),
+    rig('me', m.character(character), [s.me[0] + jitter + shiver, s.me[1], s.me[2]], { rotY: s.meTurn, tilt: s.meTilt, scale: BIG, visible: s.me[1] > -2.2 }),
+    rig('shade', m.shadow(), s.shade, { rotY: s.vampire ? 0.55 : 0.8, visible: s.shadeOn, scale: s.vampire ? BIG * 1.08 : BIG }),
+    rig('fiend', fiend, s.shade, { rotY: 0.55, visible: s.shadeOn && s.vampire, scale: BIG * 1.08 }),
+    rig('capeL', capeL, s.shade, { rotY: 0.55 - (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
+    rig('capeR', capeR, s.shade, { rotY: 0.55 + (1 - s.cape) * 1.2, visible: s.shadeOn && s.vampire, scale: BIG * (0.55 + 0.6 * s.cape) }),
+    rig('marks', marks, [HOME[0] - 0.16 + jitter, 1.74, 0.02], { visible: biting, scale: 0.8 + Math.sin(t * 20) * 0.2 }),
     rig('bolt', bolt, mix([s.shade[0] + 0.5, 1.55, -0.3], [HOME[0], 1.55, -0.3], clamp(s.bolt)), { visible: s.bolt >= 0 }),
-    rig('shield', shieldParts, [0.02, 1.55, -0.15], { visible: s.shield }),
+    rig('muzzle', flash, [s.shade[0] + 0.55, 1.55, -0.3], { visible: s.bolt >= 0 && s.bolt < 0.3, scale: 0.22 }),
+    rig('shield', shieldParts, [0.02, 1.55, -0.15], { visible: s.shield >= 0, scale: s.shield >= 0 ? 0.6 + 0.6 * smooth(s.shield * 4) + Math.sin(t * 18) * 0.03 : 1 }),
     rig('jawA', jaw, [caught[0] + 0.05, 1.35 - gap * 0.7, -0.12], { visible: s.jaws >= 0 }),
     rig('jawB', jaw, [caught[0] + 0.05, 1.7 + gap * 0.7, -0.12], { visible: s.jaws >= 0, rotY: Math.PI, tilt: Math.PI }),
     rig('halo', halo, [HOME[0], 1.55 + Math.sin(t * 8) * 0.25, HOME[2] + 0.2], { visible: s.halo >= 0 }),
     rig('bar', bar, [0, 2.0, 0.34], { visible: s.bar }),
     rig('flash', flash, [0.2, 2.0, 0], { visible: s.blast >= 0 && s.blast < 0.6, scale: 0.3 + clamp(s.blast) * 2.4 }),
+    rig('ghost', ghost, [HOME[0] + 0.25 + Math.sin(t * 5) * 0.14, 0.9 + Math.max(0, s.soul) * 2.3, 0.35], { visible: s.soul >= 0 && s.soul < 0.97, scale: 1.1 - 0.4 * Math.max(0, s.soul) }),
   ];
+  // Yarasalar: dışarıdan pencereye dolup gölgenin yerinde toplanır; kaçarken aynı yoldan dağılır.
+  for (let i = 0; i < 14; i++) {
+    const coming = s.swarm >= 0;
+    const late = (i % 5) * 0.08;
+    const k = coming ? smooth((s.swarm - late) / (1 - late)) : smooth((s.scatter - late * 0.5) / 0.8);
+    const side = i % 2 ? 1 : -1;
+    const far: Vec3 = [side * (2.6 + (i % 4) * 0.5), 2.2 + ((i * 7) % 11) * 0.17, 1.3];
+    const near: Vec3 = [LURK[0] + Math.sin(i * 2.4) * 0.6, 1.9 + Math.cos(i * 1.7) * 0.7, i % 3 === 0 ? 0.45 : -0.3];
+    const at3 = coming ? mix(far, near, k) : mix(near, far, k);
+    const swirl = Math.sin(k * Math.PI) * 0.7;
+    const pos: Vec3 = [at3[0] + Math.sin(t * 7 + i) * swirl, at3[1] + Math.cos(t * 9 + i * 2) * swirl * 0.6 + Math.sin(t * 12 + i) * 0.06, at3[2]];
+    const up = Math.sin(t * 24 + i * 2) > 0;
+    const on = (coming && s.swarm > late) || (s.scatter >= 0 && s.scatter < 0.95);
+    rigs.push(rig(`batA${i}`, batUp, pos, { visible: on && up, scale: 0.8 + (i % 3) * 0.2 }));
+    rigs.push(rig(`batB${i}`, batDown, pos, { visible: on && !up, scale: 0.8 + (i % 3) * 0.2 }));
+  }
+  // Gölgenin belirdiği ve kaybolduğu yerde koyu duman.
+  const puffAt = s.scatter >= 0 ? s.scatter : s.rising >= 0 && s.rising < 0.45 ? 0.3 - s.rising * 0.5 : -1;
+  for (let i = 0; i < 5; i++) {
+    rigs.push(rig(`fog${i}`, smoke, [LURK[0] + (i - 2) * 0.34, 1.15 + (i % 2) * 0.35 + Math.max(0, puffAt) * 0.8, -0.4],
+      { visible: puffAt >= 0 && puffAt < 0.6, scale: 0.5 + Math.sin(clamp(puffAt / 0.6) * Math.PI) * 0.8 }));
+  }
   for (let i = 0; i < 10; i++) {
     const rise = (Math.max(0, s.plus) * 1.6 + i * 0.1) % 1;
-    rigs.push(rig(`plus${i}`, plus, [HOME[0] - 0.2 + Math.sin(i * 2.4) * 0.9, 1.1 + rise * 2.6, 0.35 + (i % 3) * 0.12],
+    rigs.push(rig(`plus${i}`, plus, [HOME[0] - 0.2 + Math.sin(i * 2.4 + rise * 4) * 0.9, 1.1 + rise * 2.6, 0.35 + (i % 3) * 0.12],
       { visible: s.plus >= 0, scale: 0.7 + (i % 3) * 0.2 }));
     const d = clamp(s.blast) * 3;
     rigs.push(rig(`shard${i}`, shard, [
       0.2 + Math.sin(i * 0.63) * d, Math.max(0.1, 2 + Math.cos(i * 0.63) * d - d * d * 0.25), 0.3 + d * 0.5,
     ], { visible: s.blast >= 0, rotY: d * 3, tilt: d }));
+    // Kalkan, tuzak ve yelek çarpışmalarında kıvılcım.
+    const hit = s.shield >= 0 && s.shield < 0.6 ? s.shield / 0.6 : s.jaws >= 1 && s.jaws <= 1 && s.halo < 0 ? 0.5 : s.halo >= 0 && s.halo < 0.5 ? s.halo * 2 : -1;
+    const reach = 0.3 + Math.max(0, hit) * 1.2;
+    const centre: Vec3 = s.jaws >= 0 ? [caught[0], 1.55, 0.2] : [0, 1.6, 0.25];
+    rigs.push(rig(`spark${i}`, spark, [centre[0] + Math.sin(i * 0.63 + 0.2) * reach, centre[1] + Math.cos(i * 0.63 + 0.2) * reach, centre[2]],
+      { visible: hit >= 0, scale: 1.2 - Math.max(0, hit) * 0.6 }));
+    const puffUp = clamp((s.blast - 0.2) / 0.8);
+    rigs.push(rig(`blastSmoke${i}`, smoke, [0.2 + Math.sin(i * 2.1) * puffUp * 1.3, 1.7 + Math.cos(i * 1.3) * 0.4 + puffUp * 0.9, -0.2 + (i % 3) * 0.2],
+      { visible: s.blast >= 0.2, scale: 0.4 + Math.sin(puffUp * Math.PI) * 1.1 }));
   }
+  const zoom = s.bite >= 0 ? smooth(s.bite * 2.5) * (1 - smooth((s.bite - 0.75) * 4)) : s.soul >= 0 ? 0 : s.vampire ? s.cape * 0.25 : 0;
   const color = m.characterColor(character);
   const key = `window:${isDark}:${color}`;
   if (!facades.has(key)) facades.set(key, facade(isDark, color));
@@ -625,7 +810,7 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
       glows: isDark ? [{ pos: [-2.9, 1.83, 1.4], radius: 0.8, color: '#ff9a2e', strength: 0.55 }, { pos: [0, 2, 0.7], radius: 2.6, color: '#ff8a26', strength: 0.16 }] : [],
     },
     rigs, labels: [],
-    camera: { target: [jitter * 0.5, 2.15, 0], width: 6.2, height: 4.7, center: 0, yaw: 0, pitch: 0.1 },
+    camera: { target: [jitter * 0.5 - 0.1 * zoom, 2.15, 0], width: 6.2 - zoom * 1.5, height: 4.7 - zoom * 1.1, center: 0, yaw: 0, pitch: 0.1 },
   };
 }
 
@@ -640,6 +825,7 @@ const WOOD = '#6b3f26', DARK_WOOD = '#47291a';
 const rope: Part[] = [m.box([0.06, 0.95, 0.06], [0, 3.72, 0], '#c9a86a')];
 const noose: Part[] = Array.from({ length: 14 }, (_, i) =>
   m.ball(0.05, [Math.sin(i * 0.449) * 0.2, 3.06 + Math.cos(i * 0.449) * 0.24, 0], '#c9a86a', 6));
+const ropeBit: Part[] = [m.box([0.06, 0.21, 0.06], [0, 0, 0], '#c9a86a')];
 /** Menteşesi arkada; öne doğru uzanır, devrilince aşağı açılır. */
 const hatch: Part[] = [m.box([1.1, 0.1, 1.0], [0, 0, 0.5], '#8a5531'), m.box([0.9, 0.03, 0.08], [0, 0.07, 0.5], DARK_WOOD)];
 
@@ -661,6 +847,12 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
   const open = clamp((t - TRAPDOOR_AT) / 0.22);
   const fall = clamp((t - TRAPDOOR_AT - 0.1) / 0.45);
   const y = DECK - fall * fall * 3.4;
+  // İlmik de kapaktan aşağı iner; ip onunla uzar.
+  const drop = fall * fall * 2.1;
+  const soul = clamp((t - TRAPDOOR_AT - 0.9) / 1.3);
+  // Kapak açılmadan önce titrer, kamera usulca yaklaşır.
+  const dread = t < TRAPDOOR_AT ? clamp((t - 0.8) / 1.4) : 0;
+  const near = smooth(t / TRAPDOOR_AT) * 0.22;
   // Kapak açılınca ip sallanır ve yavaşça durur.
   const swing = t > TRAPDOOR_AT ? Math.sin((t - TRAPDOOR_AT) * 7) * 0.12 * Math.exp(-(t - TRAPDOOR_AT) * 1.2) : 0;
 
@@ -683,12 +875,14 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
       glows: isDark ? [-3.7, 3.3].map((x) => ({ pos: [x, 2.16, 0.9] as Vec3, radius: 1.1, color: '#ff9a2e', strength: 0.5 })) : [],
     },
     rigs: [
-      rig('me', m.character(character), [0, y, 0.05], { scale: 1.1, visible: fall < 0.95 }),
+      rig('me', m.character(character), [Math.sin(t * 41) * 0.018 * dread, y, 0.05], { scale: 1.1, visible: fall < 0.95 }),
       rig('hatch', hatch, [0, DECK - 0.06, -0.45], { tilt: open * 1.45 }),
       rig('rope', rope, [swing * 0.5, 0, -0.3]),
-      rig('noose', noose, [swing, 0, -0.3]),
+      rig('noose', noose, [swing, -drop, -0.3]),
+      ...Array.from({ length: 11 }, (_, i) => rig(`rope${i}`, ropeBit, [swing * (0.5 + 0.5 * (i + 1) / 11), 3.3 - (i + 0.5) * 0.2, -0.3], { visible: (i + 0.5) * 0.2 < drop })),
+      rig('ghost', ghost, [Math.sin(t * 4) * 0.18, 1.5 + soul * 2.6, 0.95], { visible: soul > 0 && soul < 0.97, scale: 1.25 - soul * 0.5 }),
     ],
     labels: [],
-    camera: { target: [0, 2.15, 0], width: 8.4, height: 5.4, center: 0, yaw: 0, pitch: 0.2 },
+    camera: { target: [0, 2.15, 0], width: 8.4 - near * 6, height: 5.4 - near * 3.2, center: 0, yaw: 0, pitch: 0.2 },
   };
 }

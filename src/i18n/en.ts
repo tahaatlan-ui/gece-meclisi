@@ -144,6 +144,8 @@ export const en: Dict = {
     server: "Could not create the room. Restart the app.",
   },
   game: {
+    packHint: 'Your fellow vampires are marked with a symbol above their houses.',
+    noteShort: 'Notes',
     stayed: 'You are staying home.',
     replay: "▶ Watch again",
     tapHouse: "Tap a house to choose.",

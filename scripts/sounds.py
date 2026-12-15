@@ -78,6 +78,13 @@ SOUNDS = {
     'win': (mix(*[(i * 0.14, tone(f, 0.5 if i < 3 else 1.3, 0.5, 3.5 if i < 3 else 2.2, partials=BELL))
                   for i, f in enumerate((392, 523.3, 659.3, 784))]), 0.6),
     'lose': (mix(*[(i * 0.28, tone(f, 0.9, 0.55, 2.6, partials=SOFT)) for i, f in enumerate((392, 349.2, 311.1, 261.6))]), 0.55),
+    # Yarasa sürüsü: hızlanıp çoğalan kanat çırpışları ve ince çığlıklar
+    'wings': (mix(*[(1.2 * (i / 26) ** 0.8, noise(0.05, 0.25 + 0.6 * i / 26, 55, 0.55)) for i in range(26)],
+                  *[(t, tone(2900, 0.09, 0.22, 30, to=3900)) for t in (0.2, 0.55, 0.7, 1.0)],
+                  (0, tone(70, 1.4, 0.5, 1.4, attack=0.5, partials=SOFT))), 0.6),
+    # Isırık: keskin bir hamle, ardından iki kalp atışı
+    'bite': (mix((0, noise(0.22, 0.9, 14, 0.15, attack=0.08)), (0.2, noise(0.06, 1.0, 55, 0.6)), (0.2, tone(320, 0.3, 0.7, 14, to=70)),
+                 *[(t, tone(58, 0.2, 1.0, 20, attack=0.004)) for t in (0.55, 0.8)]), 0.8),
 }
 
 os.makedirs(OUT, exist_ok=True)
