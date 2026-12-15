@@ -184,3 +184,10 @@ Olaylar yalnızca kendi evinin penceresinden, dışarıdan görünür (ev içi m
 5. Üst üste 3 tur kimse ölmezse: berabere.
 
 Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanmıştır.
+
+## Güncellemeler (ev çeşitliliği, performans, oylama)
+- Evler: çatı renkleri aynı; duvar/kapı rengi, baca yönü, panjur, çiçeklik, tabela, yel değirmeni, kabak gibi küçük farklar.
+- Ölen oyuncunun evi: kapı açık kalır, ışıklar yanmaz, kapıda mezar taşı durur.
+- Bombacı patlatınca bombalanan evler şafaktan sonra yıkık (kömürleşmiş, közlü) modelle görünür.
+- Ayarlar > Çizim hızı: Pil dostu 30 / Akıcı 60.
+- Oylama sonucu kartı (kim kime oy verdi) 10 sn gösterilir; notlarda "Gün N:" satırı otomatik.

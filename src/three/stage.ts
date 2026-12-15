@@ -176,7 +176,7 @@ function life(night: boolean, t: number): Rig[] {
 // ---- Köy ----
 
 export interface VillageInput {
-  players: { id: string; character: CharacterId; alive: boolean }[];
+  players: { id: string; character: CharacterId; alive: boolean; ruined?: boolean }[];
   you: string;
   night: boolean;
   selected: string | null;
@@ -444,7 +444,7 @@ const sharedCache = new Map<boolean, ReturnType<typeof shared>>();
 
 function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
   // Kıyafet köyün değişmeyen kısmını etkilemez.
-  const key = `village:${input.isDark}:` + input.players.map((x) => (x.alive ? '1' : '0')).join('');
+  const key = `village:${input.isDark}:` + input.players.map((x) => (x.ruined ? (x.alive ? 'r' : 'x') : x.alive ? '1' : '0')).join('');
   const cached = sceneryCache.get(key);
   if (cached) return cached;
 
@@ -465,13 +465,14 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
       continue;
     }
     const s = lot(k);
-    const own = [rig(`house-${pl.id}`, m.house(p, k), s.home, { rotY: s.rotY, scale: 0.94 })];
+    const state = pl.ruined ? 'ruin' : pl.alive ? 'alive' : 'dead';
+    const own = [rig(`house-${pl.id}`, m.house(p, k, state), s.home, { rotY: s.rotY, scale: 0.94 })];
     if (!pl.alive) own.push(rig(`grave-${pl.id}`, m.grave(), s.door, { rotY: s.rotY }));
     rigs.push(...own);
     const lights: Light[] = [];
     const c = Math.cos(s.rotY), si = Math.sin(s.rotY);
     // Ölünün evinde ışık yanmaz.
-    if (pl.alive) {
+    if (pl.alive && !pl.ruined) {
       for (const [x, y, z, r, strength] of HOUSE_GLOWS) {
         const pos: Vec3 = [s.home[0] + (x * c + z * si) * 0.94, y * 0.96, s.home[2] + (-x * si + z * c) * 0.94];
         lights.push({ pos, radius: r, color: WARM });
@@ -480,7 +481,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
       // Kapının önüne vuran sıcak ışık.
       if (p.dark) glows.push({ pos: [s.door[0], 0.3, s.door[2]], radius: 1.9, color: '#ff8a26', strength: 0.2 });
     }
-    layers.push({ key: `house:${k}:${pl.alive}`, rigs: own, lights });
+    layers.push({ key: `house:${k}:${state}:${pl.alive}`, rigs: own, lights });
   }
 
   // Köyün çevresinde mor sis bulutları.

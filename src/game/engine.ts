@@ -72,6 +72,8 @@ export interface PublicPlayer {
   character: CharacterId;
   alive: boolean;
   online: boolean;
+  /** Evi bombayla yıkıldı (herkes görür). */
+  ruined: boolean;
   /** Yalnızca bu oyuncunun görmeye hakkı varsa dolu. */
   role: RoleId | null;
 }
@@ -135,6 +137,10 @@ export class Game {
   private quietRounds = 0;
   private winner: Winner | null = null;
   private bombs = new Set<string>();
+  /** Patlayan bombalarla yıkılmış evler. */
+  private ruins = new Set<string>();
+  /** Bu gece yıkılanlar: sabaha kadar görünmez. */
+  private freshRuins = new Set<string>();
 
   constructor(
     lobbyPlayers: LobbyPlayer[],
@@ -299,6 +305,7 @@ export class Game {
 
   /** Gece sırası TASARIM.md bölüm 5'tekiyle aynıdır. */
   private resolveNight(): void {
+    this.freshRuins.clear();
     const alive = this.players.filter((p) => p.alive); // gece başındaki durum
     const locked = new Set(alive.filter((p) => p.lockedDay === this.day).map((p) => p.id));
     const pickOf = (p: Player) => (locked.has(p.id) ? null : this.picks.get(p.id) ?? null);
@@ -434,6 +441,7 @@ export class Game {
             this.kill(p.id, 'bomb');
           }
         }
+        for (const house of this.bombs) { this.ruins.add(house); this.freshRuins.add(house); }
         this.bombs.clear();
       } else if (t && t !== b.id) {
         this.bombs.add(t);
@@ -663,6 +671,7 @@ export class Game {
       bombs: me.role === 'bombaci' ? [...this.bombs] : null,
       players: this.players.map((p) => ({
         id: p.id, name: p.name, character: p.character, alive: p.alive || hidden.has(p.id), online: p.online,
+        ruined: this.ruins.has(p.id) && !(this.phase === 'dawn' && this.freshRuins.has(p.id)),
         role: sees(p) ? p.role : null,
       })),
       action: targets && { kind: this.kindFor(me), targets, chosen: this.picks.get(id) ?? null, done: this.picks.has(id) },

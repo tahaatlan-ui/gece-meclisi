@@ -7,10 +7,10 @@ import { bake, shadows } from '../src/three/mesh';
 import { layerInputs, menuFrame, villageFrame, type Frame } from '../src/three/stage';
 
 // Menü, her evi dolu (yaşayan ve ölü) köy ve boş arsalar: hangi oyun kurulursa kurulsun hepsi hazır olur.
-const village = (count: number, alive: boolean) => villageFrame({
-  players: DEFAULT_LOOKS.slice(0, count).map((character, i) => ({ id: `p${i}`, character, alive })), you: '', night: false, selected: null,
+const village = (count: number, alive: boolean, ruined = false) => villageFrame({
+  players: DEFAULT_LOOKS.slice(0, count).map((character, i) => ({ id: `p${i}`, character, alive, ruined })), you: '', night: false, selected: null,
 }, 0);
-const frames: Frame[] = [menuFrame(0), village(12, true), village(12, false), village(0, true)];
+const frames: Frame[] = [menuFrame(0), village(12, true), village(12, false), village(12, false, true), village(12, true, true), village(0, true)];
 const seen = new Map(frames.flatMap(layerInputs).map((l) => [l.key, l]));
 
 // sRGB'den doğrusal renge (ekran kartının beklediği).

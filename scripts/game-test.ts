@@ -290,6 +290,9 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
   t.act(bomber, bomber); t.skip();
   check(houses.slice(0, 3).every((id) => !aliveIn(t.game, id)) && aliveIn(t.game, bomber), 'patlama bombalı evdekileri öldürdü');
   check(events(t.game, houses[0]) === 'diedBlast', 'patlama olayı');
+  const seen = viewOf(t.game, bomber).players;
+  check(houses.slice(0, 3).every((id) => seen.find((x) => x.id === id)!.ruined), 'bombalanan evler yıkık görünür');
+  check(!seen.find((x) => x.id === bomber)!.ruined, 'diğer evler yıkılmaz');
   toNight(t);
   check(t.game.phase === 'night', 'patlamadan sonra oyun sürüyor');
 }

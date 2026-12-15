@@ -136,7 +136,7 @@ const cache = new WeakMap<Part, Compiled>();
 
 /** Ahşap ve taş renkleri dokusunu kendiliğinden alır (evler, köprü, darağacı...). */
 const BY_COLOR: Record<string, number> = {};
-for (const c of ['#9a6236', '#6d4226', '#94552f', '#59321f', '#502c1c', '#8a4c2b', '#b58a5a', '#9d744a', '#86633f', '#a9672f', '#b9773c', '#b37a45', '#b98245', '#a56a36', '#5a3320', '#8a5630', '#8a5a38', '#a06c38']) BY_COLOR[c] = SURF.wood;
+for (const c of ['#9a6236', '#6d4226', '#94552f', '#59321f', '#502c1c', '#8a4c2b', '#b58a5a', '#9d744a', '#86633f', '#a9672f', '#b9773c', '#b37a45', '#b98245', '#a56a36', '#5a3320', '#8a5630', '#8a5a38', '#a06c38', '#a05d34', '#8a4f2c', '#9b5d38', '#885030', '#a26238']) BY_COLOR[c] = SURF.wood;
 for (const c of ['#8b7a70', '#877569', '#a99a8c', '#9a8a80', '#83756f', '#ab9b8c', '#b4b1ab', '#d0cdc5', '#99968f', '#9d9b97', '#b6b3ad', '#85837f']) BY_COLOR[c] = SURF.stone;
 
 function compile(part: Part): Compiled {
