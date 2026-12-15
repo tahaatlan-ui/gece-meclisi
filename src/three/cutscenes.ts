@@ -1,3 +1,4 @@
+import type { SoundId } from '../audio/types';
 import type { NightEventKind } from '../game/events';
 
 /**
@@ -34,3 +35,26 @@ export const CUTSCENES: Record<NightEventKind, Beat[]> = {
   diedByGuard: [enter, b('golge', 'bicakla', 900), fall],
   hunterShot: [enter, b('golge', 'atesEt', 800), fall],
 };
+
+/** Sahneler arasındaki boşluk (ms). Görüntü ve ses aynı değeri kullanır. */
+export const EVENT_GAP = 600;
+
+const CUES: Partial<Record<Action, SoundId>> = {
+  bicakla: 'stab', yesilArtilar: 'heal', kalkan: 'shield', yelek: 'shield',
+  tuzakKapan: 'trap', patlama: 'boom', atesEt: 'shot', yereDus: 'death',
+};
+
+/** Animasyonda hangi anda (ms) hangi sesin çalacağı. */
+export function cutsceneCues(events: NightEventKind[]): { at: number; sound: SoundId }[] {
+  const cues: { at: number; sound: SoundId }[] = [];
+  let at = 0;
+  for (const event of events) {
+    for (const beat of CUTSCENES[event]) {
+      const sound = CUES[beat.action];
+      if (sound) cues.push({ at, sound });
+      at += beat.ms;
+    }
+    at += EVENT_GAP;
+  }
+  return cues;
+}

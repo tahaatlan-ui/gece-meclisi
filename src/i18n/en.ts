@@ -4,6 +4,25 @@ export const en: Dict = {
   appName: 'Crimson Village',
   tagline: 'At night, all fall silent. At dawn, the village decides.',
   menu: { create: 'Create Room', join: 'Join Room', guide: 'Role Guide', settings: 'Settings', language: 'Language' },
+  guide: {
+    howTitle: 'How to play',
+    how: [
+      '5-12 people on the same Wi-Fi. One creates a room, the others join.',
+      'At night everyone walks to a house and uses their ability there.',
+      'In the morning the news is announced. Only you see what happened to you.',
+      'By day you discuss and vote on who to hang.',
+    ],
+    goal: 'To win: {goal}',
+  },
+  settings: {
+    sound: 'Sound effects',
+    animated: 'Animated menu background',
+    animatedHint: 'Turn off if your phone slows down or gets warm.',
+    theme: 'Light and dark theme follow your phone setting.',
+    auto: 'Phone language',
+    on: 'On',
+    off: 'Off',
+  },
   teams: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral' },
   goals: {
     koy: 'Eliminate every vampire, the Serial Killer and the Bomber.',

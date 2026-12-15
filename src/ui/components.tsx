@@ -1,5 +1,6 @@
 import type { ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View, type TextInputProps } from 'react-native';
+import { play } from '../audio/sounds';
 import { useTheme } from './theme';
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -39,7 +40,7 @@ export function Button({ label, onPress, disabled, selected, small }: ButtonProp
   return (
     <Pressable
       accessibilityRole="button"
-      onPress={onPress}
+      onPress={() => { play('tap'); onPress(); }}
       disabled={disabled}
       style={[
         small ? styles.small : styles.button,

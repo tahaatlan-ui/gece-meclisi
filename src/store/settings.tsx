@@ -1,0 +1,70 @@
+import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
+import { File, Paths } from 'expo-file-system';
+import { setSoundEnabled } from '../audio/sounds';
+import type { Lang } from '../i18n';
+
+export interface Settings {
+  /** null = telefonun dilini izle */
+  lang: Lang | null;
+  sound: boolean;
+  /** Menünün arkasındaki canlı 3D köy. Eski telefonlarda kapatılabilir. */
+  animatedMenu: boolean;
+  name: string;
+}
+
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, name: '' };
+const file = () => new File(Paths.document, 'settings.json');
+
+interface Store {
+  settings: Settings;
+  update: (change: Partial<Settings>) => void;
+}
+
+const Context = createContext<Store | null>(null);
+
+export function SettingsProvider({ children }: { children: ReactNode }) {
+  const [settings, setSettings] = useState<Settings>(DEFAULTS);
+  // Dosya okunmadan yapılan değişiklikler okununca silinmesin.
+  const changed = useRef<Partial<Settings>>({});
+  const queue = useRef<Promise<unknown>>(Promise.resolve());
+
+  useEffect(() => {
+    (async () => {
+      try {
+        const saved = file();
+        if (!saved.exists) return;
+        const stored = JSON.parse(await saved.text()) as Partial<Settings>;
+        setSettings({ ...DEFAULTS, ...stored, ...changed.current });
+      } catch {
+        // bozuk ya da okunamayan dosya: varsayılanlarla devam
+      }
+    })();
+  }, []);
+
+  useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
+
+  const update = (change: Partial<Settings>) => {
+    changed.current = { ...changed.current, ...change };
+    setSettings((current) => {
+      const next = { ...current, ...change };
+      queue.current = queue.current.then(async () => {
+        try {
+          const target = file();
+          if (!target.exists) target.create();
+          await target.write(JSON.stringify(next));
+        } catch {
+          // kaydedilemezse ayar yalnızca bu açılışta geçerli olur
+        }
+      });
+      return next;
+    });
+  };
+
+  return <Context.Provider value={{ settings, update }}>{children}</Context.Provider>;
+}
+
+export function useSettings(): Store {
+  const value = useContext(Context);
+  if (!value) throw new Error('SettingsProvider eksik');
+  return value;
+}

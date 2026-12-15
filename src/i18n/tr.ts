@@ -2,6 +2,25 @@ export const tr = {
   appName: 'Gece Meclisi',
   tagline: 'Gece herkes susar. Meclis sabah toplanır.',
   menu: { create: 'Oda Kur', join: 'Odaya Katıl', guide: 'Roller Rehberi', settings: 'Ayarlar', language: 'Dil' },
+  guide: {
+    howTitle: 'Nasıl oynanır?',
+    how: [
+      'Aynı Wi-Fi ağında 5-12 kişi. Biri oda kurar, diğerleri katılır.',
+      'Gece herkes bir eve gider; yeteneğini gittiği evde kullanır.',
+      'Sabah neler olduğu duyurulur. Başına gelenleri yalnızca sen görürsün.',
+      'Gündüz tartışılır ve bir kişinin asılması için oy verilir.',
+    ],
+    goal: 'Kazanma: {goal}',
+  },
+  settings: {
+    sound: 'Ses efektleri',
+    animated: 'Hareketli menü arka planı',
+    animatedHint: 'Telefon yavaşlıyorsa ya da ısınıyorsa kapat.',
+    theme: 'Aydınlık ve karanlık tema telefonunun ayarını izler.',
+    auto: 'Telefonun dili',
+    on: 'Açık',
+    off: 'Kapalı',
+  },
   teams: { koy: 'Köy', vampir: 'Vampir', tarafsiz: 'Tarafsız' },
   goals: {
     koy: 'Tüm vampirler, Seri Katil ve Bombacı ölsün.',

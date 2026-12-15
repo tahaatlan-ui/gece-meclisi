@@ -1,6 +1,8 @@
 import { useEffect, useState } from 'react';
 import { KeyboardAvoidingView, Platform, ScrollView, StyleSheet, useWindowDimensions, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
+import { play } from '../audio/sounds';
+import type { SoundId } from '../audio/types';
 import { useI18n } from '../i18n';
 import { BOMBS_NEEDED, CHAT_LIMIT, type Clue } from '../game/engine';
 import { ROLES } from '../game/roles';
@@ -8,6 +10,7 @@ import type { RoomStore } from '../store/useRoom';
 import { Button, Card, Field, Label, Row, Title } from '../ui/components';
 import { Notebook } from '../ui/Notebook';
 import { useTheme } from '../ui/theme';
+import { cutsceneCues } from '../three/cutscenes';
 import { palette } from '../three/models';
 import { SceneView } from '../three/SceneView';
 import { cutsceneFrame, villageFrame } from '../three/stage';
@@ -74,6 +77,26 @@ export function Game({ room }: { room: RoomStore }) {
         walkTo, selected: g.action?.chosen ?? null,
       }, time);
 
+  const clip = cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${walkTo}`;
+
+  // Aşama değişince kısa bir işaret sesi.
+  useEffect(() => {
+    const sound: SoundId | null = g.phase === 'night' ? 'night'
+      : g.phase === 'morning' ? 'morning'
+      : g.phase === 'vote' ? 'vote'
+      : g.phase === 'over' ? (g.winnerIds.includes(g.you.id) ? 'win' : 'lose')
+      : g.phase === 'result' && g.deaths.length > 0 ? 'death'
+      : null;
+    if (sound) play(sound);
+  }, [g.phase, g.day]);
+
+  // Gece animasyonunun sesleri görüntüyle aynı anda başlar.
+  useEffect(() => {
+    if (!cutscene) return;
+    const timers = cutsceneCues(events).map((c) => setTimeout(() => play(c.sound), c.at));
+    return () => timers.forEach(clearTimeout);
+  }, [clip]);
+
   const send = () => {
     if (!draft.trim()) return;
     room.session.current?.send({ t: 'chat', text: draft });
@@ -83,7 +106,7 @@ export function Game({ room }: { room: RoomStore }) {
   return (
     <View style={styles.fill}>
       <SceneView frame={scene} onPick={tap} inset={open ? panelWidth : 0} dark={isDark} sky={palette(isDark).sky}
-        clip={cutscene ? `cut-${g.day}-${events.join()}-${replay}` : `village-${g.day}-${walkTo}`} />
+        clip={clip} />
 
       <View style={[styles.hud, { backgroundColor: theme.card, borderColor: theme.border }]} pointerEvents="none">
         <Title>{t.game.phase[g.phase]}</Title>

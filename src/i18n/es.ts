@@ -4,6 +4,25 @@ export const es: Dict = {
   appName: 'Consejo Nocturno',
   tagline: 'De noche todos callan. Al alba, el pueblo decide.',
   menu: { create: 'Crear sala', join: 'Unirse a una sala', guide: 'Guía de roles', settings: 'Ajustes', language: 'Idioma' },
+  guide: {
+    howTitle: 'Cómo se juega',
+    how: [
+      'De 5 a 12 personas en la misma Wi-Fi. Una crea la sala y las demás se unen.',
+      'De noche cada uno va a una casa y usa allí su habilidad.',
+      'Por la mañana se anuncian las noticias. Solo tú ves lo que te pasó.',
+      'De día se debate y se vota a quién ahorcar.',
+    ],
+    goal: 'Para ganar: {goal}',
+  },
+  settings: {
+    sound: 'Efectos de sonido',
+    animated: 'Fondo de menú animado',
+    animatedHint: 'Desactívalo si el teléfono va lento o se calienta.',
+    theme: 'El tema claro u oscuro sigue el ajuste de tu teléfono.',
+    auto: 'Idioma del teléfono',
+    on: 'Sí',
+    off: 'No',
+  },
   teams: { koy: 'Pueblo', vampir: 'Vampiros', tarafsiz: 'Neutral' },
   goals: {
     koy: 'Elimina a todos los vampiros, al Asesino en serie y al Dinamitero.',

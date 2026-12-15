@@ -1,7 +1,7 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
-import type { CharacterId } from '../game/characters';
+import { CHARACTER_IDS, type CharacterId } from '../game/characters';
 import type { NightEventKind } from '../game/events';
-import { CUTSCENES, type Beat } from './cutscenes';
+import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
 import * as m from './models';
 import type { Glow, Light, Look } from './mesh';
 import type { Part, Vec3 } from './models';
@@ -358,6 +358,26 @@ export function villageFrame(input: VillageInput, t: number): Frame {
   return { scenery: scenery(input), rigs, hits, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
 }
 
+// ---- Ana menü arka planı ----
+
+const MENU_PLAYERS = CHARACTER_IDS.slice(0, 10).map((character) => ({ id: character, character, alive: true }));
+
+/** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
+export function menuFrame(isDark: boolean, t: number): Frame {
+  const frame = villageFrame({ players: MENU_PLAYERS, you: '', isDark, night: false, walkTo: null, selected: null }, t);
+  const rigs = frame.rigs.map((r) => {
+    const i = MENU_PLAYERS.findIndex((p) => r.key === `player-${p.id}`);
+    if (i < 0) return r;
+    const a = (i / MENU_PLAYERS.length) * Math.PI * 2 + t * 0.14;
+    const pos: Vec3 = [PLAZA[0] + Math.sin(a) * 2.35, Math.abs(Math.sin(t * 5 + i)) * 0.09, PLAZA[2] + Math.cos(a) * 2.35];
+    // Yürüdüğü yöne bakar.
+    return { ...r, pos, rotY: a + Math.PI / 2 };
+  });
+  const breathe = Math.sin(t * 0.09);
+  const camera = { ...frame.camera, width: 25.6 + breathe * 1.1, height: 16.4 + breathe * 0.7, target: [Math.sin(t * 0.05) * 0.6, 0, 0] as Vec3 };
+  return { ...frame, rigs, hits: [], camera };
+}
+
 // ---- Gece olayları: yalnızca evinin penceresinden görünür ----
 
 const HOME: Vec3 = [0.5, 0, -0.55];
@@ -424,7 +444,7 @@ const PANES = LIGHTS.map((color) => [m.box([3.4, 2.4, 0.1], [0, 2.0, -1.3], colo
 const facades = new Map<string, Rig[]>();
 
 export const cutsceneLength = (events: NightEventKind[]) =>
-  events.reduce((sum, e) => sum + CUTSCENES[e].reduce((s, b) => s + b.ms, 0) + 600, 0) / 1000;
+  events.reduce((sum, e) => sum + CUTSCENES[e].reduce((s, b) => s + b.ms, 0) + EVENT_GAP, 0) / 1000;
 
 interface State {
   me: Vec3; meTilt: number;
@@ -484,7 +504,7 @@ export function cutsceneFrame(events: NightEventKind[], character: CharacterId, 
       apply(s, b, clamp(left / b.ms), left < b.ms);
       left -= b.ms;
     }
-    left -= 600;
+    left -= EVENT_GAP;
     if (left <= 0) break;
   }
 
