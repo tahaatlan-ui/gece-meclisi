@@ -16,8 +16,8 @@ export interface Settings {
   music: boolean;
   /** Yüzey dokuları; eski telefonlarda kapatılabilir. */
   textures: boolean;
-  /** Çizim kalitesi: düşük (az yorar), dengeli, yüksek. */
-  quality: 'low' | 'mid' | 'high';
+  /** Çizim hızı: düşük (30 kare, az yorar) ya da yüksek (60 kare). */
+  quality: 'low' | 'high';
   /** "Nasıl oynanır" bir kez gösterildi. */
   seenTutorial: boolean;
   name: string;
@@ -25,7 +25,7 @@ export interface Settings {
   look: string;
 }
 
-const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'mid', seenTutorial: false, name: '', look: '' };
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '' };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {

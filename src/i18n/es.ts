@@ -16,8 +16,8 @@ export const es: Dict = {
     goal: 'Para ganar: {goal}',
   },
   settings: {
-    quality: 'Calidad gráfica',
-    qualities: { low: 'Baja', mid: 'Equilibrada', high: 'Alta' },
+    quality: 'Velocidad de dibujo',
+    qualities: { low: 'Ahorro (30)', high: 'Fluida (60)' },
     textures: 'Texturas',
     music: 'Música y ambiente',
     sound: 'Efectos de sonido',

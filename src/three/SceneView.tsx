@@ -201,8 +201,8 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
   );
 }
 
-/** Kalite: ekran çözünürlüğü sınırı ve saniyedeki kare sayısı. */
-const QUALITY = { low: { dpr: 1, gap: 30 }, mid: { dpr: 1.5, gap: 30 }, high: { dpr: 2, gap: 0 } };
+/** Çizim hızı: düşükte kareler arası beklenir (30 kare), yüksekte ekranın hızında (60). */
+const QUALITY = { low: { gap: 28 }, high: { gap: 0 } };
 
 /**
  * Çizimi kendisi sürer: kareler arasında bekler (telefon dinlenir), uygulama arka plana
@@ -229,10 +229,10 @@ function Pace({ gap }: { gap: number }) {
 
 export function SceneView(props: SceneProps) {
   const { settings } = useSettings();
-  const quality = QUALITY[settings.quality] ?? QUALITY.mid;
+  const quality = QUALITY[settings.quality] ?? QUALITY.low;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Canvas orthographic flat dpr={quality.dpr} camera={{ near: 20, far: 170 }}>
+      <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
         <Pace gap={quality.gap} />
         <World {...props} />
       </Canvas>

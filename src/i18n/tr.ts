@@ -14,8 +14,8 @@ export const tr = {
     goal: 'Kazanma: {goal}',
   },
   settings: {
-    quality: 'Çizim kalitesi',
-    qualities: { low: 'Düşük', mid: 'Dengeli', high: 'Yüksek' },
+    quality: 'Çizim hızı',
+    qualities: { low: 'Pil dostu (30)', high: 'Akıcı (60)' },
     textures: 'Yüzey dokuları',
     music: 'Müzik ve ortam sesi',
     sound: 'Ses efektleri',

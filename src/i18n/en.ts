@@ -16,8 +16,8 @@ export const en: Dict = {
     goal: 'To win: {goal}',
   },
   settings: {
-    quality: 'Graphics quality',
-    qualities: { low: 'Low', mid: 'Balanced', high: 'High' },
+    quality: 'Frame rate',
+    qualities: { low: 'Battery saver (30)', high: 'Smooth (60)' },
     textures: 'Surface textures',
     music: 'Music and ambience',
     sound: 'Sound effects',
