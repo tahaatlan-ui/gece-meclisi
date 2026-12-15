@@ -40,7 +40,7 @@ export function presetMix(players: number, kind: Preset): Mix {
 
 // Köyde düz köylü diğerlerinden sık çıksın.
 const WEIGHT: Partial<Record<RoleId, number>> = { koylu: 3, vampir: 2 };
-const TEAM_ODDS: Record<Team, number> = { koy: 0.6, vampir: 0.2, tarafsiz: 0.2 };
+const TEAM_ODDS: Record<Team, number> = { koy: 0.7, vampir: 0.1, tarafsiz: 0.2 };
 
 function pick<T>(items: T[], weight: (item: T) => number, random: () => number): T {
   let left = random() * items.reduce((sum, i) => sum + weight(i), 0);

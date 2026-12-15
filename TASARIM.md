@@ -208,3 +208,14 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Oyunda köy hafifçe sola kayar (inset = sütun genişliğinin %30’u), hem sol üst hem sağ kartlar evleri az örter, oy sayıları örtülmez.
 - Özelleştir: her parça 20 seçenek (şapka/maskede 0 = yok), 4 sütun x 5 satır; satırlar renk ailesidir: 1 kırmızı, 2 turuncu/sarı/kahve, 3 yeşil, 4 mavi, 5 mor/pembe/krem. Ekran sırası LOOK_ORDER, kayıtlı numaralar sabit.
 - Kurban meydanda yığılır (fallen, protokol 14), gece yavaşça yok olur; darağacı ilmiği boyna yatay halka, ip enseden kirişe.
+
+## Denge, bağlantı, hayalet, istatistik (v16)
+- `src/game/bot.ts`: botlar kolay (rastgele) / normal (kendi ipuçları) / zor (ipucu + söylenti + oylamada sürüye uyma). Kimsenin rolünü bilmezler. Lobide kurucu seçer.
+- `scripts/balance.ts`: `tsx scripts/balance.ts [oyun] [seviye] [sezgi]` yüzlerce bot oyunu oynatıp kazanma/rol/olay tablosu yazar (docs/denge-*.md). "Sezgi" gerçek oyuncuların sohbette sezdiği şüpheyi taklit eden yalnızca ölçüm parametresidir.
+- Sürpriz modda rastgele yuvalardan vampir çıkma olasılığı 0.2 → 0.1 (ölçümde vampirler fazla kazanıyordu).
+- Maç şablonları (Lobby.pace): Kısa gece 20/oylama 20/tartışma 60, Normal 30/30/90, Strateji 40/45/180 sn. Tartışma süresi ayrıca değiştirilebilir.
+- Yeniden bağlanma: oyundayken kopan istemci 2 sn arayla aynı koltuk jetonuyla yeniden dener (3 dk); uygulama kapanırsa 15 dk içinde menüde "Oyuna dön" çıkar (session.json). Kurucu kapanırsa oyun biter.
+- Hayalet görevleri: ölüler fener söndürür (25 sn, herkes görür) ve çan çalar (herkeste ses); 6 sn bekleme. Oyunun sonucunu etkilemez.
+- İstatistik/başarım: telefonda stats.json; 16 başarım; oyun bitince bildirim. Engine hikâyesinde `saver` alanı doktor/muhafız/yelek/tuzakçıyı tutar.
+- Erişilebilirlik: renk körü sembolleri (isim yanında), büyük yazı (×1.25), titreşim (olay seslerinin yerine).
+- Protokol 16.

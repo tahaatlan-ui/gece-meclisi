@@ -3,11 +3,15 @@ import { Room, type Peer } from './room';
 import type { Net, Sock } from './types';
 import type { Preset, Slot } from '../game/deal';
 import type { Session } from './client';
+import type { BotLevel } from '../game/bot';
+import type { Pace } from '../game/lobby';
 
 export interface HostSession extends Session {
   setSlot(slot: Slot, count: number): void;
   setReveal(value: boolean): void;
   setDay(seconds: number): void;
+  setPace(pace: Pace): void;
+  setBotLevel(level: BotLevel): void;
   preset(kind: Preset): void;
   addBot(): void;
   removeBot(): void;
@@ -72,6 +76,8 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
     setSlot: (slot, count) => room.setSlot(slot, count),
     setReveal: (value) => room.setReveal(value),
     setDay: (seconds) => room.setDay(seconds),
+    setPace: (pace) => room.setPace(pace),
+    setBotLevel: (level) => room.setBotLevel(level),
     preset: (kind) => room.preset(kind),
     addBot: () => room.addBot(),
     removeBot: () => room.removeBot(),

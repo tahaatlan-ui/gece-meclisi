@@ -12,6 +12,10 @@ interface Props {
   onJoin: () => void;
   onGuide: () => void;
   onSettings: () => void;
+  onStats: () => void;
+  /** Kopan oyuna dönülebilirse oyuncunun adı. */
+  resume: string | null;
+  onResume: () => void;
   error: RoomError | null;
   busy: boolean;
 }
@@ -34,7 +38,7 @@ function Entry({ title, hint, onPress, disabled, primary }: {
   );
 }
 
-export function Home({ name, onName, onCreate, onJoin, onGuide, onSettings, error, busy }: Props) {
+export function Home({ name, onName, onCreate, onJoin, onGuide, onSettings, onStats, resume, onResume, error, busy }: Props) {
   const { t } = useI18n();
   const c = useTheme();
   const disabled = busy || !name.trim();
@@ -48,10 +52,11 @@ export function Home({ name, onName, onCreate, onJoin, onGuide, onSettings, erro
         <Text style={[styles.tagline, { color: c.muted }]}>{t.tagline}</Text>
       </View>
       <Field value={name} onChangeText={onName} placeholder={t.ui.nickname} maxLength={NAME_LIMIT} />
-      <Entry primary title={t.menu.create} hint={t.menu.createHint} onPress={onCreate} disabled={disabled} />
+      {resume && <Entry primary title={`${t.menu.resume} (${resume})`} hint={t.menu.resumeHint} onPress={onResume} disabled={busy} />}
+      <Entry primary={!resume} title={t.menu.create} hint={t.menu.createHint} onPress={onCreate} disabled={disabled} />
       <Entry title={t.menu.join} hint={t.menu.joinHint} onPress={onJoin} disabled={disabled} />
       <View style={styles.links}>
-        {([[t.menu.guide, onGuide], [t.menu.settings, onSettings]] as const).map(([label, press]) => (
+        {([[t.menu.guide, onGuide], [t.menu.stats, onStats], [t.menu.settings, onSettings]] as const).map(([label, press]) => (
           <Press key={label} label={label} onPress={press} style={styles.link}>
             <Text style={[styles.linkText, { color: c.text }]}>{label}</Text>
           </Press>

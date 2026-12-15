@@ -35,6 +35,18 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         <Label muted>{t.settings.animatedHint}</Label>
       </Card>
 
+      <Card>
+        <Row>
+          <Button small selected={settings.colorBlind} label={`${t.settings.colorBlind}: ${toggle(settings.colorBlind)}`}
+            onPress={() => update({ colorBlind: !settings.colorBlind })} />
+          <Button small selected={settings.bigText} label={`${t.settings.bigText}: ${toggle(settings.bigText)}`}
+            onPress={() => update({ bigText: !settings.bigText })} />
+          <Button small selected={settings.vibrate} label={`${t.settings.vibrate}: ${toggle(settings.vibrate)}`}
+            onPress={() => update({ vibrate: !settings.vibrate })} />
+        </Row>
+        <Label muted>{t.settings.accessHint}</Label>
+      </Card>
+
       <Button small label={t.ui.back} onPress={onBack} />
     </>
   );

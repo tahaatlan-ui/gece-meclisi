@@ -7,6 +7,7 @@ import { MAX_VISITORS, timeline, type Arrival, type Deed, type Step } from './re
 import { editNote, revealedNote, type DeathCause } from './notes';
 import type { AttackResult, StoryEntry } from './story';
 import { ROLES, type RoleCounts, type RoleId } from './roles';
+import { GHOST_COOLDOWN_MS, LAMP_COUNT, LAMP_OFF_MS, type GhostKind, type GhostProgress } from './ghost';
 
 /** Lobide seçilebilen roller. */
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
@@ -105,6 +106,12 @@ export interface GameView {
   blasts: string[];
   /** Son gecenin kurbanları: ertesi gün meydanda yığılıp kalır, gece olurken kaybolur. */
   fallen: string[];
+  /** Hayaletlerin söndürdüğü fenerler (sıra numarası). */
+  lamps: number[];
+  /** Hayaletler çanı her çaldığında artar; telefonlar değişince çan sesi çalar. */
+  bell: number;
+  /** Ölüysen hayalet görevlerindeki ilerlemen. */
+  ghost: GhostProgress | null;
   deaths: string[];
   votes: Record<string, string | null> | null;
   chat: ChatMessage[];
@@ -146,6 +153,11 @@ export class Game {
   /** Bu gece yıkılanlar: sabaha kadar görünmez. */
   private freshRuins = new Set<string>();
   private nightDeaths: string[] = [];
+  private durations = { ...DURATIONS };
+  private lampsOff = new Map<number, number>();
+  private bell = 0;
+  private ghostDone = new Map<string, GhostProgress>();
+  private ghostReady = new Map<string, number>();
 
   constructor(
     lobbyPlayers: LobbyPlayer[],
@@ -154,7 +166,9 @@ export class Game {
     private now: () => number = Date.now,
     private random: () => number = Math.random,
     private dayMs: number = DURATIONS.day,
+    pace: { night: number; vote: number } = { night: DURATIONS.night / 1000, vote: DURATIONS.vote / 1000 },
   ) {
+    this.durations = { ...DURATIONS, night: pace.night * 1000, vote: pace.vote * 1000 };
     const deck: RoleId[] = [];
     for (const id of Object.keys(counts) as RoleId[]) {
       for (let i = 0; i < (counts[id] ?? 0); i++) deck.push(id);
@@ -211,6 +225,28 @@ export class Game {
     if (p) p.note = editNote(p.note, text, p.alive);
   }
 
+  /** Ölü oyuncunun köyde yaptığı küçük şaka: fener söndürmek ya da çan çalmak. */
+  ghostAct(id: string, kind: GhostKind): boolean {
+    const p = this.find(id);
+    if (!p || p.alive || this.phase === 'over' || this.phase === 'reveal' || this.hunters.includes(id)) return false;
+    if (this.now() < (this.ghostReady.get(id) ?? 0)) return false;
+    const done = this.ghostDone.get(id) ?? { lamp: 0, bell: 0 };
+    if (kind === 'lamp') {
+      const lit = Array.from({ length: LAMP_COUNT }, (_, i) => i).filter((i) => !this.lampsOff.has(i));
+      if (!lit.length) return false;
+      this.lampsOff.set(lit[Math.floor(this.random() * lit.length)], this.now() + LAMP_OFF_MS);
+      done.lamp++;
+    } else if (kind === 'bell') {
+      this.bell++;
+      done.bell++;
+    } else {
+      return false;
+    }
+    this.ghostDone.set(id, done);
+    this.ghostReady.set(id, this.now() + GHOST_COOLDOWN_MS);
+    return true;
+  }
+
   setOnline(id: string, online: boolean): void {
     const p = this.find(id);
     if (!p) return;
@@ -220,7 +256,11 @@ export class Game {
 
   /** Süre dolduysa sonraki aşamaya geçer. Bir şey değiştiyse true. */
   tick(): boolean {
-    if (this.phase === 'over' || this.now() < this.endsAt) return false;
+    let moved = false;
+    for (const [lamp, until] of this.lampsOff) {
+      if (this.now() >= until) { this.lampsOff.delete(lamp); moved = true; }
+    }
+    if (this.phase === 'over' || this.now() < this.endsAt) return moved;
     this.advance();
     return true;
   }
@@ -230,7 +270,7 @@ export class Game {
   private enter(phase: Phase, ms?: number): void {
     this.phase = phase;
     this.picks.clear();
-    this.endsAt = phase === 'over' ? this.now() : this.now() + (ms ?? (phase === 'day' ? this.dayMs : DURATIONS[phase]));
+    this.endsAt = phase === 'over' ? this.now() : this.now() + (ms ?? (phase === 'day' ? this.dayMs : this.durations[phase]));
   }
 
   private finishEarly(): void {
@@ -372,7 +412,7 @@ export class Game {
       this.tell({ t: 'caught', actor, target: house });
       if (actor === carrier?.id || role(actor) === 'katil') {
         this.log.push({ kind: 'savedTrap', target: house, actor, blade: role(actor) === 'katil' });
-        this.tell({ t: 'attack', actor, target: house, by: actor === carrier?.id ? 'vampire' : 'serialKiller', result: 'savedTrap' });
+        this.tell({ t: 'attack', actor, target: house, by: actor === carrier?.id ? 'vampire' : 'serialKiller', result: 'savedTrap', saver: trappers.find((p) => free(p) && pickOf(p) === house)?.id });
       }
     }
     const able = (p: Player) => free(p) && !caught.has(p.id);
@@ -415,8 +455,8 @@ export class Game {
     const attacked = new Set<string>();
     /** Kimin kapısına, kime gösterilecek gri gölge gelecek. */
     const arrivals: [viewer: string, house: string, does: Arrival][] = [];
-    const told = (a: (typeof attacks)[number], result: AttackResult) =>
-      this.tell({ t: 'attack', actor: a.actor, target: a.target, by: a.cause === 'vampire' ? 'vampire' : 'serialKiller', result });
+    const told = (a: (typeof attacks)[number], result: AttackResult, saver?: string) =>
+      this.tell({ t: 'attack', actor: a.actor, target: a.target, by: a.cause === 'vampire' ? 'vampire' : 'serialKiller', result, ...(saver && { saver }) });
     for (const a of attacks) {
       attacked.add(a.target);
       const guard = guards.get(a.target);
@@ -426,16 +466,16 @@ export class Game {
         arrivals.push([guard.id, a.target, 'attack']);
         guards.delete(a.target); // muhafız yalnızca ilk saldırganı durdurur
         this.log.push({ kind: 'savedGuard', target: a.target, actor: guard.id, blade: a.cause === 'serialKiller' });
-        told(a, 'savedGuard');
+        told(a, 'savedGuard', guard.id);
         if (!healed.has(a.actor)) this.tell({ t: 'killedByGuard', actor: guard.id, target: a.actor });
         if (!healed.has(guard.id)) this.tell({ t: 'guardDied', actor: a.actor, target: guard.id });
         hit('diedByGuard', a.actor, guard.id, 'guard');
         hit('diedGuarding', guard.id, a.actor, 'guard', a.cause === 'serialKiller');
       } else if (vested.has(a.target)) {
         this.log.push({ kind: 'savedVest', target: a.target, blade: a.cause === 'serialKiller' });
-        told(a, 'savedVest');
+        told(a, 'savedVest', a.target);
       } else if (a.cause !== 'vampire' || role(a.target) !== 'katil') {
-        told(a, healed.has(a.target) ? 'savedDoctor' : 'died');
+        told(a, healed.has(a.target) ? 'savedDoctor' : 'died', healed.get(a.target));
         hit('died', a.target, a.actor, a.cause);
       }
     }
@@ -566,7 +606,7 @@ export class Game {
     this.lastVotes = votes;
     this.afterAnnouncement = 'night';
     // Biri asılıyorsa önce idam sahnesi (yaklaşık 5 sn) oynar, ardından karar ve not kartı 5 sn kalır.
-    this.enter('result', DURATIONS.result + (this.deaths.length ? 5_000 : 0));
+    this.enter('result', this.durations.result + (this.deaths.length ? 5_000 : 0));
   }
 
   private resolveHunter(): void {
@@ -696,6 +736,9 @@ export class Game {
       seen: me.seen,
       blasts: this.phase === 'morning' ? [...this.freshRuins] : [],
       fallen: this.phase === 'dawn' ? [] : [...this.nightDeaths],
+      lamps: this.phase === 'over' ? [] : [...this.lampsOff.keys()],
+      bell: this.bell,
+      ghost: me.alive ? null : this.ghostDone.get(id) ?? { lamp: 0, bell: 0 },
       deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,
       chat: this.chat.filter((m) => over || m.channel === 'village'

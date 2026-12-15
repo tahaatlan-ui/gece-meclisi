@@ -3,7 +3,7 @@ import type { Dict } from './tr';
 export const en: Dict = {
   appName: 'Crimson Village',
   tagline: 'At night, all fall silent. At dawn, the village decides.',
-  menu: { createHint: 'This phone becomes the host', joinHint: 'Find a room on your Wi-Fi', create: 'Create Room', join: 'Join Room', guide: 'Role Guide', settings: 'Settings', language: 'Language' },
+  menu: { createHint: 'This phone becomes the host', joinHint: 'Find a room on your Wi-Fi', create: 'Create Room', join: 'Join Room', guide: 'Role Guide', settings: 'Settings', language: 'Language', resume: 'Back to game', resumeHint: 'Rejoin the dropped game in your seat', stats: 'Statistics' },
   guide: {
     howTitle: 'How to play',
     how: [
@@ -24,6 +24,10 @@ export const en: Dict = {
     animated: 'Animated menu background',
     tips: 'Game tips',
     animatedHint: 'Turn off if your phone slows down or gets warm.',
+    bigText: 'Large text',
+    colorBlind: 'Color-blind mode (symbols)',
+    vibrate: 'Vibration (instead of sound)',
+    accessHint: 'In color-blind mode every player gets a distinct symbol next to their name.',
     theme: 'Light and dark theme follow your phone setting.',
     auto: 'Phone language',
     on: 'On',
@@ -35,7 +39,12 @@ export const en: Dict = {
     rules: 'Rules',
     addBot: '+ Add bot',
     removeBot: '− Remove bot',
-    botHint: 'Bots let you try the game alone: they choose at random and do not chat.',
+    botHint: 'Bots let you try the game alone; they play randomly or smartly by level and do not chat.',
+    botLevelTitle: 'Bot skill',
+    botLevels: { easy: 'Easy', normal: 'Normal', hard: 'Hard' },
+    paceTitle: 'Match preset',
+    paces: { short: 'Quick', normal: 'Normal', long: 'Strategy' },
+    paceHint: 'Quick: 20 s nights · Normal: 30 s · Strategy: long debates',
     day: 'Discussion time',
     seconds: '{n} s',
     mix: 'Role mix',
@@ -100,6 +109,11 @@ export const en: Dict = {
     sonKalan: 'Be the last one alive.',
     hayatta: 'Be alive when the game ends.',
   },
+  stats: {
+    games: 'Games', wins: 'Wins', rate: 'Win rate', survived: 'Finished alive', streak: 'Streak', best: 'Best streak',
+    byRole: 'By role', none: 'No games played yet.', achievements: 'Achievements', locked: 'Locked', reset: 'Reset', confirm: 'Are you sure? Tap again.',
+    list: { first: { name: 'First victory', desc: 'Win a game.' }, untouched: { name: 'Untouchable', desc: 'Win without dying.' }, savior: { name: 'Healer', desc: 'Save 3 people in total as the Doctor.' }, seer: { name: 'Sharp eye', desc: 'Find a vampire as the Seer.' }, vampire: { name: 'Night hunter', desc: 'Win as a vampire.' }, jester: { name: 'Last laugh', desc: 'Get hanged and win as the Jester.' }, hunter: { name: 'Marksman', desc: 'Shoot a vampire as the Hunter.' }, bomber: { name: 'Big bang', desc: 'Kill 3 people in one blast as the Bomber.' }, guardian: { name: 'Gatekeeper', desc: 'Stop an attack as the Guard.' }, trapper: { name: 'Fox trap', desc: 'Catch 2 people in one game as the Trapper.' }, killer: { name: 'Cold-blooded', desc: 'Win as the Serial Killer.' }, survivor: { name: 'Nine lives', desc: 'Win as the Survivor.' }, ghost: { name: 'Ghost master', desc: 'Finish all ghost tasks while dead.' }, games10: { name: 'Council member', desc: 'Play 10 games.' }, wins10: { name: 'Pride of the village', desc: 'Win 10 games.' }, streak3: { name: 'On a roll', desc: 'Win 3 games in a row.' } },
+  },
   roles: {
     koylu: { name: 'Villager', desc: 'No ability. You may wander at night and leave tracks.' },
     doktor: { name: 'Doctor', desc: 'Save the owner of the house you visit. You can protect yourself once.' },
@@ -163,6 +177,11 @@ export const en: Dict = {
     server: "Could not create the room. Restart the app.",
   },
   game: {
+    reconnecting: 'Connection lost, reconnecting...',
+    ghostTasks: 'Ghost tasks',
+    ghostLamp: 'Snuff a lamp',
+    ghostBell: 'Ring the bell',
+    unlocked: 'New achievement',
     ready: 'Ready',
     ghostChat: 'Ghost chat',
     packHint: 'Your fellow vampires are marked with a symbol above their houses. In daytime chat, a message starting with / or : is seen only by vampires.',

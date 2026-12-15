@@ -1,6 +1,7 @@
 // Evlerin üstündeki isim levhaları. Gece bir eve gitmek için levhaya ya da eve dokunulur.
 import { Image, StyleSheet, Text, View } from 'react-native';
 import { project, type Frame } from '../three/stage';
+import { useScale } from '../store/settings';
 import { Press } from './components';
 import { SERIF, useTheme } from './theme';
 
@@ -33,6 +34,8 @@ const SIDE = 20;
 
 export function HouseLabels({ frame, size, inset, names, targets = [], chosen, onPick }: Props) {
   const c = useTheme();
+  const scale = useScale();
+  const width = WIDTH * scale;
   if (!size.width) return null;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="box-none">
@@ -47,10 +50,10 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
         const reach = house.zoom * 2.3;
         const plate = (
           <View style={[
-            styles.plate,
+            styles.plate, { maxWidth: width - SIDE * 2 - 4 },
             { backgroundColor: picked ? c.primary : c.bg, borderColor: who.mine ? c.gold : target ? c.accent : 'transparent' },
           ]}>
-            <Text numberOfLines={1} style={[styles.name, { color: picked ? c.onPrimary : who.dead ? c.muted : who.mine ? c.gold : c.text }]}>
+            <Text numberOfLines={1} style={[styles.name, { fontSize: 10 * scale, color: picked ? c.onPrimary : who.dead ? c.muted : who.mine ? c.gold : c.text }]}>
               {who.mine ? '⌂ ' : who.dead ? '✝ ' : ''}{who.name}{who.mark ? ` ${who.mark}` : ''}
             </Text>
           </View>
@@ -64,7 +67,7 @@ export function HouseLabels({ frame, size, inset, names, targets = [], chosen, o
                 {null}
               </Press>
             )}
-            <View style={[styles.spot, { left: tag.x - WIDTH / 2, top: tag.y - 9 }]} pointerEvents="box-none">
+            <View style={[styles.spot, { left: tag.x - width / 2, top: tag.y - 9, width }]} pointerEvents="box-none">
               <View style={styles.side} pointerEvents="none">
                 {who.icon ? <Image source={who.icon} style={styles.icon} /> : null}
               </View>

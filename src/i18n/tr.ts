@@ -1,7 +1,7 @@
 export const tr = {
   appName: 'Gece Meclisi',
   tagline: 'Gece herkes susar. Meclis sabah toplanır.',
-  menu: { createHint: 'Bu telefon kurucu olur', joinHint: "Aynı Wi-Fi'deki odayı bul", create: 'Oda Kur', join: 'Odaya Katıl', guide: 'Roller Rehberi', settings: 'Ayarlar', language: 'Dil' },
+  menu: { createHint: 'Bu telefon kurucu olur', joinHint: "Aynı Wi-Fi'deki odayı bul", create: 'Oda Kur', join: 'Odaya Katıl', guide: 'Roller Rehberi', settings: 'Ayarlar', language: 'Dil', resume: 'Oyuna dön', resumeHint: 'Kopan oyuna aynı koltukta devam et', stats: 'İstatistikler' },
   guide: {
     howTitle: 'Nasıl oynanır?',
     how: [
@@ -22,6 +22,10 @@ export const tr = {
     animated: 'Hareketli menü arka planı',
     tips: 'Oyun ipuçları',
     animatedHint: 'Telefon yavaşlıyorsa ya da ısınıyorsa kapat.',
+    bigText: 'Büyük yazı',
+    colorBlind: 'Renk körü modu (semboller)',
+    vibrate: 'Titreşim (sesin yerine)',
+    accessHint: 'Renk körü modunda her oyuncunun adının yanında ayrı bir sembol görünür.',
     theme: 'Aydınlık ve karanlık tema telefonunun ayarını izler.',
     auto: 'Telefonun dili',
     on: 'Açık',
@@ -33,7 +37,12 @@ export const tr = {
     rules: 'Kurallar',
     addBot: '+ Bot ekle',
     removeBot: '− Bot çıkar',
-    botHint: 'Botlar oyunu tek başına denemen için: rastgele seçim yapar, sohbet etmez.',
+    botHint: 'Botlar oyunu tek başına denemen için; seviyeye göre rastgele ya da akıllıca oynar, sohbet etmez.',
+    botLevelTitle: 'Bot gücü',
+    botLevels: { easy: 'Kolay', normal: 'Normal', hard: 'Zor' },
+    paceTitle: 'Maç şablonu',
+    paces: { short: 'Kısa', normal: 'Normal', long: 'Strateji' },
+    paceHint: 'Kısa: gece 20 sn · Normal: gece 30 sn · Strateji: uzun tartışma',
     day: 'Tartışma süresi',
     seconds: '{n} sn',
     mix: 'Rol dağılımı',
@@ -98,6 +107,11 @@ export const tr = {
     sonKalan: 'Son hayatta kalan ol.',
     hayatta: 'Oyun bittiğinde yaşıyor ol.',
   },
+  stats: {
+    games: 'Oyun', wins: 'Zafer', rate: 'Kazanma', survived: 'Hayatta bitirdiğin', streak: 'Seri', best: 'En iyi seri',
+    byRole: 'Rollerine göre', none: 'Henüz oyun oynamadın.', achievements: 'Başarımlar', locked: 'Kilitli', reset: 'Sıfırla', confirm: 'Emin misin? Tekrar dokun.',
+    list: { first: { name: 'İlk zafer', desc: 'Bir oyun kazan.' }, untouched: { name: 'Dokunulmaz', desc: 'Hiç ölmeden kazan.' }, savior: { name: 'Şifacı', desc: 'Doktor olarak toplam 3 kişiyi kurtar.' }, seer: { name: 'Keskin göz', desc: 'Kahin olarak bir vampiri bul.' }, vampire: { name: 'Gece avcısı', desc: 'Vampir olarak kazan.' }, jester: { name: 'Son kahkaha', desc: 'Soytarı olarak asılıp kazan.' }, hunter: { name: 'Nişancı', desc: 'Avcı olarak bir vampiri vur.' }, bomber: { name: 'Büyük patlama', desc: 'Bombacı olarak tek patlamada 3 kişiyi öldür.' }, guardian: { name: 'Kapı bekçisi', desc: 'Muhafız olarak bir saldırıyı durdur.' }, trapper: { name: 'Av tuzağı', desc: 'Tuzakçı olarak bir oyunda 2 kişiyi yakala.' }, killer: { name: 'Soğukkanlı', desc: 'Seri Katil olarak kazan.' }, survivor: { name: 'Dokuz canlı', desc: 'Hayatta Kalan olarak kazan.' }, ghost: { name: 'Hayalet usta', desc: 'Ölüyken tüm hayalet görevlerini yap.' }, games10: { name: 'Meclis üyesi', desc: '10 oyun oyna.' }, wins10: { name: 'Köyün gururu', desc: '10 oyun kazan.' }, streak3: { name: 'Üst üste', desc: 'Üst üste 3 oyun kazan.' } },
+  },
   roles: {
     koylu: { name: 'Köylü', desc: 'Yeteneğin yok. Gece gezip iz bırakabilirsin.' },
     doktor: { name: 'Doktor', desc: 'Gittiğin evin sahibini saldırıdan kurtarırsın. Kendini bir kez koruyabilirsin.' },
@@ -161,6 +175,11 @@ export const tr = {
     server: "Oda kurulamadı. Uygulamayı kapatıp yeniden aç.",
   },
   game: {
+    reconnecting: 'Bağlantı koptu, yeniden bağlanılıyor...',
+    ghostTasks: 'Hayalet görevleri',
+    ghostLamp: 'Fener söndür',
+    ghostBell: 'Çan çal',
+    unlocked: 'Yeni başarım',
     ready: 'Hazırım',
     ghostChat: 'Hayalet sohbeti',
     packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli. Gündüz sohbette / ya da : ile başlayan mesajı yalnızca vampirler görür.',

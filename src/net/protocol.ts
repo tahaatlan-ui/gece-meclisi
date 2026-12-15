@@ -1,8 +1,9 @@
 import { parseLook, type CharacterId } from '../game/characters';
 import type { GameView, Phase } from '../game/engine';
 import type { JoinError, Lobby } from '../game/lobby';
+import type { GhostKind } from '../game/ghost';
 
-export const PROTOCOL_VERSION = 14;
+export const PROTOCOL_VERSION = 16;
 export const PORT = 47800;
 export const PING_MS = 3000;
 export const TIMEOUT_MS = 10000;
@@ -15,6 +16,7 @@ export type ClientMessage =
   | { t: 'act'; target: string | null; phase: Phase; day: number }
   | { t: 'chat'; text: string }
   | { t: 'note'; text: string }
+  | { t: 'ghost'; kind: GhostKind }
   | { t: 'character'; id: CharacterId }
   | { t: 'ping' };
 
@@ -70,6 +72,7 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
       typeof m.phase === 'string' && typeof m.day === 'number') {
     return { t: 'act', target: m.target, phase: m.phase as Phase, day: m.day };
   }
+  if (m.t === 'ghost' && (m.kind === 'lamp' || m.kind === 'bell')) return { t: 'ghost', kind: m.kind };
   if (m.t === 'character' && parseLook(m.id)) {
     return { t: 'character', id: m.id as CharacterId };
   }

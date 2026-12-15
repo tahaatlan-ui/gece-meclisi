@@ -1,3 +1,4 @@
+import { Vibration } from 'react-native';
 import { createAudioPlayer, type AudioPlayer } from 'expo-audio';
 import type { SoundId } from './types';
 
@@ -78,14 +79,27 @@ export function setAmbiencePaused(value: boolean): void {
 }
 
 let enabled = true;
+let vibrate = false;
+/** Titreşim açıkken önemli olaylar sesle birlikte (ya da sesin yerine) titretir. */
+const BUZZ: Partial<Record<SoundId, number[]>> = {
+  night: [0, 220], morning: [0, 110, 80, 110], vote: [0, 90], death: [0, 450], stab: [0, 160], bite: [0, 160], boom: [0, 320],
+  trap: [0, 140], shot: [0, 200], toll: [0, 320, 120, 320], heal: [0, 60, 50, 60], shield: [0, 100], win: [0, 90, 70, 90, 70, 240], lose: [0, 520],
+  drum: [0, 70, 60, 70],
+};
 const players = new Map<SoundId, AudioPlayer>();
 
 export function setSoundEnabled(on: boolean): void {
   enabled = on;
 }
 
+export function setVibrationEnabled(on: boolean): void {
+  vibrate = on;
+}
+
 /** Ses çalınamazsa oyun sessizce devam eder. */
 export function play(id: SoundId): void {
+  const buzz = BUZZ[id];
+  if (vibrate && buzz) { try { Vibration.vibrate(buzz); } catch { /* titreşim yoksa geç */ } }
   if (!enabled) return;
   try {
     const known = players.get(id);

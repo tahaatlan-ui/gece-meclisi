@@ -4,6 +4,7 @@ import {
   type StyleProp, type TextInputProps, type ViewStyle,
 } from 'react-native';
 import { play } from '../audio/sounds';
+import { useScale } from '../store/settings';
 import { SERIF, useTheme } from './theme';
 
 export function Screen({ children }: { children: ReactNode }) {
@@ -64,7 +65,8 @@ export function Press({ children, onPress, disabled, style, outer, sound = 'tap'
 
 export function Title({ children, center }: { children: ReactNode; center?: boolean }) {
   const c = useTheme();
-  return <Text style={[styles.title, { color: c.accent }, center && styles.center]}>{children}</Text>;
+  const scale = useScale();
+  return <Text style={[styles.title, { color: c.accent, fontSize: 30 * scale }, center && styles.center]}>{children}</Text>;
 }
 
 /** Başlıkların altındaki süslü çizgi. */
@@ -81,7 +83,8 @@ export function Divider() {
 
 export function Label({ children, muted, bold, center }: { children: ReactNode; muted?: boolean; bold?: boolean; center?: boolean }) {
   const c = useTheme();
-  return <Text style={[{ color: muted ? c.muted : c.text }, bold && styles.bold, center && styles.center]}>{children}</Text>;
+  const scale = useScale();
+  return <Text style={[{ color: muted ? c.muted : c.text, fontSize: (bold ? 16 : 14) * scale }, bold && styles.bold, center && styles.center]}>{children}</Text>;
 }
 
 export function Card({ children }: { children: ReactNode }) {
@@ -103,6 +106,7 @@ interface ButtonProps {
 
 export function Button({ label, onPress, disabled, selected, small, grow, primary }: ButtonProps) {
   const c = useTheme();
+  const scale = useScale();
   return (
     <Press onPress={onPress} disabled={disabled} outer={grow && styles.fill}
       style={[
@@ -115,7 +119,7 @@ export function Button({ label, onPress, disabled, selected, small, grow, primar
         },
         selected && !primary && { backgroundColor: c.border },
       ]}>
-      <Text style={[styles.center, { color: primary ? c.onPrimary : c.text }, !small && styles.strong]}>{label}</Text>
+      <Text style={[styles.center, { color: primary ? c.onPrimary : c.text, fontSize: (small ? 14 : 17) * scale }, !small && styles.strong]}>{label}</Text>
     </Press>
   );
 }

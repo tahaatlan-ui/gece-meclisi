@@ -6,6 +6,7 @@ import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { I18nProvider } from './src/i18n';
 import { SettingsProvider, useSettings } from './src/store/settings';
+import { StatsProvider } from './src/store/stats';
 import { useTheme } from './src/ui/theme';
 import { useRoom } from './src/store/useRoom';
 import { Menu } from './src/screens/Menu';
@@ -67,7 +68,9 @@ export default function App() {
   return (
     <SettingsProvider>
       <I18nProvider>
-        <Root />
+        <StatsProvider>
+          <Root />
+        </StatsProvider>
       </I18nProvider>
     </SettingsProvider>
   );

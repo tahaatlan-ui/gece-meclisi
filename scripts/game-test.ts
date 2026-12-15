@@ -407,3 +407,100 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
   for (let i = 10; i > 4; i--) lobby = removePlayer(lobby, `q${i}`);
   check(sum(lobby) <= 5 && lobby.mix.vampir >= 1, 'oyuncu ayrılınca sayı düşer');
 }
+
+// Yeni: kurban görünümü, maç şablonu, hayalet görevleri, botlar, istatistik.
+import { BotBrain, BotTable, BOT_LEVELS } from '../src/game/bot';
+import { PACE_TIMES, setPace, createLobby as newLobby } from '../src/game/lobby';
+import { ACHIEVEMENTS, EMPTY_STATS, record } from '../src/game/stats';
+import { GHOST_COOLDOWN_MS, LAMP_COUNT, LAMP_OFF_MS } from '../src/game/ghost';
+import { parseClientMessage } from '../src/net/protocol';
+import { symbolMap } from '../src/game/symbols';
+
+{ // Gecenin kurbanı sabah ve gündüz "fallen" listesinde, şafakta boş
+  const { game, who, skip, act } = setup({ vampir: 1, doktor: 1, kahin: 1, koylu: 3 });
+  const v = who('vampir');
+  const victim = who('koylu');
+  skip();
+  act(v, victim);
+  clock += 100_000; game.tick();
+  check(viewOf(game, v).phase === 'dawn' ? viewOf(game, v).fallen.length === 0 : true, 'şafakta kurban listesi boş');
+  if ((game.phase as Phase) === 'dawn') { clock += 100_000; game.tick(); }
+  check((game.phase as Phase) === 'morning' && viewOf(game, v).fallen.includes(victim), 'sabah kurban listede');
+  clock += 100_000; game.tick();
+  check(viewOf(game, who('doktor')).fallen.includes(victim), 'gündüz de listede');
+}
+
+{ // Maç şablonu: gece ve oylama süreleri
+  const lobby = setPace(newLobby(), 'short');
+  check(lobby.daySeconds === PACE_TIMES.short.day && lobby.pace === 'short', 'kısa şablon tartışma süresini de ayarlar');
+  const game = new Game(people(5), { vampir: 1, doktor: 1, kahin: 1, koylu: 2 }, true, () => clock, () => 0.5, 60_000, PACE_TIMES.short);
+  clock += 100_000; game.tick();
+  check(game.phase === 'night' && game.viewFor('p0').remaining === 20_000, 'kısa maçta gece 20 sn');
+}
+
+{ // Hayalet görevleri
+  const { game, who, skip, act } = setup({ vampir: 1, doktor: 1, kahin: 1, koylu: 2 });
+  const v = who('vampir');
+  const victim = who('koylu');
+  check(!game.ghostAct(victim, 'lamp'), 'yaşayan hayalet görevi yapamaz');
+  skip(); act(v, victim); skip();
+  const view = () => viewOf(game, victim);
+  check(!view().you.alive && view().ghost?.lamp === 0, 'ölünce hayalet ilerlemesi görünür');
+  check(viewOf(game, v).ghost === null, 'yaşayanda hayalet ilerlemesi yok');
+  check(game.ghostAct(victim, 'lamp') && viewOf(game, v).lamps.length === 1, 'fener söndü, herkes görür');
+  check(!game.ghostAct(victim, 'bell'), 'bekleme süresi dolmadan ikinci görev olmaz');
+  clock += GHOST_COOLDOWN_MS + 1;
+  const bell = viewOf(game, v).bell;
+  check(game.ghostAct(victim, 'bell') && viewOf(game, v).bell === bell + 1 && view().ghost?.bell === 1, 'çan çalındı');
+  clock += LAMP_OFF_MS + 1;
+  check(game.tick() && viewOf(game, v).lamps.length === 0, 'fener süresi bitince yanar');
+  check(LAMP_COUNT === 7, 'fener sayısı köyle uyumlu');
+}
+
+{ // Ağdan gelen hayalet mesajı doğrulanır
+  check(parseClientMessage({ t: 'ghost', kind: 'lamp' })?.t === 'ghost', 'hayalet mesajı geçerli');
+  check(parseClientMessage({ t: 'ghost', kind: 'x' }) === null, 'bilinmeyen hayalet görevi reddedilir');
+}
+
+{ // Renk körü semboller benzersiz
+  const map = symbolMap(['p3', 'p10', 'p1', 'p2']);
+  check(new Set(Object.values(map)).size === 4 && map.p1 !== map.p10, 'semboller ayrı');
+}
+
+{ // Her seviyedeki botlar oyunu geçerli hamlelerle bitirir; istatistik bir kez sayılır
+  const rnd = (() => { let a = 7; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; })();
+  for (const level of BOT_LEVELS) {
+    let finished = 0, invalid = 0;
+    for (let g = 0; g < 12; g++) {
+      const n = 5 + (g % 8);
+      let now = 1;
+      const game = new Game(people(n), dealRoles(presetMix(n, g % 2 ? 'surprise' : 'balanced'), rnd), true, () => now, rnd, 60_000);
+      const table = new BotTable();
+      const brains = new Map(people(n).map((p) => [p.id, new BotBrain(level, rnd, table)]));
+      for (let step = 0; step < 300 && (game.phase as Phase) !== 'over'; step++) {
+        let acted = true;
+        while (acted && (game.phase as Phase) !== 'over') {
+          acted = false;
+          for (const p of people(n)) {
+            const view = game.viewFor(p.id);
+            brains.get(p.id)!.observe(view);
+            if (!view.action || view.action.done) continue;
+            const choice = brains.get(p.id)!.decide(view);
+            if (choice === undefined) continue;
+            if (game.act(p.id, choice, view.phase, view.day)) acted = true; else invalid++;
+          }
+        }
+        now += game.viewFor('p0').remaining + 1; game.tick();
+      }
+      if ((game.phase as Phase) === 'over') {
+        finished++;
+        const end = game.viewFor('p0');
+        const first = record(EMPTY_STATS, end, 1, 'k');
+        const again = record(first.stats, end, 2, 'k');
+        if (first.stats.games !== 1 || again.stats.games !== 1 || again.unlocked.length) invalid++;
+      }
+    }
+    check(finished === 12 && invalid === 0, `${level} botlar 12 oyunu geçerli hamlelerle bitirdi`);
+  }
+  check(ACHIEVEMENTS.length === 16, '16 başarım tanımlı');
+}

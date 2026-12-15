@@ -12,8 +12,9 @@ import { Guide } from './Guide';
 import { Home } from './Home';
 import { JoinRoom } from './JoinRoom';
 import { SettingsPage } from './SettingsPage';
+import { StatsPage } from './StatsPage';
 
-type Page = 'home' | 'join' | 'guide' | 'settings';
+type Page = 'home' | 'join' | 'guide' | 'settings' | 'stats';
 
 /** Arkada canlı köy, sağda menü paneli. Sayfalar arasında köy yeniden kurulmaz. */
 export function Menu({ room }: { room: RoomStore }) {
@@ -33,7 +34,7 @@ export function Menu({ room }: { room: RoomStore }) {
   }, []);
 
   const animated = settings.animatedMenu;
-  const panelWidth = Math.round(page === 'guide' ? Math.min(560, width * 0.6) : Math.min(420, width * 0.46));
+  const panelWidth = Math.round(page === 'guide' || page === 'stats' ? Math.min(560, width * 0.6) : Math.min(420, width * 0.46));
   // Telefon karanlık temadaysa menüdeki köy gece, aydınlıksa gündüzdür.
   useStage(animated && ready ? { frame: menuFrame, clip: 'menu', night: theme.isDark ? 1 : 0, inset: panelWidth + 40 } : null);
 
@@ -48,10 +49,13 @@ export function Menu({ room }: { room: RoomStore }) {
             <Guide onBack={home} onTutorial={() => setTutorial(true)} />
           ) : page === 'settings' ? (
             <SettingsPage onBack={home} />
+          ) : page === 'stats' ? (
+            <StatsPage onBack={home} />
           ) : (
             <Home name={settings.name} onName={(name) => update({ name })} error={room.error} busy={busy}
               onCreate={() => room.create(settings.name.trim())} onJoin={() => setPage('join')}
-              onGuide={() => setPage('guide')} onSettings={() => setPage('settings')} />
+              onGuide={() => setPage('guide')} onSettings={() => setPage('settings')} onStats={() => setPage('stats')}
+              resume={room.saved ? room.saved.name : null} onResume={room.resume} />
           )}
         </FitScroll>
       </MenuShell>

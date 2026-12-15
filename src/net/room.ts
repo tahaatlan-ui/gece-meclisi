@@ -3,7 +3,8 @@ import { dealRoles, presetMix, SLOTS, validateMix, type Preset, type Slot } from
 import { MIN_PLAYERS } from '../game/roles';
 import { Game } from '../game/engine';
 import { ROLES } from '../game/roles';
-import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setDaySeconds, setSlot, type Lobby } from '../game/lobby';
+import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setBotLevel, setDaySeconds, setPace, setSlot, PACE_TIMES, type Lobby, type Pace } from '../game/lobby';
+import { BotBrain, BotTable, type BotLevel } from '../game/bot';
 import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
 
 export interface Peer {
@@ -26,6 +27,8 @@ export class Room {
   private nextId = 1;
   /** Her botun sıradaki kararı: hangi aşama için ve ne zaman. */
   private botPlans = new Map<string, { key: string; due: number }>();
+  private brains = new Map<string, BotBrain>();
+  private table = new BotTable();
 
   constructor(private now: () => number = Date.now, private random: () => number = Math.random) {}
 
@@ -53,6 +56,7 @@ export class Room {
         // Yalnızca yazana: notu aldığımız ekranında görünsün.
         peer.send({ t: 'game', game: this.game.viewFor(id) });
       }
+      else if (message.t === 'ghost') { if (this.game.ghostAct(id, message.kind)) this.broadcast(); }
       else if (message.t === 'chat') { if (this.game.say(id, message.text)) this.broadcast(); }
       else if (this.game.act(id, message.target, message.phase, message.day)) this.broadcast();
     }
@@ -120,22 +124,19 @@ export class Room {
     let changed = false;
     for (const bot of this.lobby.players) {
       if (!bot.bot) continue;
-      const { phase, day, action, you, players } = game.viewFor(bot.id);
+      const view = game.viewFor(bot.id);
+      let brain = this.brains.get(bot.id);
+      if (!brain) { brain = new BotBrain(this.lobby.botLevel, this.random, this.table); this.brains.set(bot.id, brain); }
+      brain.observe(view);
+      const { phase, day, action } = view;
       if (!action || action.done) continue;
       const key = `${phase}${day}`;
       const plan = this.botPlans.get(bot.id);
       if (plan?.key !== key) {
         this.botPlans.set(bot.id, { key, due: this.now() + 1500 + this.random() * 4000 });
       } else if (this.now() >= plan.due) {
-        // Vampir bot, oylamada kendi ekibine oy vermez.
-        const pack = ROLES[you.role].team === 'vampir'
-          ? new Set(players.filter((p) => p.role && ROLES[p.role].team === 'vampir').map((p) => p.id))
-          : new Set<string>();
-        // "Hazırım" tek seçeneklidir: kendi kimliği elenmesin.
-        // Bot kendini astırmaya çalışmaz.
-        const choices = action.targets.filter((t) => action.kind === 'ready' || (!pack.has(t) && !(action.kind === 'vote' && t === bot.id)));
-        const target = choices[Math.floor(this.random() * choices.length)] ?? null;
-        changed = game.act(bot.id, target, phase, day) || changed;
+        const target = brain.decide(view);
+        if (target !== undefined) changed = game.act(bot.id, target, phase, day) || changed;
       }
     }
     return changed;
@@ -173,6 +174,18 @@ export class Room {
     this.broadcast();
   }
 
+  setPace(pace: Pace): void {
+    if (this.game) return;
+    this.lobby = setPace(this.lobby, pace);
+    this.broadcast();
+  }
+
+  setBotLevel(level: BotLevel): void {
+    if (this.game) return;
+    this.lobby = setBotLevel(this.lobby, level);
+    this.broadcast();
+  }
+
   setReveal(revealOnDeath: boolean): void {
     if (this.game) return;
     this.lobby = { ...this.lobby, revealOnDeath };
@@ -180,10 +193,12 @@ export class Room {
   }
 
   start(): void {
-    const { players, mix, revealOnDeath, daySeconds } = this.lobby;
+    const { players, mix, revealOnDeath, daySeconds, pace } = this.lobby;
     if (this.game || validateMix(mix, players.length).length) return;
     this.botPlans.clear();
-    this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now, Math.random, daySeconds * 1000);
+    this.brains.clear();
+    this.table = new BotTable();
+    this.game = new Game(players, dealRoles(mix), revealOnDeath, this.now, Math.random, daySeconds * 1000, PACE_TIMES[pace]);
     this.broadcast();
   }
 

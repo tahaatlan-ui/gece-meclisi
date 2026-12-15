@@ -1,6 +1,7 @@
 import { DEFAULT_LOOKS, parseLook, type CharacterId } from './characters';
 import { SLOT_MAX, SLOTS, type Mix, type Slot } from './deal';
 import { MAX_PLAYERS } from './roles';
+import type { BotLevel } from './bot';
 
 export const NAME_LIMIT = 16;
 
@@ -19,14 +20,27 @@ export interface Lobby {
   revealOnDeath: boolean;
   /** Tartışma süresi (sn). */
   daySeconds: number;
+  /** Hazır maç şablonu: gece ve oylama süresini belirler. */
+  pace: Pace;
+  /** Botların oyun gücü. */
+  botLevel: BotLevel;
 }
+
+export type Pace = 'short' | 'normal' | 'long';
+export const PACES: Pace[] = ['short', 'normal', 'long'];
+/** Süreler saniye. Tartışma süresi sonradan ayrıca değiştirilebilir. */
+export const PACE_TIMES: Record<Pace, { day: number; night: number; vote: number }> = {
+  short: { day: 60, night: 20, vote: 20 },
+  normal: { day: 90, night: 30, vote: 30 },
+  long: { day: 180, night: 40, vote: 45 },
+};
 
 export type JoinError = 'full' | 'name';
 
 const total = (mix: Mix) => SLOTS.reduce((sum, s) => sum + mix[s], 0);
 
 export function createLobby(): Lobby {
-  return { players: [], mix: { koy: 0, vampir: 0, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true, daySeconds: 90 };
+  return { players: [], mix: { koy: 0, vampir: 0, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true, daySeconds: 90, pace: 'normal', botLevel: 'normal' };
 }
 
 export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boolean): Lobby | JoinError {
@@ -85,4 +99,12 @@ export const DAY_OPTIONS = [60, 90, 120, 180, 240, 300];
 
 export function setDaySeconds(lobby: Lobby, seconds: number): Lobby {
   return DAY_OPTIONS.includes(seconds) ? { ...lobby, daySeconds: seconds } : lobby;
+}
+
+export function setPace(lobby: Lobby, pace: Pace): Lobby {
+  return PACES.includes(pace) ? { ...lobby, pace, daySeconds: PACE_TIMES[pace].day } : lobby;
+}
+
+export function setBotLevel(lobby: Lobby, botLevel: BotLevel): Lobby {
+  return { ...lobby, botLevel };
 }

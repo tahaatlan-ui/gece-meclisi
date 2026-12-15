@@ -6,7 +6,11 @@ import type { SoundId } from '../audio/types';
 import { useI18n } from '../i18n';
 import { BOMBS_NEEDED, type Clue } from '../game/engine';
 import { ROLES } from '../game/roles';
-import { useSettings } from '../store/settings';
+import { useScale, useSettings } from '../store/settings';
+import { useStats } from '../store/stats';
+import { symbolMap } from '../game/symbols';
+import { BELL_GOAL, LAMP_GOAL } from '../game/ghost';
+import { ACHIEVEMENTS, type AchievementId } from '../game/stats';
 import { Credits } from '../ui/Credits';
 import { HangCard } from '../ui/HangCard';
 import { HouseLabels } from '../ui/HouseLabels';
@@ -31,6 +35,9 @@ export function Game({ room }: { room: RoomStore }) {
   const [note, setNote] = useState(g.myNote);
   const [size, setSize] = useState({ width: 0, height: 0 });
   const { settings } = useSettings();
+  const scale = useScale();
+  const { add: addStats } = useStats();
+  const [unlocked, setUnlocked] = useState<AchievementId[]>([]);
   /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
   const [card, setCard] = useState<string | null>(null);
   const [credits, setCredits] = useState(false);
@@ -51,7 +58,8 @@ export function Game({ room }: { room: RoomStore }) {
   }, [room.endsAt]);
 
   const player = (id: string) => g.players.find((p) => p.id === id)!;
-  const name = (id: string) => player(id).name;
+  const symbols = settings.colorBlind ? symbolMap(g.players.map((p) => p.id)) : null;
+  const name = (id: string) => `${symbols ? `${symbols[id]} ` : ''}${player(id).name}`;
   const fill = (text: string, value: string) => text.replace('{name}', value);
   const isVampire = ROLES[g.you.role].team === 'vampir';
   const announcing = g.phase === 'morning' || g.phase === 'result';
@@ -123,7 +131,7 @@ export function Game({ room }: { room: RoomStore }) {
 
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
-    players, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen,
+    players, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
@@ -161,6 +169,25 @@ export function Game({ room }: { room: RoomStore }) {
     const timer = setTimeout(() => setCredits(true), 2500);
     return () => clearTimeout(timer);
   }, [g.phase]);
+
+  // Oyun bitince sayılır; yeni başarımlar kısa süre gösterilir.
+  useEffect(() => {
+    if (g.phase !== 'over') return;
+    const fresh = addStats(g);
+    if (!fresh.length) return;
+    setUnlocked(fresh);
+    const timer = setTimeout(() => setUnlocked([]), 9000);
+    return () => clearTimeout(timer);
+  }, [g.phase]);
+
+  // Hayaletlerden biri çanı çalınca herkesin telefonunda çalar.
+  const bellSeen = useRef(g.bell);
+  useEffect(() => {
+    if (g.bell !== bellSeen.current) play('toll');
+    bellSeen.current = g.bell;
+  }, [g.bell]);
+  const ghostOn = !g.you.alive && g.ghost && g.phase !== 'over' && g.phase !== 'reveal' && g.phase !== 'hunter';
+  const haunt = (kind: 'lamp' | 'bell') => room.session.current?.send({ t: 'ghost', kind });
 
   // Not kartı idam sahnesi bitince açılır.
   const [hangShown, setHangShown] = useState(false);
@@ -232,7 +259,7 @@ export function Game({ room }: { room: RoomStore }) {
     if (sign) marks[c.target] = sign;
   }
   const names = Object.fromEntries(g.players.map((p) => [p.id, {
-    name: p.online ? p.name : `${p.name} ⚠`, mine: p.id === g.you.id, dead: !p.alive, votes: tally[p.id],
+    name: `${symbols ? `${symbols[p.id]} ` : ''}${p.online ? p.name : `${p.name} ⚠`}`, mine: p.id === g.you.id, dead: !p.alive, votes: tally[p.id],
     icon: p.role && p.id !== g.you.id ? ROLE_ICONS[p.role] : undefined,
     // Daha önce baktığın evler işaretli kalır (en son sonuç).
     mark: marks[p.id],
@@ -304,8 +331,21 @@ export function Game({ room }: { room: RoomStore }) {
         </Press>
       </View>
 
+      {room.reconnecting && (
+        <View style={[styles.banner, { backgroundColor: theme.bg, borderColor: theme.gold }]} pointerEvents="none">
+          <Text style={[styles.bannerText, { color: theme.text, fontSize: 14 * scale }]}>📡 {t.game.reconnecting}</Text>
+        </View>
+      )}
+
       {g.phase !== 'over' && (
         <View style={styles.note}>
+          {ghostOn && g.ghost && (
+            <View style={[styles.ghost, { backgroundColor: theme.card, borderColor: theme.border }]}>
+              <Label muted>👻 {t.game.ghostTasks}</Label>
+              <Button small label={`🕯 ${t.game.ghostLamp} ${Math.min(g.ghost.lamp, LAMP_GOAL)}/${LAMP_GOAL}`} onPress={() => haunt('lamp')} />
+              <Button small label={`🔔 ${t.game.ghostBell} ${Math.min(g.ghost.bell, BELL_GOAL)}/${BELL_GOAL}`} onPress={() => haunt('bell')} />
+            </View>
+          )}
           {g.seen.length > 0 && <Button small label={`🔎 ${t.game.findings}`} onPress={() => setSheet('findings')} />}
           <NoteTab written={note.replace(/Gün\s*\d+:/g, '').trim().length > 0} onPress={() => setSheet('note')} />
         </View>
@@ -316,10 +356,10 @@ export function Game({ room }: { room: RoomStore }) {
           <Text style={[styles.ballotTitle, { color: theme.gold }]}>🗳 {t.game.voteResult}</Text>
           {ballot.map((row) => (
             <View key={row.target ?? 'skip'} style={styles.ballotRow}>
-              <Text style={[styles.ballotTarget, { color: row.top ? theme.gold : theme.text }]}>
+              <Text style={[styles.ballotTarget, { color: row.top ? theme.gold : theme.text, fontSize: 14 * scale }]}>
                 {row.target ? name(row.target) : t.game.abstained} · {t.game.voteCount.replace('{n}', String(row.voters.length))}
               </Text>
-              <Text style={[styles.ballotVoters, { color: theme.muted }]}>← {row.voters.map(name).join(', ')}</Text>
+              <Text style={[styles.ballotVoters, { color: theme.muted, fontSize: 12.5 * scale }]}>← {row.voters.map(name).join(', ')}</Text>
             </View>
           ))}
         </View>
@@ -327,10 +367,10 @@ export function Game({ room }: { room: RoomStore }) {
       <View style={[styles.column, { width: column, right: 8 }]} pointerEvents="box-none">
         <View style={styles.stack} pointerEvents="none">
           {!cutscene && !hanged && !replaying && notices.map((text, i) => (
-            <Text key={i} style={[styles.notice, { backgroundColor: theme.bg, borderColor: theme.gold, color: theme.text }]}>{text}</Text>
+            <Text key={i} style={[styles.notice, { backgroundColor: theme.bg, borderColor: theme.gold, color: theme.text, fontSize: 13 * scale }]}>{text}</Text>
           ))}
           {settings.tips && tip && inVillage && !chatOpen && (
-            <Text style={[styles.tip, { backgroundColor: theme.card, color: theme.muted }]}>💡 {tip}</Text>
+            <Text style={[styles.tip, { backgroundColor: theme.card, color: theme.muted, fontSize: 11.5 * scale }]}>💡 {tip}</Text>
           )}
         </View>
 
@@ -357,7 +397,7 @@ export function Game({ room }: { room: RoomStore }) {
           )}
           {inVillage && picks.length > 0 && g.phase !== 'result' && (
             <View style={[styles.picks, { backgroundColor: theme.card }]} pointerEvents="none">
-              {picks.map((line) => <Text key={line} style={[styles.pick, { color: theme.muted }]}>{line}</Text>)}
+              {picks.map((line) => <Text key={line} style={[styles.pick, { color: theme.muted, fontSize: 10.5 * scale }]}>{line}</Text>)}
             </View>
           )}
           <View style={styles.buttons} pointerEvents="box-none">
@@ -396,6 +436,14 @@ export function Game({ room }: { room: RoomStore }) {
           onClose={() => setSheet(null)} onLeave={() => room.leave()} />
       )}
 
+      {unlocked.length > 0 && (
+        <View style={[styles.banner, styles.achievements, { backgroundColor: theme.bg, borderColor: theme.gold }]} pointerEvents="none">
+          {unlocked.filter((id) => ACHIEVEMENTS.includes(id)).map((id) => (
+            <Text key={id} style={[styles.bannerText, { color: theme.gold, fontSize: 14 * scale }]}>🏆 {t.game.unlocked}: {t.stats.list[id].name}</Text>
+          ))}
+        </View>
+      )}
+
       {card && <HangCard game={g} player={card} onClose={() => setCard(null)} />}
       {credits && !card && (
         <Credits game={g} isHost={room.isHost} onMenu={() => room.leave()}
@@ -426,5 +474,9 @@ const styles = StyleSheet.create({
   ballotVoters: { fontSize: 12.5 },
   picks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, borderRadius: 10, padding: 6, opacity: 0.92 },
   pick: { fontSize: 10.5 },
+  banner: { position: 'absolute', top: 10, alignSelf: 'center', borderWidth: 1.5, borderRadius: 14, paddingHorizontal: 14, paddingVertical: 8, gap: 2 },
+  achievements: { top: 54 },
+  bannerText: { fontWeight: '800', textAlign: 'center' },
+  ghost: { borderWidth: 1, borderRadius: 12, padding: 8, gap: 6, alignItems: 'stretch' },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
 });

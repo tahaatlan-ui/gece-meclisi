@@ -4,11 +4,13 @@ import { useKeepAwake } from 'expo-keep-awake';
 import * as Network from 'expo-network';
 import { useI18n } from '../i18n';
 import { SLOT_MAX, SLOTS, validateMix, type MixError } from '../game/deal';
-import { DAY_OPTIONS } from '../game/lobby';
+import { DAY_OPTIONS, PACES } from '../game/lobby';
+import { BOT_LEVELS } from '../game/bot';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/roles';
 import { roomCode } from '../net/qr';
 import { PORT } from '../net/protocol';
-import { useSettings } from '../store/settings';
+import { useScale, useSettings } from '../store/settings';
+import { symbolMap } from '../game/symbols';
 import { QrCode } from '../ui/QrCode';
 import type { RoomStore } from '../store/useRoom';
 import { Button, FitScroll, Label, Row } from '../ui/components';
@@ -27,6 +29,7 @@ export function Lobby({ room }: { room: RoomStore }) {
   const c = useTheme();
   const { settings, loaded, update } = useSettings();
   const { width } = useWindowDimensions();
+  const scale = useScale();
   const [ip, setIp] = useState('');
   const [tab, setTab] = useState<Tab>('players');
   const [size, setSize] = useState({ width: 0, height: 0 });
@@ -60,6 +63,8 @@ export function Lobby({ room }: { room: RoomStore }) {
   const errors = validateMix(lobby.mix, lobby.players.length);
   const total = SLOTS.reduce((sum, s) => sum + lobby.mix[s], 0);
   const showQr = room.isHost && !!ip && ip !== '0.0.0.0';
+  const symbols = settings.colorBlind ? symbolMap(lobby.players.map((p) => p.id)) : null;
+  const sym = (id: string) => (symbols ? `${symbols[id]} ` : '');
 
   const describe = (e: MixError) => {
     let text: string = t.errors[e.code];
@@ -68,8 +73,8 @@ export function Lobby({ room }: { room: RoomStore }) {
   };
 
   const playerName = (p: (typeof lobby.players)[number]) => (
-    <Text key={p.id} numberOfLines={1} style={[styles.player, !showQr && styles.halfName, { color: p.id === room.you ? c.gold : c.text }]}>
-      {p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{p.name}
+    <Text key={p.id} numberOfLines={1} style={[styles.player, !showQr && styles.halfName, { color: p.id === room.you ? c.gold : c.text, fontSize: 14 * scale }]}>
+      {p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{sym(p.id)}{p.name}
     </Text>
   );
 
@@ -78,7 +83,7 @@ export function Lobby({ room }: { room: RoomStore }) {
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {lobby.players.length > 0 && !dressing && (
         <HouseLabels frame={frame(0)} size={size} inset={panelWidth}
-          names={Object.fromEntries(lobby.players.map((p) => [p.id, { name: p.name, mine: p.id === room.you }]))} />
+          names={Object.fromEntries(lobby.players.map((p) => [p.id, { name: `${sym(p.id)}${p.name}`, mine: p.id === room.you }]))} />
       )}
 
       <SidePanel width={panelWidth} page="lobby">
@@ -112,6 +117,13 @@ export function Lobby({ room }: { room: RoomStore }) {
                       onPress={() => room.host.current?.addBot()} />
                     <Button grow small label={t.lobby.removeBot} disabled={!lobby.players.some((p) => p.bot)}
                       onPress={() => room.host.current?.removeBot()} />
+                  </Row>
+                  <Label muted>{t.lobby.botLevelTitle}</Label>
+                  <Row>
+                    {BOT_LEVELS.map((level) => (
+                      <Button key={level} grow small selected={lobby.botLevel === level} label={t.lobby.botLevels[level]}
+                        onPress={() => room.host.current?.setBotLevel(level)} />
+                    ))}
                   </Row>
                   <Label muted>{t.lobby.botHint}</Label>
                 </>
@@ -156,6 +168,13 @@ export function Lobby({ room }: { room: RoomStore }) {
               <Label muted>{t.lobby.total.replace('{total}', String(total)).replace('{players}', String(lobby.players.length))}</Label>
               <Button small label={`${t.ui.reveal}: ${lobby.revealOnDeath ? t.ui.yes : t.ui.no}`}
                 disabled={!room.isHost} onPress={() => room.host.current?.setReveal(!lobby.revealOnDeath)} />
+              <Label muted>{t.lobby.paceTitle}</Label>
+              <Row>
+                {PACES.map((pace) => (
+                  <Button key={pace} grow small selected={lobby.pace === pace} label={t.lobby.paces[pace]}
+                    disabled={!room.isHost} onPress={() => room.host.current?.setPace(pace)} />
+                ))}
+              </Row>
               <Label muted>{t.lobby.day}</Label>
               <Row>
                 {DAY_OPTIONS.filter((s) => room.isHost || s === lobby.daySeconds).map((s) => (

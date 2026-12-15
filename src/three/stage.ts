@@ -1,5 +1,6 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
 import { REPLAY, timeline, type Step } from '../game/replay';
+import { LAMP_COUNT } from '../game/ghost';
 import { DEFAULT_LOOKS, type CharacterId } from '../game/characters';
 import type { SceneId } from '../game/events';
 import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
@@ -186,6 +187,8 @@ export interface VillageInput {
   blasts?: string[];
   /** Son gecenin kurbanları: gündüz meydanda yığılıp kalır, gece olurken kaybolur. */
   fallen?: string[];
+  /** Hayaletlerin söndürdüğü fenerler (LAMPS sırası). */
+  lampsOff?: number[];
 }
 
 /** Yerleşim ekrana göre verilir: u sağa, v yukarı (uzağa). */
@@ -464,6 +467,7 @@ function placeDecor(model: () => Part[], home: Vec3): Vec3 {
   return [x, 0, z];
 }
 const LAMPS: [number, number][] = [[-3.6, -0.6], [3.6, -4.4], [-3.6, -4.4], [3.6, -0.6], [0, -7.2], [-5.6, 3.2], [5.6, 3.2]];
+if (LAMPS.length !== LAMP_COUNT) throw new Error('lamp count');
 
 /** Evin kendi koordinatındaki ışık veren noktalar: [x, y, z, yarıçap, parıltı]. */
 const HOUSE_GLOWS: [number, number, number, number, number][] = [
@@ -498,11 +502,13 @@ function shared(isDark: boolean) {
   };
   const rigs: Rig[] = [flat('firering', m.fireRing(), PLAZA), ...(woods ??= forest())];
   DECOR.forEach(([model, u, v, rotY = 0], i) => rigs.push(rig(`d${i}`, model(), placeDecor(model, at(u * SPREAD, v * SPREAD)), { rotY })));
+  const lampGlows: Glow[][] = [];
   LAMPS.forEach(([u, v], i) => {
     const pos = at(u * SPREAD, v * SPREAD);
     rigs.push(rig(`lamp${i}`, m.lamp(p), pos));
     lights.push({ pos: [pos[0], 1.6, pos[2]], radius: 3, color: WARM });
-    glow([pos[0] + 0.2, 1.7, pos[2] + 0.2], 0.9, 0.7);
+    // Fenerlerin ışığı ayrı tutulur: hayalet söndürünce yalnızca o kapanır.
+    lampGlows.push(p.dark ? [{ pos: [pos[0] + 0.2, 1.7, pos[2] + 0.2], radius: 0.9, color: '#ff9a2e', strength: 0.7 * 0.6 }] : []);
   });
 
   rigs.push(rig('hall', m.hall(p), HALL, { rotY: HALL_TURN }));
@@ -519,14 +525,15 @@ function shared(isDark: boolean) {
     ...groundRigs().map((f) => ({ key: f.key, rigs: [f] })),
     ...chunked(rigs, (r) => r.pos).map((c) => ({ key: `static:${c.id}`, rigs: c.items })),
   ];
-  return { p, lights, glows, rigs: [...groundRigs(), ...rigs], layers };
+  return { p, lights, glows, lampGlows, rigs: [...groundRigs(), ...rigs], layers };
 }
 
 const sharedCache = new Map<boolean, ReturnType<typeof shared>>();
 
-function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
+function scenery(input: { players: VillageInput['players']; isDark: boolean; lampsOff?: number[] }): Scenery {
+  const off = new Set(input.lampsOff ?? []);
   // Kıyafet köyün değişmeyen kısmını etkilemez.
-  const key = `village:${input.isDark}:` + input.players.map((x) => (x.ruined ? (x.alive ? 'r' : 'x') : x.alive ? '1' : '0')).join('');
+  const key = `village:${input.isDark}:${[...off].sort().join('.')}:` + input.players.map((x) => (x.ruined ? (x.alive ? 'r' : 'x') : x.alive ? '1' : '0')).join('');
   const cached = sceneryCache.get(key);
   if (cached) return cached;
 
@@ -535,7 +542,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
   const { p } = base;
   const rigs: Rig[] = [...base.rigs];
   const layers: Layer[] = [...base.layers];
-  const glows: Glow[] = [...base.glows];
+  const glows: Glow[] = [...base.glows, ...base.lampGlows.flatMap((g, i) => (off.has(i) ? [] : g))];
 
   for (let k = 0; k < LOTS; k++) {
     const i = SEATS.indexOf(k);
@@ -593,6 +600,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
   return result;
 }
 
+const LAMP_CAP: Part[] = [m.box([0.31, 0.34, 0.31], [0, 0, 0], '#24232b')];
 const MARK: Part[] = [m.cone(0.3, 0.6, [0, 0, 0], '#ff3b55', 4, [Math.PI, 0, 0], true)];
 /** Kendi evinin çevresindeki ince, soluk altın halka. */
 const HOME_RING: Part[] = Array.from({ length: 44 }, (_, i) =>
@@ -704,7 +712,13 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     labels.push({ id: pl.id, pos: [s.home[0], 3.55, s.home[2]], body: [s.home[0], 1.3, s.home[2]] });
   });
 
-  return { scenery: scenery({ players: input.players, isDark: false }), night: scenery({ players: input.players, isDark: true }), rigs, labels, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
+  // Hayaletin söndürdüğü fener: camın üstüne kara bir başlık oturur.
+  for (const i of input.lampsOff ?? []) {
+    const [u, v] = LAMPS[i] ?? [0, 0];
+    const pos = at(u * SPREAD, v * SPREAD);
+    rigs.push(rig(`lampoff${i}`, LAMP_CAP, [pos[0], 1.66, pos[2]]));
+  }
+  return { scenery: scenery({ players: input.players, isDark: false, lampsOff: input.lampsOff }), night: scenery({ players: input.players, isDark: true, lampsOff: input.lampsOff }), rigs, labels, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
 }
 
 // ---- Özelleştirme: kendi karakterine yakından bak ----

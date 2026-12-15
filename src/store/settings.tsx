@@ -1,6 +1,6 @@
 import { createContext, useContext, useEffect, useRef, useState, type ReactNode } from 'react';
 import { File, Paths } from 'expo-file-system';
-import { setAmbienceEnabled, setSoundEnabled } from '../audio/sounds';
+import { setAmbienceEnabled, setSoundEnabled, setVibrationEnabled } from '../audio/sounds';
 import type { Lang } from '../i18n';
 import { setTextures } from '../three/materials';
 
@@ -23,9 +23,13 @@ export interface Settings {
   name: string;
   /** Son seçilen görünüm; boşsa oda verir. */
   look: string;
+  /** Erişilebilirlik: büyük yazı, oyunculara ayrı semboller, sesin yerine titreşim. */
+  bigText: boolean;
+  colorBlind: boolean;
+  vibrate: boolean;
 }
 
-const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '' };
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '', bigText: false, colorBlind: false, vibrate: false };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {
@@ -62,6 +66,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   useEffect(() => setSoundEnabled(settings.sound), [settings.sound]);
   useEffect(() => setAmbienceEnabled(settings.music), [settings.music]);
   useEffect(() => setTextures(settings.textures), [settings.textures]);
+  useEffect(() => setVibrationEnabled(settings.vibrate), [settings.vibrate]);
 
   const update = (change: Partial<Settings>) => {
     changed.current = { ...changed.current, ...change };
@@ -87,4 +92,9 @@ export function useSettings(): Store {
   const value = useContext(Context);
   if (!value) throw new Error('SettingsProvider eksik');
   return value;
+}
+
+/** Yazı boyu çarpanı (büyük yazı açıksa 1.25). */
+export function useScale(): number {
+  return useSettings().settings.bigText ? 1.25 : 1;
 }

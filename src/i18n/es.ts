@@ -3,7 +3,7 @@ import type { Dict } from './tr';
 export const es: Dict = {
   appName: 'Consejo Nocturno',
   tagline: 'De noche todos callan. Al alba, el pueblo decide.',
-  menu: { createHint: 'Este teléfono será el anfitrión', joinHint: 'Busca una sala en tu Wi-Fi', create: 'Crear sala', join: 'Unirse a una sala', guide: 'Guía de roles', settings: 'Ajustes', language: 'Idioma' },
+  menu: { createHint: 'Este teléfono será el anfitrión', joinHint: 'Busca una sala en tu Wi-Fi', create: 'Crear sala', join: 'Unirse a una sala', guide: 'Guía de roles', settings: 'Ajustes', language: 'Idioma', resume: 'Volver a la partida', resumeHint: 'Vuelve a tu asiento en la partida', stats: 'Estadísticas' },
   guide: {
     howTitle: 'Cómo se juega',
     how: [
@@ -24,6 +24,10 @@ export const es: Dict = {
     animated: 'Fondo de menú animado',
     tips: 'Consejos de juego',
     animatedHint: 'Desactívalo si el teléfono va lento o se calienta.',
+    bigText: 'Texto grande',
+    colorBlind: 'Modo daltónico (símbolos)',
+    vibrate: 'Vibración (en vez de sonido)',
+    accessHint: 'En modo daltónico cada jugador tiene un símbolo distinto junto a su nombre.',
     theme: 'El tema claro u oscuro sigue el ajuste de tu teléfono.',
     auto: 'Idioma del teléfono',
     on: 'Sí',
@@ -35,7 +39,12 @@ export const es: Dict = {
     rules: 'Reglas',
     addBot: '+ Añadir bot',
     removeBot: '− Quitar bot',
-    botHint: 'Los bots sirven para probar el juego a solas: eligen al azar y no chatean.',
+    botHint: 'Los bots sirven para probar el juego a solas; juegan al azar o con astucia según el nivel y no chatean.',
+    botLevelTitle: 'Nivel de bots',
+    botLevels: { easy: 'Fácil', normal: 'Normal', hard: 'Difícil' },
+    paceTitle: 'Tipo de partida',
+    paces: { short: 'Rápida', normal: 'Normal', long: 'Estrategia' },
+    paceHint: 'Rápida: noches de 20 s · Normal: 30 s · Estrategia: debates largos',
     day: 'Tiempo de debate',
     seconds: '{n} s',
     mix: 'Reparto de roles',
@@ -100,6 +109,11 @@ export const es: Dict = {
     sonKalan: 'Sé el último superviviente.',
     hayatta: 'Sigue con vida al terminar la partida.',
   },
+  stats: {
+    games: 'Partidas', wins: 'Victorias', rate: 'Victorias %', survived: 'Terminadas vivo', streak: 'Racha', best: 'Mejor racha',
+    byRole: 'Por rol', none: 'Aún no has jugado.', achievements: 'Logros', locked: 'Bloqueado', reset: 'Restablecer', confirm: '¿Seguro? Toca de nuevo.',
+    list: { first: { name: 'Primera victoria', desc: 'Gana una partida.' }, untouched: { name: 'Intocable', desc: 'Gana sin morir.' }, savior: { name: 'Sanador', desc: 'Salva a 3 personas en total como Doctor.' }, seer: { name: 'Ojo agudo', desc: 'Encuentra un vampiro como Vidente.' }, vampire: { name: 'Cazador nocturno', desc: 'Gana como vampiro.' }, jester: { name: 'Última risa', desc: 'Que te cuelguen y gana como Bufón.' }, hunter: { name: 'Tirador', desc: 'Dispara a un vampiro como Cazador.' }, bomber: { name: 'Gran explosión', desc: 'Mata a 3 personas en una explosión como Bombardero.' }, guardian: { name: 'Guardián de la puerta', desc: 'Detén un ataque como Guardia.' }, trapper: { name: 'Trampa de caza', desc: 'Atrapa a 2 personas en una partida como Trampero.' }, killer: { name: 'Sangre fría', desc: 'Gana como Asesino en serie.' }, survivor: { name: 'Siete vidas', desc: 'Gana como Superviviente.' }, ghost: { name: 'Maestro fantasma', desc: 'Completa todas las tareas de fantasma estando muerto.' }, games10: { name: 'Miembro del consejo', desc: 'Juega 10 partidas.' }, wins10: { name: 'Orgullo del pueblo', desc: 'Gana 10 partidas.' }, streak3: { name: 'Racha', desc: 'Gana 3 partidas seguidas.' } },
+  },
   roles: {
     koylu: { name: 'Aldeano', desc: 'No tienes habilidad. Puedes pasear de noche y dejar rastro.' },
     doktor: { name: 'Médico', desc: 'Salvas al dueño de la casa que visitas. Puedes protegerte una vez.' },
@@ -163,6 +177,11 @@ export const es: Dict = {
     server: "No se pudo crear la sala. Reinicia la app.",
   },
   game: {
+    reconnecting: 'Conexión perdida, reconectando...',
+    ghostTasks: 'Tareas de fantasma',
+    ghostLamp: 'Apagar un farol',
+    ghostBell: 'Tocar la campana',
+    unlocked: 'Nuevo logro',
     ready: 'Listo',
     ghostChat: 'Chat de fantasmas',
     packHint: 'Tus compañeros vampiros llevan un símbolo sobre sus casas. En el chat diurno, un mensaje que empiece por / o : solo lo ven los vampiros.',
