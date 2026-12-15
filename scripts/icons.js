@@ -40,8 +40,8 @@ const SYMBOLS = {
   soytari: fill('M28 64 Q20 40 14 36 Q34 30 40 46 Q42 22 50 16 Q58 22 60 46 Q66 30 86 36 Q80 40 72 64 Z') + fill('M50 16 Q58 22 60 46 L50 64 L40 46 Q42 22 50 16 Z', R) + `<rect x="27" y="63" width="46" height="12" rx="4" fill="${G}"/>` + dot(14, 37, 6, G) + dot(86, 37, 6, G) + dot(50, 16, 6, G),
   // bomba
   bombaci: dot(46, 60, 24) + `<rect x="55" y="30" width="16" height="14" rx="3" transform="rotate(45 63 37)" fill="${I}"/>` + line('M68 32 Q74 18 84 24', 4, G) + fill('M84 14 L87 22 L95 24 L87 27 L85 35 L81 27 L73 25 L81 22 Z', R) + line('M32 55 Q34 44 44 41', 4, D),
-  // hançer
-  katil: fill('M50 12 L60 28 L56 60 H44 L40 28 Z') + line('M50 20 V54', 3, D) + `<rect x="30" y="60" width="40" height="8" rx="4" fill="${G}"/>` + `<rect x="45" y="67" width="10" height="16" fill="${G}"/>` + dot(50, 85, 6, G) + fill('M68 34 Q75 45 68 49 Q61 45 68 34 Z', R),
+  // hançer: kavisli ağız, altın kabza
+  katil: `<g transform="rotate(32 50 50)">${fill('M42 58 C40 38 46 20 68 8 C61 24 59 40 60 58 Z')}${line('M50 54 C49 40 52 28 60 19', 2.5, D)}${fill('M30 56 Q36 66 50 62 Q64 66 70 56 Q72 70 58 70 H42 Q28 70 30 56 Z', G)}${fill('M44 69 H56 Q53 76 57 83 H43 Q47 76 44 69 Z', G)}${line('M45 74 H55 M45 79 H55', 2, D)}<ellipse cx="50" cy="87" rx="11" ry="6" fill="${G}"/>${dot(50, 63, 3.5, R)}</g>` + fill('M72 56 Q81 68 72 73 Q63 68 72 56 Z', R),
   // yelek
   hayatta: fill('M34 18 L44 18 Q50 34 56 18 L66 18 Q66 36 78 40 V82 H22 V40 Q34 36 34 18 Z') + line('M50 36 V80', 4, D) + line('M28 56 H44 M56 56 H72 M28 68 H44 M56 68 H72', 5, G),
 };
@@ -153,8 +153,24 @@ const MORE = {
   ],
 };
 
-/** Seçilen seçenek: 0 = A, 1 = B, 2 = C. */
-const PICK = {};
+/** İkinci tur: D, E, F (tuzakçı yeni; vampir ve lider A'ya yakın). */
+const lips = (y = 0) => `<g transform="translate(0 ${y})">${fill('M16 46 Q32 28 50 38 Q68 28 84 46 Q68 42 50 48 Q32 42 16 46 Z', R)}${fill('M31 44 L45 46 L37 76 Z')}${fill('M55 46 L69 44 L63 76 Z')}</g>`;
+const maw = (y = 0) => `<g transform="translate(0 ${y})">${fill('M18 44 Q50 30 82 44 Q76 82 50 84 Q24 82 18 44 Z', D)}${fill('M24 44 Q50 36 76 44 L74 50 Q50 44 26 50 Z')}${fill('M31 47 L43 47 L37 70 Z')}${fill('M57 47 L69 47 L63 70 Z')}${fill('M37 79 Q50 66 63 79 Q50 86 37 79 Z', R)}</g>`;
+const bigFangs = (y = 0) => `<g transform="translate(0 ${y})">${fill('M18 34 Q50 24 82 34 L80 46 Q50 38 20 46 Z')}${fill('M24 44 L44 42 Q42 64 32 82 Q24 64 24 44 Z')}${fill('M56 42 L76 44 Q76 64 68 82 Q58 64 56 42 Z')}${fill('M32 84 Q37 92 32 95 Q27 92 32 84 Z', R)}</g>`;
+const crown = (y = 0) => `<g transform="translate(0 ${y})">${fill('M26 34 L20 10 L37 23 L50 6 L63 23 L80 10 L74 34 Z', G)}${dot(50, 26, 4, R)}${dot(34, 28, 3, D)}${dot(66, 28, 3, D)}</g>`;
+MORE.vampir.push(lips(-6), maw(-6), bigFangs(-8));
+MORE.lider.push(crown() + lips(8), crown() + maw(6), crown(-2) + `<g transform="translate(50 62) scale(0.78) translate(-50 -58)">${bigFangs()}</g>`);
+MORE.tuzakci.push(
+  // açık kapan (üstten): dişli çember, basma plakası, zincir
+  ring(45, 45, 31, 5) + [0, 36, 72, 108, 144, 180, 216, 252, 288, 324].map((a) => `<path d="M40 16 L45 31 L50 16 Z" fill="${I}" transform="rotate(${a} 45 45)"/>`).join('') + dot(45, 45, 7, R) + ring(71, 71, 5, 3.5, G) + ring(78, 78, 5, 3.5, G) + ring(85, 85, 5, 3.5, G),
+  // kafes
+  ring(50, 16, 6, 4, G) + fill('M20 46 Q24 22 50 22 Q76 22 80 46 Z') + box(18, 74, 64, 10, G, 4) + line('M24 46 V74 M37 44 V74 M50 44 V74 M63 44 V74 M76 46 V74', 5),
+  // tahtayla çivilenmiş kapı
+  fill('M28 84 V34 Q28 16 50 16 Q72 16 72 34 V84 Z') + dot(63, 52, 3.5, D) + line('M18 36 L82 68 M82 36 L18 68', 11, G) + [[24, 39], [76, 65], [76, 39], [24, 65]].map(([x, y]) => dot(x, y, 3, D)).join(''),
+);
+
+/** Seçilen seçenek: 0 = A, 1 = B, 2 = C, 3 = D, 4 = E, 5 = F. */
+const PICK = { doktor: 2, engelleyici: 1 };
 const symbol = (id, v) => (v === 0 ? SYMBOLS[id] : MORE[id][v - 1]);
 
 const TEAM = { koy: '#2f4d7a', vampir: '#7c1426', tarafsiz: '#4b2f63' };
@@ -170,20 +186,17 @@ const NAMES = {
   vampir: 'Vampir', lider: 'Vampir Lideri', engelleyici: 'Engelleyici', soytari: 'Soytarı', bombaci: 'Bombacı', katil: 'Seri Katil', hayatta: 'Hayatta Kalan',
 };
 
-/** Seçim sayfaları: her rolün A, B, C seçeneği yan yana. */
+/** İkinci tur seçim sayfası: A ve yeni D, E, F. */
 async function sheets(page, dir) {
   const ids = Object.keys(SYMBOLS);
-  const groups = [ids.slice(0, 5), ids.slice(5, 10), ids.slice(10, 13), ids.slice(13)];
-  const titles = ['Köy (1/2)', 'Köy (2/2)', 'Vampirler', 'Tarafsızlar'];
-  for (let n = 0; n < groups.length; n++) {
-    await page.setViewportSize({ width: 660, height: 100 });
-    await page.setContent(`<body style="margin:0;padding:18px;background:#150c1d;color:#f4e9da;font-family:serif">
-<div style="font-size:30px;font-weight:bold;margin-bottom:8px">${titles[n]}</div>
-<div style="display:flex;margin-left:180px;font-size:24px;font-weight:bold;color:#e9bd5f">${['A', 'B', 'C'].map((l) => `<div style="width:148px;text-align:center">${l}</div>`).join('')}</div>
-${groups[n].map((id) => `<div style="display:flex;align-items:center;border-top:1px solid #5e3552;padding:8px 0"><div style="width:180px;font-size:23px;font-weight:bold">${ids.indexOf(id) + 1}. ${NAMES[id]}</div>${[0, 1, 2].map((v) => `<div style="width:148px;text-align:center">${svg(id, v, 132)}</div>`).join('')}</div>`).join('')}
+  await page.setViewportSize({ width: 800, height: 100 });
+  await page.setContent(`<body style="margin:0;padding:18px;background:#150c1d;color:#f4e9da;font-family:serif">
+<div style="font-size:30px;font-weight:bold;margin-bottom:8px">Yeni seçenekler</div>
+<div style="display:flex;margin-left:180px;font-size:24px;font-weight:bold;color:#e9bd5f">${['A', 'D', 'E', 'F'].map((l) => `<div style="width:148px;text-align:center">${l}</div>`).join('')}</div>
+${['tuzakci', 'vampir', 'lider'].map((id) => `<div style="display:flex;align-items:center;border-top:1px solid #5e3552;padding:8px 0"><div style="width:180px;font-size:23px;font-weight:bold">${ids.indexOf(id) + 1}. ${NAMES[id]}</div>${[0, 3, 4, 5].map((v) => `<div style="width:148px;text-align:center">${svg(id, v, 132)}</div>`).join('')}</div>`).join('')}
+<div style="display:flex;align-items:center;border-top:1px solid #5e3552;padding:8px 0"><div style="width:180px;font-size:23px;font-weight:bold">16. ${NAMES.katil}</div><div style="width:148px;text-align:center">${svg('katil', 0, 132)}</div><div style="font-size:22px;color:#e9bd5f;padding-left:16px">hançer hali (oyuna eklendi)</div></div>
 </body>`);
-    fs.writeFileSync(`${dir}/rol-sembolleri-${n + 1}.png`, await page.screenshot({ fullPage: true }));
-  }
+  fs.writeFileSync(`${dir}/rol-sembolleri-yeni.png`, await page.screenshot({ fullPage: true }));
 }
 
 (async () => {
