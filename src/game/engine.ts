@@ -1,7 +1,7 @@
 // Oyunun tamamı yalnızca kurucu telefonda çalışır. Diğerlerine sadece viewFor() çıktısı gider.
 import type { CharacterId } from './characters';
 import { cutsceneSeconds } from '../three/cutscenes';
-import { eventsFor, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
+import { eventsFor, windowScenes, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
 import type { LobbyPlayer } from './lobby';
 import { MAX_VISITORS, timeline, type Arrival, type Deed, type Step } from './replay';
 import { editNote, revealedNote, type DeathCause } from './notes';
@@ -495,8 +495,17 @@ export class Game {
       const steps: Step[] = to
         ? [{ t: 'go', house: to, deed: p === carrier ? 'bite' : deeds[p.role] ?? 'visit', ...(caught.has(p.id) && { caught: true }) }]
         : [];
+      // Pencere sahnesinde göreceğin şey köyde bir kez daha oynamaz.
+      const window = new Set(eventsFor(p.id, this.log).map((e) => e.kind));
+      const shown: Record<Arrival, boolean> = {
+        attack: ['savedDoctor', 'savedGuard', 'savedVest', 'died', 'diedGuarding', 'diedByGuard']
+          .some((k) => window.has(k as NightEventKind)),
+        block: window.has('blocked'),
+        trapped: window.has('savedTrap'),
+        walk: false,
+      };
       for (const [viewer, house, does] of arrivals) {
-        if (viewer === p.id && steps.length <= MAX_VISITORS) steps.push({ t: 'visitor', house, does });
+        if (viewer === p.id && !shown[does] && steps.length <= MAX_VISITORS) steps.push({ t: 'visitor', house, does });
       }
       return [p.id, steps];
     }));
@@ -504,7 +513,7 @@ export class Game {
     this.afterAnnouncement = 'day';
     // Önce, hâlâ geceyken, herkesin canlandırması bitsin; sonra sabah duyurusu.
     const seconds = Math.max(0, ...this.players.map((p) =>
-      timeline(this.replays.get(p.id) ?? []).total + cutsceneSeconds(eventsFor(p.id, this.log).map((e) => e.kind))));
+      timeline(this.replays.get(p.id) ?? []).total + cutsceneSeconds(windowScenes(eventsFor(p.id, this.log).map((e) => e.kind), true))));
     if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 2) * 1000);
     else this.enter('morning');
   }

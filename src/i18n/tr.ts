@@ -163,7 +163,6 @@ export const tr = {
     packHint: 'Vampir arkadaşların evlerinin üstündeki sembolle belli.',
     noteShort: 'Notlar',
     stayed: 'Evde kalıyorsun.',
-    replay: "▶ Tekrar izle",
     tapHouse: "Seçmek için bir eve dokun.",
     day: "{n}. gün",
     phase: {

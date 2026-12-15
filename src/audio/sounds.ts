@@ -23,34 +23,38 @@ const FILES: Record<SoundId, number> = {
 };
 
 export type AmbienceId = 'music' | 'night' | 'day';
-const LOOPS: Record<AmbienceId, number> = {
-  music: require('../../assets/sounds/music.wav'),
-  night: require('../../assets/sounds/ambient_night.wav'),
-  day: require('../../assets/sounds/ambient_day.wav'),
+/** Her durumda çalan döngüler ve ses düzeyleri; müzik ile ortam sesi farklı boydadır. */
+const LOOPS: Record<AmbienceId, [file: number, volume: number][]> = {
+  music: [[require('../../assets/sounds/music.m4a'), 0.5]],
+  night: [[require('../../assets/sounds/music_night.m4a'), 0.45], [require('../../assets/sounds/ambient_night.m4a'), 0.35]],
+  day: [[require('../../assets/sounds/music_day.m4a'), 0.4], [require('../../assets/sounds/ambient_day.m4a'), 0.25]],
 };
 
 let ambienceOn = true;
 let wanted: AmbienceId | null = null;
 let paused = false;
-let loop: { id: AmbienceId; player: AudioPlayer } | null = null;
-const loops = new Map<AmbienceId, AudioPlayer>();
+let current: AmbienceId | null = null;
+const loops = new Map<AmbienceId, AudioPlayer[]>();
 
 function syncLoop(): void {
   const next = ambienceOn && !paused ? wanted : null;
-  if (loop && loop.id === next) return;
+  if (current === next) return;
   try {
-    loop?.player.pause();
-    loop = null;
+    if (current) loops.get(current)?.forEach((p) => p.pause());
+    current = null;
     if (!next) return;
-    let player = loops.get(next);
-    if (!player) {
-      player = createAudioPlayer(LOOPS[next]);
-      player.loop = true;
-      player.volume = 0.5;
-      loops.set(next, player);
+    let players = loops.get(next);
+    if (!players) {
+      players = LOOPS[next].map(([file, volume]) => {
+        const player = createAudioPlayer(file);
+        player.loop = true;
+        player.volume = volume;
+        return player;
+      });
+      loops.set(next, players);
     }
-    player.play();
-    loop = { id: next, player };
+    players.forEach((p) => p.play());
+    current = next;
   } catch {
     // ses olmadan da oynanır
   }

@@ -21,6 +21,7 @@ import { SERIF, useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
 import { useStage } from '../three/SceneStage';
 import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, replayFrame, TRAPDOOR_AT, villageFrame } from '../three/stage';
+import { windowScenes } from '../game/events';
 import { replayCues, timeline } from '../game/replay';
 
 export function Game({ room }: { room: RoomStore }) {
@@ -33,7 +34,6 @@ export function Game({ room }: { room: RoomStore }) {
   /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
   const [card, setCard] = useState<string | null>(null);
   const [credits, setCredits] = useState(false);
-  const [replay, setReplay] = useState(0);
   const [sheet, setSheet] = useState<'role' | 'note' | 'findings' | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
   const [readChat, setReadChat] = useState(0);
@@ -87,7 +87,8 @@ export function Game({ room }: { room: RoomStore }) {
     return () => clearTimeout(timer);
   }, [g.day, replayMs]);
   // Gece sahneleri hâlâ geceyken oynar; sonradan yalnızca Avcı'nın atışı gösterilir.
-  const cutscene = events.length > 0 && !replaying && (g.phase === 'dawn' || (announcing && events.includes('hunterShot')));
+  const scenes = windowScenes(events, g.phase === 'dawn');
+  const cutscene = scenes.length > 0 && !replaying && (g.phase === 'dawn' || announcing);
   const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
   const nightTime = g.phase === 'night' || g.phase === 'dawn';
 
@@ -109,11 +110,11 @@ export function Game({ room }: { room: RoomStore }) {
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
   const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
-  const window_ = (time: number) => cutsceneFrame(events.length ? events : ['died'], player(g.you.id).character, true, time);
+  const window_ = (time: number) => cutsceneFrame(scenes.length ? scenes : ['died'], player(g.you.id).character, true, time);
   const scene = hanged ? gallows(hanged) : cutscene ? window_ : replaying ? night_ : village;
 
-  const clip = hanged ? `hang-${g.day}-${replay}`
-    : cutscene ? `cut-${g.day}-${events.join()}-${replay}`
+  const clip = hanged ? `hang-${g.day}`
+    : cutscene ? `cut-${g.day}-${scenes.join()}`
     : replaying ? `night-${g.day}` : villageClip;
 
   // Aşama değişince kısa bir işaret sesi.
@@ -131,7 +132,7 @@ export function Game({ room }: { room: RoomStore }) {
     const cues = hanged
       // Davul, kapak, ardından ağır bir çan.
       ? [{ at: 100, sound: 'drum' as const }, { at: TRAPDOOR_AT * 1000, sound: 'trap' as const }, { at: TRAPDOOR_AT * 1000 + 700, sound: 'toll' as const }]
-      : cutscene ? cutsceneCues(events) : replaying ? replayCues(g.replay) : [];
+      : cutscene ? cutsceneCues(scenes) : replaying ? replayCues(g.replay) : [];
     const timers = cues.map((c) => setTimeout(() => play(c.sound), c.at));
     return () => timers.forEach(clearTimeout);
   }, [clip]);
@@ -316,7 +317,6 @@ export function Game({ room }: { room: RoomStore }) {
             </View>
           )}
           <View style={styles.buttons} pointerEvents="box-none">
-            {cutscene && <Button small label={t.game.replay} onPress={() => setReplay(replay + 1)} />}
             {hasChat && !chatOpen && g.phase !== 'over' && (
               <Button small label={`💬${last > readChat ? ' ●' : ''}`} onPress={() => setChatOpen(true)} />
             )}

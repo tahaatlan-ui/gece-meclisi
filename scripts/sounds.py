@@ -1,6 +1,6 @@
 # Oyundaki bütün sesler burada sentezlenir (hazır ses dosyası kullanılmaz).
 # Yeniden üretmek için: python3 scripts/sounds.py
-import math, os, random, struct, wave
+import math, os, random, struct, subprocess, wave
 
 RATE = 22050
 OUT = os.path.join(os.path.dirname(__file__), '..', 'assets', 'sounds')
@@ -111,38 +111,121 @@ def wind(sec, vol):
 def note(semi, base=220.0):
     return base * 2 ** (semi / 12)
 
-def music():
-    events = []
-    beat = 0.5
-    # La minör: Am - F - C - E, müzik kutusu gibi kırık akorlar
-    for bar, chord in enumerate([(0, 3, 7), (-4, 0, 3), (-9, -5, -2), (-5, -1, 2)]):
-        at = bar * 8 * beat
-        events.append((at, tone(note(chord[0] - 12), 3.9, 0.35, 0.7, attack=0.4, partials=SOFT)))
-        for i, step in enumerate((0, 1, 2, 1, 0, 2, 1, 2)):
-            events.append((at + i * beat, tone(note(chord[step] + (12 if i % 4 == 2 else 0), 440), 1.4, 0.22, 3.2, partials=((1, 1.0), (3, 0.12)))))
-    return looped(32 * beat, events)
+# Müzik parçaları dakikalar sürer ve ortam sesiyle farklı boydadır: ikisi birlikte aynı yere çok geç döner.
+# Hepsi La minörde; bölümler sırayla değişir, ezgiler her bölümde yeniden kurulur.
+MUSIC_BOX = ((1, 1.0), (3, 0.12))
+CELLO = ((1, 1.0), (2, 0.5), (3, 0.28), (4, 0.12))
+CHOIR = ((1, 1.0), (1.004, 0.9), (2, 0.25), (3.01, 0.08))
+AM, F, C, E, DM, G, BDIM = (0, 3, 7), (-4, 0, 3), (-9, -5, -2), (-5, -1, 2), (-7, -4, 0), (-2, 2, 5), (2, 5, 8)
+SCALE = (0, 2, 3, 5, 7, 8, 11, 12, 14, 15)
+
+def swell(semi, sec, vol, partials, base=220.0):
+    """Yavaşça doğup sönen uzun nota."""
+    return tone(note(semi, base), sec, vol, 0.35, attack=sec * 0.35, partials=partials)
+
+def arp(chord, beat, vol, order, high=False):
+    return [(i * beat, tone(note(chord[step] + (12 if high and i % 4 == 2 else 0), 440), 1.5, vol, 3.0, partials=MUSIC_BOX))
+            for i, step in enumerate(order)]
+
+def melody(rng, chord, beats, beat, vol):
+    """Akorun üzerinde seyrek, ağır bir ezgi; güçlü vuruşta akor sesi, aralarda komşu nota."""
+    out, t, last = [], 0, chord[0]
+    while t < beats:
+        length = rng.choice((2, 2, 3, 4))
+        near = [x for x in SCALE if 0 < abs(x - last) <= 4]
+        last = rng.choice(chord) if t % 4 == 0 else rng.choice(near or list(chord))
+        if rng.random() < 0.78:
+            out.append((t * beat, tone(note(last, 440), length * beat * 1.8, vol, 1.9, attack=0.03, partials=BELL)))
+        t += length
+    return out
+
+def bar_of(style, chord, rng, beat, beats=8):
+    """Bir ölçü: `style` o bölümde hangi sazların çaldığını söyler."""
+    length = beats * beat
+    out = [(0, swell(chord[0] - 12, length * 1.25, 0.3 if 'low' in style else 0.18, CELLO if 'low' in style else SOFT))]
+    if 'pad' in style:
+        out += [(0, swell(x, length * 1.2, 0.09, CHOIR)) for x in chord]
+    if 'box' in style:
+        order = rng.choice(((0, 1, 2, 1, 0, 2, 1, 2), (0, 2, 1, 2, 0, 1, 2, 1), (2, 1, 0, 1, 2, 1, 0, 1)))
+        out += arp(chord, beat, 0.17, order, high=rng.random() < 0.5)
+    if 'melody' in style:
+        out += melody(rng, chord, beats, beat, 0.15)
+    if 'heart' in style:
+        for k in range(0, beats, 4):
+            out += [(k * beat, tone(55, 0.35, 0.5, 11, attack=0.01)), (k * beat + 0.33, tone(50, 0.4, 0.36, 10, attack=0.01))]
+    if 'toll' in style and rng.random() < 0.6:
+        out.append((rng.choice((2, 4, 6)) * beat, tone(note(chord[0], 110), 3.5, 0.16, 1.1, partials=BELL)))
+    if 'high' in style:
+        out.append((rng.choice((1, 3, 5)) * beat, swell(rng.choice(chord) + 24, 2.6, 0.035, ((1, 1.0), (1.008, 1.0)))))
+    return out
+
+def score(seed, beat, sections):
+    """sections: [(sazlar, [akorlar])]. Sondan taşan sesler başa sarılır, döngü dikişsizdir."""
+    rng = random.Random(seed)
+    events, at = [], 0.0
+    for style, chords in sections:
+        for chord in chords:
+            events += [(at + t, samples) for t, samples in bar_of(style, chord, rng, beat)]
+            at += 8 * beat
+    return looped(at, events)
+
+def menu_music():
+    # Bilinen müzik kutusu açılışı, sonra koro, çello ve ezgiyle çeşitlenir (~2 dk).
+    return score(11, 0.5, [
+        ('box', [AM, F, C, E]), ('box melody', [AM, F, DM, E]), ('pad melody low', [F, G, AM, AM]),
+        ('box pad', [DM, AM, E, AM]), ('melody toll low', [AM, BDIM, E, E]), ('box high', [F, C, DM, E]),
+        ('pad box melody', [AM, F, C, E]), ('low toll high', [AM, DM]),
+    ])
+
+def day_music():
+    # Gündüz: açık ve ağır, altında tedirginlik (~2 dk).
+    return score(23, 0.55, [
+        ('pad', [AM, F]), ('melody', [C, G, AM, E]), ('box', [DM, AM, F, E]), ('pad melody', [F, C, DM, AM]),
+        ('low melody', [AM, BDIM, E, AM]), ('high pad', [F, E]), ('box melody', [C, G, F, E]), ('pad toll', [DM, E, AM, AM]),
+    ])
+
+def night_music():
+    # Gece: çello, kalp atışı, uzak çan; ezgi seyrek (~2,5 dk).
+    return score(37, 0.62, [
+        ('low', [AM, AM]), ('low high', [F, E]), ('low melody toll', [AM, DM, BDIM, E]), ('low heart', [AM, AM, F, E]),
+        ('pad high', [DM, BDIM]), ('low melody', [F, DM, E, E]), ('low heart toll high', [AM, BDIM, AM, E]),
+        ('pad low melody', [AM, F, DM, E]), ('low', [AM, AM]),
+    ])
 
 def night_air():
-    events = [(0, wind(12, 0.9))]
-    for k in range(24):  # cırcır böcekleri
-        at = k * 0.5 + (0.07 if k % 3 == 0 else 0)
-        for j in range(3):
-            events.append((at + j * 0.055, tone(4300 if k % 5 else 3900, 0.035, 0.05, 20, attack=0.006)))
-    for at in (2.3, 8.1):  # baykuş
-        events.append((at, tone(390, 0.35, 0.22, 3, attack=0.08, to=370, partials=SOFT)))
-        events.append((at + 0.5, tone(330, 0.8, 0.26, 2.2, attack=0.1, to=300, partials=SOFT)))
-    return looped(12, events)
+    rng = random.Random(5)
+    events = [(0, wind(47, 0.8))]
+    at = 1.0
+    while at < 46:  # cırcır böcekleri: öbek öbek, arada susar
+        for k in range(rng.randint(3, 9)):
+            pitch = rng.choice((3900, 4300))
+            events += [(at + k * 0.5 + j * 0.055, tone(pitch, 0.035, 0.035, 20, attack=0.006)) for j in range(3)]
+        at += rng.uniform(3.5, 8.0)
+    for at in (7.3, 29.6):  # baykuş
+        events.append((at, tone(390, 0.35, 0.18, 3, attack=0.08, to=370, partials=SOFT)))
+        events.append((at + 0.5, tone(330, 0.8, 0.2, 2.2, attack=0.1, to=300, partials=SOFT)))
+    return looped(47, events)
 
 def day_air():
-    events = [(0, wind(12, 0.5))]
-    for at, base in ((0.8, 2600), (2.9, 3300), (3.3, 3300), (5.4, 2200), (7.9, 2900), (9.6, 3500), (10.0, 3100)):
-        for j in range(3):  # kuş cıvıltısı
-            events.append((at + j * 0.11, tone(base, 0.08, 0.14, 14, attack=0.01, to=base * (1.25 if j % 2 else 0.85))))
-    return looped(12, events)
+    events = [(0, wind(53, 0.6))]
+    # Kuşlar seyrek ve kısık: dakikada birkaç kez.
+    for at, base in ((6.2, 2600), (23.7, 3200), (41.1, 2300)):
+        for j in range(2):
+            events.append((at + j * 0.13, tone(base, 0.08, 0.05, 14, attack=0.015, to=base * (1.2 if j else 0.88))))
+    return looped(53, events)
 
-SOUNDS.update({'music': (music(), 0.45), 'ambient_night': (night_air(), 0.4), 'ambient_day': (day_air(), 0.35)})
+LOOPS = {
+    'music': (menu_music(), 0.45), 'music_day': (day_music(), 0.4), 'music_night': (night_music(), 0.42),
+    'ambient_night': (night_air(), 0.3), 'ambient_day': (day_air(), 0.2),
+}
 
 os.makedirs(OUT, exist_ok=True)
 for name, (samples, peak) in SOUNDS.items():
     save(name, samples, peak)
-print(len(SOUNDS), 'ses üretildi')
+for name, (samples, peak) in LOOPS.items():
+    save(name, samples, peak)
+    # Uzun döngüler yer kaplamasın diye AAC olarak saklanır (ffmpeg gerekir).
+    wav = os.path.join(OUT, name + '.wav')
+    subprocess.run(['ffmpeg', '-y', '-loglevel', 'error', '-i', wav, '-c:a', 'aac', '-b:a', '96k', os.path.join(OUT, name + '.m4a')], check=True)
+    os.remove(wav)
+print(len(SOUNDS), 'ses ve', len(LOOPS), 'döngü üretildi')

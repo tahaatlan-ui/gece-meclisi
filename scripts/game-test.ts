@@ -105,7 +105,8 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   check(trap[0].t === 'go' && trap[0].deed === 'trap' && trap.some((s) => s.t === 'visitor' && s.does === 'trapped' && s.house === k), 'tuzakçı tuzağa basanı görür');
   const prey = game.viewFor(v).replay[0];
   check(prey.t === 'go' && prey.deed === 'bite' && prey.caught === true, 'vampir tuzağa yakalandığını görür');
-  check(game.viewFor(k).replay.some((s) => s.t === 'visitor' && s.does === 'trapped' && s.house === k), 'ev sahibi kapısında yakalananı görür');
+  check(game.viewFor(k).events.some((e) => e.kind === 'savedTrap'), 'ev sahibi yakalananı pencere sahnesinde görür');
+  check(!game.viewFor(k).replay.some((s) => s.t === 'visitor' && s.house === k), 'aynı olay köyde ikinci kez oynamaz');
   check(game.viewFor(gz).replay.filter((s) => s.t === 'visitor').length >= 1, 'gözcü gelenleri gölge olarak görür');
   check(!JSON.stringify([trap, game.viewFor(k).replay]).includes(`"actor"`), 'canlandırmada kimlik yok');
 }

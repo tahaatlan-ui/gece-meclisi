@@ -165,7 +165,6 @@ export const en: Dict = {
     packHint: 'Your fellow vampires are marked with a symbol above their houses.',
     noteShort: 'Notes',
     stayed: 'You are staying home.',
-    replay: "▶ Watch again",
     tapHouse: "Tap a house to choose.",
     day: "Day {n}",
     phase: {

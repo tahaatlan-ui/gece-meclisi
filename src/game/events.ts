@@ -30,3 +30,10 @@ export function eventsFor(playerId: string, log: NightLogEntry[]): NightEvent[] 
     .filter((k) => !death || (!k.startsWith('saved') && (!DEATHS.includes(k) || k === death)))
     .map((kind) => ({ kind }));
 }
+
+/**
+ * Pencere sahnesinde oynayacak olaylar. Hiçbir olay iki kez gösterilmez: tuzağa yakalanman
+ * köydeki yürüyüşünde görünür; sabah ise yalnızca Avcı'nın yeni atışı oynar.
+ */
+export const windowScenes = (kinds: NightEventKind[], dawn: boolean): NightEventKind[] =>
+  kinds.filter((k) => (dawn ? k !== 'trapped' : k === 'hunterShot'));
