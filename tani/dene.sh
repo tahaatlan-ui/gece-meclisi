@@ -10,6 +10,8 @@ note kurulum kurulum.txt
 adb logcat -c
 adb shell monkey -p com.gecemeclisi.oyun -c android.intent.category.LAUNCHER 1 > /dev/null 2>&1
 sleep 40
+adb logcat -d | grep -A60 -m1 "FATAL EXCEPTION" | cut -c34-430 > fatal.txt
+note fatal fatal.txt
 { echo "pid: $(adb shell pidof com.gecemeclisi.oyun)"; adb shell dumpsys activity activities | grep -m3 -i resumed; } > durum.txt
 note durum durum.txt
 adb exec-out screencap -p > ekran.png
