@@ -170,7 +170,7 @@ MORE.tuzakci.push(
 );
 
 /** Seçilen seçenek: 0 = A, 1 = B, 2 = C, 3 = D, 4 = E, 5 = F. */
-const PICK = { doktor: 2, engelleyici: 1 };
+const PICK = { doktor: 2, engelleyici: 1, tuzakci: 3, vampir: 4, lider: 4 };
 const symbol = (id, v) => (v === 0 ? SYMBOLS[id] : MORE[id][v - 1]);
 
 const TEAM = { koy: '#2f4d7a', vampir: '#7c1426', tarafsiz: '#4b2f63' };
