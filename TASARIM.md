@@ -219,3 +219,4 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - İstatistik/başarım: telefonda stats.json; 16 başarım; oyun bitince bildirim. Engine hikâyesinde `saver` alanı doktor/muhafız/yelek/tuzakçıyı tutar.
 - Erişilebilirlik: renk körü sembolleri (isim yanında), büyük yazı (×1.25), titreşim (olay seslerinin yerine).
 - Protokol 16.
+- Köy kenarında detaylı yapılar: yel değirmeni (dönen kanatlı), gölet (ördek, nilüfer, iskele), çan kulesi (src/three/props.ts). Gündüz kuş + yaprak, gece yarasa + ay ışığı hâlesi.

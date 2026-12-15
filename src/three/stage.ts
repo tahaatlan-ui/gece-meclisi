@@ -1,6 +1,7 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
 import { REPLAY, timeline, type Step } from '../game/replay';
 import { LAMP_COUNT } from '../game/ghost';
+import * as props from './props';
 import { DEFAULT_LOOKS, type CharacterId } from '../game/characters';
 import type { SceneId } from '../game/events';
 import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
@@ -142,6 +143,14 @@ const BUTTERFLIES = ['#ffd23a', '#ff6f91', '#8fd0ff', '#ffffff', '#c59bff', '#ff
 /** Rastgele görünen ama her karede aynı kalan 0..1 sayısı. */
 const seed = (i: number, k: number) => { const v = Math.sin(i * 91.7 + k * 47.3) * 9631.7; return v - Math.floor(v); };
 
+const wing = (up: boolean, color: string): Part[] => [
+  m.ball(0.07, [0, 0, 0], color, 5), m.ball(0.04, [0, 0.01, 0.07], color, 4),
+  m.box([0.32, 0.025, 0.13], [-0.18, up ? 0.09 : -0.05, 0], color, [0, 0, up ? 0.7 : -0.5]), m.box([0.32, 0.025, 0.13], [0.18, up ? 0.09 : -0.05, 0], color, [0, 0, up ? -0.7 : 0.5]),
+];
+const BIRD = { up: wing(true, '#3c3540'), down: wing(false, '#3c3540') };
+const BAT = { up: wing(true, '#17121f'), down: wing(false, '#17121f') };
+const LEAFBIT: Part[] = [m.box([0.12, 0.015, 0.09], [0, 0, 0], '#d98a2a'), m.box([0.1, 0.015, 0.07], [0.02, 0.005, 0.03], '#b8672a')];
+
 function life(night: boolean, t: number): Rig[] {
   const out: Rig[] = [];
   for (let i = 0; i < 3; i++) {
@@ -171,6 +180,21 @@ function life(night: boolean, t: number): Rig[] {
     const rotY = Math.atan2(next[0] - pos[0], next[2] - pos[2]);
     out.push(rig(`flutterA${i}`, up, pos, { rotY, visible: !night && open }), rig(`flutterB${i}`, down, pos, { rotY, visible: !night && !open }));
   });
+  // Gündüz: uzaktan geçen kuşlar ve süzülen yapraklar. Gece: yarasalar.
+  for (let i = 0; i < 4; i++) {
+    const k = (t * (0.035 + seed(i, 21) * 0.02) + seed(i, 22)) % 1;
+    const u = -17 + k * 34, v = (seed(i, 23) - 0.5) * 14 + Math.sin(k * 6 + i) * 1.2;
+    const pos = at(u, v, 5 + seed(i, 24) * 2 + Math.sin(t * 1.4 + i) * 0.2);
+    const flap = Math.sin(t * (night ? 14 : 9) + i * 2) > 0;
+    const rotY = Math.atan2(1, -1) + Math.PI / 2;
+    const kind = night ? BAT : BIRD;
+    out.push(rig(`wingA${i}`, kind.up, pos, { rotY, visible: flap }), rig(`wingB${i}`, kind.down, pos, { rotY, visible: !flap }));
+  }
+  for (let i = 0; i < 7; i++) {
+    const k = (t * (0.09 + seed(i, 31) * 0.05) + seed(i, 32)) % 1;
+    const u = (seed(i, 33) - 0.5) * 18 + Math.sin(k * 9 + i) * 0.8, v = (seed(i, 34) - 0.5) * 13 + Math.cos(k * 7 + i) * 0.5;
+    out.push(rig(`leaf${i}`, LEAFBIT, at(u, v, 4.2 - k * 4.1), { visible: !night, rotY: t * 2 + i, tilt: Math.sin(t * 3 + i) * 0.8 }));
+  }
   return out;
 }
 
@@ -415,6 +439,13 @@ let floors: Rig[] | null = null;
 const groundRigs = () => (floors ??= chunked(ground(), (p) => p.points![0]).map((c) => flat(`ground${c.id}`, c.items)));
 let woods: Rig[] | null = null;
 
+/** Köyün kenarındaki yapılar: [model, u, v, rotY, ormanda açılan boşluk yarıçapı]. u, v ormanla aynı ölçektedir. */
+const LANDMARKS: [() => Part[], number, number, number, number, number][] = [
+  [props.windmill, -11.7, 7.7, -0.62, 3.0, 0.9],
+  [props.pond, 11.4, -6.9, 0, 2.6, 0.8],
+  [props.bellTower, 11.6, 7.7, 0.7, 2.0, 0.8],
+];
+
 /** Köyü saran çam ormanı; dışarı doğru seyrelip mor sise karışır. */
 function forest(): Rig[] {
   const rigs: Rig[] = [];
@@ -427,6 +458,7 @@ function forest(): Rig[] {
       // Köyün hemen çevresinde resimdeki gibi öbek öbek çam, dışarıda sık orman.
       if (e < 1.3 && noise(Math.floor(row / 3), Math.floor(col / 2) + 21) < 0.5) continue;
       if (noise(col + 11, row) < 0.08) continue;
+      if (LANDMARKS.some(([, lu, lv, , r]) => Math.hypot(u - lu, v - lv) < r)) continue;
       const tone = Math.floor(noise(row, col + 9) * 3);
       rigs.push(rig(`f${row}-${col}`, noise(col + 2, row) > 0.05 ? m.pine(tone) : m.oak(tone), at(u, v), {
         scale: 0.7 + noise(col, row + 5) * 0.55, rotY: noise(row, col + 1) * 6,
@@ -503,6 +535,7 @@ function shared(isDark: boolean) {
   const rigs: Rig[] = [flat('firering', m.fireRing(), PLAZA), ...(woods ??= forest())];
   DECOR.forEach(([model, u, v, rotY = 0], i) => rigs.push(rig(`d${i}`, model(), placeDecor(model, at(u * SPREAD, v * SPREAD)), { rotY })));
   const lampGlows: Glow[][] = [];
+  for (const [model, u, v, rotY, , scale] of LANDMARKS) rigs.push(rig(`landmark-${model === props.windmill ? 'mill' : model === props.pond ? 'pond' : 'tower'}`, model(), at(u, v), { rotY, scale }));
   LAMPS.forEach(([u, v], i) => {
     const pos = at(u * SPREAD, v * SPREAD);
     rigs.push(rig(`lamp${i}`, m.lamp(p), pos));
@@ -581,6 +614,8 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean; lam
       glows.push({ pos, radius: r, color: '#8a4596', strength: 0.36 });
       glows.push({ pos: [pos[0] + 1.3, 2.6, pos[2] - 0.9], radius: r * 0.62, color: '#9a4f8c', strength: 0.26 });
     }
+    // Ay ışığı: köşelerden süzülen soluk mavi hâleler.
+    for (const [u, v, r] of [[-7, 6, 6], [8, 5, 5.4], [0, 8, 6.5]]) glows.push({ pos: at(u * 1.2, v * 1.2, 4.6), radius: r, color: '#6f86c8', strength: 0.12 });
     for (let i = 0; i < 46; i++) {
       const a = i * 2.4, e = 2.05 + noise(i, 3) * 0.6;
       const pos = at(Math.sin(a) * (RU + 1.9) * e * 0.8, Math.cos(a) * (RV + 2.2) * e, 0.5 + noise(i, 7) * 2);
@@ -712,6 +747,13 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     labels.push({ id: pl.id, pos: [s.home[0], 3.55, s.home[2]], body: [s.home[0], 1.3, s.home[2]] });
   });
 
+  // Yel değirmeninin kanatları yavaşça döner.
+  {
+    const [, u, v, rotY, , size] = LANDMARKS[0];
+    const base = at(u, v);
+    const [hx, hy] = props.WINDMILL_HUB;
+    rigs.push(rig('mill-blades', props.WINDMILL_BLADES, [base[0] + hx * size * Math.cos(rotY), hy * size, base[2] - hx * size * Math.sin(rotY)], { rotY, tilt: -t * 0.35, scale: 0.8 * size }));
+  }
   // Hayaletin söndürdüğü fener: camın üstüne kara bir başlık oturur.
   for (const i of input.lampsOff ?? []) {
     const [u, v] = LAMPS[i] ?? [0, 0];
