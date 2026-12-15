@@ -14,6 +14,7 @@ export const tr = {
     goal: 'Kazanma: {goal}',
   },
   settings: {
+    textures: 'Yüzey dokuları',
     music: 'Müzik ve ortam sesi',
     sound: 'Ses efektleri',
     animated: 'Hareketli menü arka planı',

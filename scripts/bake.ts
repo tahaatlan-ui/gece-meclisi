@@ -37,7 +37,7 @@ const push = (a: ArrayBufferView) => {
 const layers = [...seen.values()].map((l) => {
   const solid = bake(l.rigs, l.look, l.night);
   const shade = new Float32Array(shadows(l.rigs));
-  push(solid.pos); push(colors(solid.col)); push(colors(solid.col2)); push(shade);
+  push(solid.pos); push(colors(solid.col)); push(colors(solid.col2)); push(solid.surf); push(shade);
   return { key: l.key, verts: solid.pos.length / 3, shade: shade.length / 3, ball: sphere(solid.pos), shadeBall: shade.length ? sphere(shade) : null };
 });
 

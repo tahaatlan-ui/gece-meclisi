@@ -255,7 +255,7 @@ function ground(): Part[] {
       for (let a = 0; a < parts1; a++) for (let b = 0; b < parts1; b++) cell(i * S + a * w, j * S + b * w, w);
     }
   }
-  return parts;
+  return m.textured(m.SURF.ground, parts);
 }
 
 /** Zemin ve orman kare parçalar halinde hazırlanır: ekran uzun süre donmaz. */

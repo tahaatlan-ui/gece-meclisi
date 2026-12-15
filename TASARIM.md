@@ -152,7 +152,7 @@ Sabah, etkilenen oyuncu (ölmüş olsa da) yalnızca kendi başına gelenleri g�
 
 ### 2,5D köy
 
-Oyun yatay ekranda oynanır. Sabit açılı izometrik kamera, tam ekran; sohbet ve oylama paneli sağdadır, kapatılınca köy ortalanır. Evler yuvarlak düzende meydanı çevreler, ortada dumanı tüten meclis binası vardır; köyü sık orman sarar. Dik, kıvrık saçaklı ahşap çatılar, sıcak pencere ışıkları, taş yollar. Gece mor sis ve yanan pencereler, gündüz aynı köy gündüz tonlarında; geçiş 5 saniyelik alacakaranlıkla olur. Işık ve gölgeler modellere önceden işlenir. Serbest gezinme ve joystick yok: eve ya da üstündeki isim levhasına dokunulur, karakter kendisi gidip döner. Yürüyüşü yalnızca sahibi görür. Kendi evin ince altın halka ve levhayla belli olur. Gece herkes evindedir, gündüz meydanda toplanır.
+Oyun yatay ekranda oynanır. Sabit açılı izometrik kamera, tam ekran; sohbet ve oylama paneli sağdadır, kapatılınca köy ortalanır. Evler yuvarlak düzende meydanı çevreler, ortada dumanı tüten meclis binası vardır; köyü sık orman sarar. Dik, kıvrık saçaklı ahşap çatılar, sıcak pencere ışıkları, taş yollar. Gece mor sis ve yanan pencereler, gündüz aynı köy gündüz tonlarında; geçiş 5 saniyelik alacakaranlıkla olur. Işık ve gölgeler modellere önceden işlenir. Ahşap, kiremit, taş, zemin ve yaprak dokuları görüntü dosyası olmadan ekran kartında üretilir (Ayarlar'dan kapatılabilir). Serbest gezinme ve joystick yok: eve ya da üstündeki isim levhasına dokunulur, karakter kendisi gidip döner. Yürüyüşü yalnızca sahibi görür. Kendi evin ince altın halka ve levhayla belli olur. Gece herkes evindedir, gündüz meydanda toplanır.
 
 ### Gece animasyonları
 

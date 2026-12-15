@@ -16,6 +16,7 @@ export const es: Dict = {
     goal: 'Para ganar: {goal}',
   },
   settings: {
+    textures: 'Texturas',
     music: 'Música y ambiente',
     sound: 'Efectos de sonido',
     animated: 'Fondo de menú animado',

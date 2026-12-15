@@ -16,6 +16,7 @@ export const en: Dict = {
     goal: 'To win: {goal}',
   },
   settings: {
+    textures: 'Surface textures',
     music: 'Music and ambience',
     sound: 'Sound effects',
     animated: 'Animated menu background',

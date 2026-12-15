@@ -34,6 +34,7 @@ export async function loadPrebaked(): Promise<Map<string, Baked>> {
     solid.setAttribute('position', points(layer.verts));
     solid.setAttribute('color', colors(layer.verts));
     solid.setAttribute('color2', colors(layer.verts));
+    solid.setAttribute('surf', new BufferAttribute(new Float32Array(take(layer.verts * 4)), 1));
     const cast = points(layer.shade);
     let shade: BufferGeometry | null = null;
     if (layer.shadeBall) {

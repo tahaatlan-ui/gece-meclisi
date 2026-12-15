@@ -1,6 +1,6 @@
 // Parçaları üçgenlere çevirir ve ışığı renklere "pişirir". Sahne ve önizleme aynı kodu kullanır,
 // böylece yüzlerce parça telefonda tek çizim çağrısıyla gösterilir.
-import type { Part, Vec3 } from './models';
+import { SURF, type Part, type Vec3 } from './models';
 import type { Rig } from './stage';
 
 export interface Soup {
@@ -125,12 +125,19 @@ interface Compiled {
   c: string[];
   /** Üçgen köşe sıraları. */
   tri: Uint16Array;
+  /** Yüzey dokusu. */
+  surf: number;
   /** Parçayı saran küre. */
   mid: Vec3;
   radius: number;
 }
 
 const cache = new WeakMap<Part, Compiled>();
+
+/** Ahşap ve taş renkleri dokusunu kendiliğinden alır (evler, köprü, darağacı...). */
+const BY_COLOR: Record<string, number> = {};
+for (const c of ['#9a6236', '#6d4226', '#94552f', '#59321f', '#502c1c', '#8a4c2b', '#b58a5a', '#9d744a', '#86633f', '#a9672f', '#b9773c', '#b37a45', '#b98245', '#a56a36', '#5a3320', '#8a5630', '#8a5a38', '#a06c38']) BY_COLOR[c] = SURF.wood;
+for (const c of ['#8b7a70', '#877569', '#a99a8c', '#9a8a80', '#83756f', '#ab9b8c', '#b4b1ab', '#d0cdc5', '#99968f', '#9d9b97', '#b6b3ad', '#85837f']) BY_COLOR[c] = SURF.stone;
 
 function compile(part: Part): Compiled {
   const known = cache.get(part);
@@ -169,7 +176,7 @@ function compile(part: Part): Compiled {
   for (let i = 0; i < v.length; i++) mid[i % 3] += (v[i] * 3) / v.length;
   let radius = 0;
   for (let i = 0; i < v.length; i += 3) radius = Math.max(radius, Math.hypot(v[i] - mid[0], v[i + 1] - mid[1], v[i + 2] - mid[2]));
-  const out = { v: Float64Array.from(v), n: Float64Array.from(n), c, tri: Uint16Array.from(tri), mid, radius };
+  const out = { v: Float64Array.from(v), n: Float64Array.from(n), c, tri: Uint16Array.from(tri), mid, radius, surf: part.surf ?? BY_COLOR[part.color] ?? SURF.none };
   cache.set(part, out);
   return out;
 }
@@ -217,11 +224,12 @@ function dye(out: Float64Array, i: number, t: Tone, color: string, glow: boolean
  * `night` verilirse aynı üçgenlerin gece renkleri de (col2) tek geçişte hesaplanır;
  * ışık hesabı bir kez yapılır. İki rig listesi aynı şekildedir, yalnızca renkleri farklı olabilir.
  */
-export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look }): { pos: Float32Array; col: Float32Array; col2: Float32Array } {
+export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look }): { pos: Float32Array; col: Float32Array; col2: Float32Array; surf: Float32Array } {
   let total = 0;
   for (const rig of rigs) for (const part of rig.parts) total += compile(part).tri.length * 3;
   const pos = new Float32Array(total), col = new Float32Array(total);
   const col2 = night ? new Float32Array(total) : col;
+  const surf = new Float32Array(total / 3);
   const first = tone(look), second = night ? tone(night.look) : first;
   const lights = (night?.look ?? look).lights ?? [];
   const near: Light[] = [];
@@ -274,6 +282,7 @@ export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look 
       const tri = m.tri;
       for (let i = 0; i < tri.length; i++) {
         const k = tri[i] * 3;
+        surf[o / 3] = m.surf;
         pos[o] = world[k]; pos[o + 1] = world[k + 1]; pos[o + 2] = world[k + 2];
         col[o] = paint[k]; col[o + 1] = paint[k + 1]; col[o + 2] = paint[k + 2];
         if (night) { col2[o] = paint2[k]; col2[o + 1] = paint2[k + 1]; col2[o + 2] = paint2[k + 2]; }
@@ -281,7 +290,7 @@ export function bake(rigs: Rig[], look: Look, night?: { rigs: Rig[]; look: Look 
       }
     }
   }
-  return { pos, col, col2 };
+  return { pos, col, col2, surf };
 }
 
 /** Kameraya bakan yumuşak daireler; toplamalı karışımla çizilir (kenar siyah = görünmez). */

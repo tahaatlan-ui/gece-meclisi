@@ -25,6 +25,8 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             onPress={() => update({ music: !settings.music })} />
           <Button small selected={settings.tips} label={`${t.settings.tips}: ${toggle(settings.tips)}`}
             onPress={() => update({ tips: !settings.tips })} />
+          <Button small selected={settings.textures} label={`${t.settings.textures}: ${toggle(settings.textures)}`}
+            onPress={() => update({ textures: !settings.textures })} />
           <Button small selected={settings.animatedMenu} label={`${t.settings.animated}: ${toggle(settings.animatedMenu)}`}
             onPress={() => update({ animatedMenu: !settings.animatedMenu })} />
         </Row>

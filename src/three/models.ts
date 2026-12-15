@@ -14,6 +14,8 @@ export interface Part {
   points?: Vec3[];
   /** shape 'quad' için köşe başına renk (yumuşak geçiş). */
   colors?: string[];
+  /** Yüzey dokusu (bkz. SURF); yazılmazsa renkten anlaşılır. */
+  surf?: number;
   /** Işıktan etkilenmez (pencere, alev). */
   glow?: boolean;
 }
@@ -29,6 +31,10 @@ export const quad = (points: Vec3[], color: string, glow?: boolean): Part => ({ 
 
 export const shade = (hex: string, k: number) =>
   '#' + [1, 3, 5].map((i) => Math.min(255, Math.round(parseInt(hex.slice(i, i + 2), 16) * k)).toString(16).padStart(2, '0')).join('');
+
+/** Ekran kartında üretilen yüzey dokuları. */
+export const SURF = { none: 0, wood: 1, shingle: 2, stone: 3, ground: 4, leaves: 5 };
+export const textured = (surf: number, parts: Part[]): Part[] => parts.map((p) => (p.glow ? p : { ...p, surf }));
 
 export interface Palette {
   sky: string; dark: boolean; window: string;
@@ -280,7 +286,7 @@ function roof(o: { x?: number; z: number; y: number; half: number; rise: number;
       // Alt şerit koyu (sıranın gölgesi), üst şerit açık.
       const rows: [number, number, number, number, number][] = [[w0, h0, mid, hm, 0.88], [mid, hm, w1, h1, 1.03]];
       for (const [a, ha, b, hb, k] of rows) {
-        parts.push(quad([P(s * a * half, y + ha * rise, -end), P(s * a * half, y + ha * rise, end), P(s * b * half, y + hb * rise, end), P(s * b * half, y + hb * rise, -end)], shade(color, k)));
+        parts.push({ ...quad([P(s * a * half, y + ha * rise, -end), P(s * a * half, y + ha * rise, end), P(s * b * half, y + hb * rise, end), P(s * b * half, y + hb * rise, -end)], shade(color, k)), surf: SURF.shingle });
       }
       for (const e of [-end, end]) {
         // Saçak tahtası ve üçgen duvar.
@@ -382,22 +388,26 @@ export const pine = (tone: number): Part[] => once(`pine:${tone}`, () => {
   const c = ['#2f7a34', '#3b8d3a', '#276a39'][tone];
   return [
     cyl(0.14, 0.5, [0, 0.25, 0], DARK_WOOD, 6),
+    ...textured(SURF.leaves, [
     taper(0.2, 0.82, 0.9, [0, 0.88, 0], shade(c, 0.88), 9), taper(0.15, 0.66, 0.85, [0, 1.45, 0], c, 9),
     taper(0.05, 0.46, 0.85, [0, 2.02, 0], shade(c, 1.12), 9),
+    ]),
   ];
 });
 export const oak = (tone: number): Part[] => once(`oak:${tone}`, () => {
   const c = ['#4f9c34', '#6cb03a', '#3f8c40'][tone];
   return [
     cyl(0.17, 0.9, [0, 0.45, 0], WOOD, 6),
+    ...textured(SURF.leaves, [
     ball(0.66, [0, 1.3, 0], c, 7), ball(0.48, [0.42, 1.12, 0.2], shade(c, 0.86), 6),
     ball(0.45, [-0.36, 1.2, 0.3], shade(c, 1.08), 6), ball(0.4, [0.02, 1.82, 0], shade(c, 1.2), 6),
+    ]),
   ];
 });
-export const bush = (): Part[] => once('bush', () => [
+export const bush = (): Part[] => once('bush', () => textured(SURF.leaves, [
   ball(0.32, [0, 0.2, 0], '#4a9a36', 7), ball(0.24, [0.27, 0.15, 0.08], '#5cae3c', 6), ball(0.22, [-0.24, 0.14, 0.05], '#3f862f', 6),
   ball(0.05, [0.08, 0.5, 0.1], '#e8435a', 5), ball(0.05, [-0.18, 0.34, 0.15], '#e8435a', 5),
-]);
+]));
 export const rock = (): Part[] => once('rock', () => [
   ball(0.34, [0, 0.14, 0], '#9d9b97', 6), ball(0.22, [0.32, 0.08, 0.12], '#b6b3ad', 5), ball(0.14, [-0.3, 0.06, 0.18], '#85837f', 5),
 ]);
