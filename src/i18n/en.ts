@@ -27,6 +27,9 @@ export const en: Dict = {
   },
   slots: { koy: 'Village', vampir: 'Vampire', tarafsiz: 'Neutral', rastgele: 'Random' },
   lobby: {
+    addBot: '+ Add bot',
+    removeBot: '− Remove bot',
+    botHint: 'Bots let you try the game alone: they choose at random and do not chat.',
     day: 'Discussion time',
     seconds: '{n} s',
     mix: 'Role mix',

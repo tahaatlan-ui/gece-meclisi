@@ -8,6 +8,8 @@ export interface HostSession extends Session {
   setSlot(slot: Slot, count: number): void;
   setReveal(value: boolean): void;
   setDay(seconds: number): void;
+  addBot(): void;
+  removeBot(): void;
   start(): void;
   backToLobby(): void;
 }
@@ -69,6 +71,8 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
     setSlot: (slot, count) => room.setSlot(slot, count),
     setReveal: (value) => room.setReveal(value),
     setDay: (seconds) => room.setDay(seconds),
+    addBot: () => room.addBot(),
+    removeBot: () => room.removeBot(),
     start: () => room.start(),
     backToLobby: () => room.backToLobby(),
     close: () => {

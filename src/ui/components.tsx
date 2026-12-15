@@ -33,9 +33,11 @@ interface ButtonProps {
   disabled?: boolean;
   selected?: boolean;
   small?: boolean;
+  /** Satırdaki boşluğu eşit paylaşır. */
+  grow?: boolean;
 }
 
-export function Button({ label, onPress, disabled, selected, small }: ButtonProps) {
+export function Button({ label, onPress, disabled, selected, small, grow }: ButtonProps) {
   const c = useTheme();
   return (
     <Pressable
@@ -44,10 +46,11 @@ export function Button({ label, onPress, disabled, selected, small }: ButtonProp
       disabled={disabled}
       style={[
         small ? styles.small : styles.button,
+        grow && styles.grow,
         { backgroundColor: c.card, borderColor: selected ? c.accent : c.border, opacity: disabled ? 0.4 : 1 },
       ]}
     >
-      <Text style={[{ color: c.text }, !small && styles.bold]}>{label}</Text>
+      <Text style={[styles.label, { color: c.text }, !small && styles.bold]}>{label}</Text>
     </Pressable>
   );
 }
@@ -78,5 +81,7 @@ const styles = StyleSheet.create({
   button: { borderWidth: 2, borderRadius: 12, padding: 16, alignItems: 'center' },
   small: { borderWidth: 2, borderRadius: 8, paddingHorizontal: 14, paddingVertical: 8 },
   field: { borderWidth: 1, borderRadius: 10, padding: 12, fontSize: 16 },
+  grow: { flex: 1, paddingHorizontal: 8, paddingVertical: 12, justifyContent: 'center' },
+  label: { textAlign: 'center' },
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 8 },
 });
