@@ -195,6 +195,7 @@ export const tr = {
     trackTo: '{name}, {house} evine gitti.',
     trackHome: '{name} evinden çıkmadı.',
     stay: "Evde kal",
+    voteResult: 'Oylama sonucu', voteCount: '{n} oy', abstained: 'Oy vermedi / pas',
     skip: "Pas",
     confirmed: "Seçimin alındı.",
     nobody: "Kimse ölmedi.",

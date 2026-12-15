@@ -197,6 +197,7 @@ export const es: Dict = {
     trackTo: '{name} fue a casa de {house}.',
     trackHome: '{name} no salió de casa.',
     stay: "Quedarse en casa",
+    voteResult: 'Resultado de la votación', voteCount: '{n} votos', abstained: 'Se abstuvo',
     skip: "Pasar",
     confirmed: "Elección recibida.",
     nobody: "No ha muerto nadie.",

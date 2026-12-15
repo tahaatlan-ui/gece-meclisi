@@ -11,7 +11,7 @@ import { ROLES, type RoleCounts, type RoleId } from './roles';
 /** Lobide seçilebilen roller. */
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
 
-export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 5_000, hunter: 15_000 };
+export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 10_000, hunter: 15_000 };
 export const CHAT_LIMIT = 200;
 const CHAT_KEEP = 100;
 const CHAT_GAP = 700;

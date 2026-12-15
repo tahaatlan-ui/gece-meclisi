@@ -226,6 +226,16 @@ export function Game({ room }: { room: RoomStore }) {
       })
     : [];
 
+  // Oylama sonucu: kim kaç oy aldı, oyları kimler verdi.
+  const ballot = (() => {
+    const by = new Map<string | null, string[]>();
+    for (const [voter, target] of Object.entries(g.votes ?? {})) by.set(target, [...(by.get(target) ?? []), voter]);
+    const rows = [...by].map(([target, voters]) => ({ target, voters, top: false }));
+    rows.sort((a, b) => (a.target === null ? 1 : b.target === null ? -1 : b.voters.length - a.voters.length));
+    if (rows[0]?.target && rows[0].voters.length > (rows[1]?.voters.length ?? 0)) rows[0].top = true;
+    return rows;
+  })();
+
   const notices: string[] = [];
   if (g.phase === 'dawn' && !cutscene && !replaying) notices.push(t.game.dawnWait);
   if (announcing) {
@@ -280,6 +290,19 @@ export function Game({ room }: { room: RoomStore }) {
         </View>
       )}
 
+      {g.phase === 'result' && g.votes && ballot.length > 0 && (
+        <View style={[styles.ballot, { backgroundColor: theme.bg, borderColor: theme.gold }]} pointerEvents="none">
+          <Text style={[styles.ballotTitle, { color: theme.gold }]}>🗳 {t.game.voteResult}</Text>
+          {ballot.map((row) => (
+            <View key={row.target ?? 'skip'} style={styles.ballotRow}>
+              <Text style={[styles.ballotTarget, { color: row.top ? theme.gold : theme.text }]}>
+                {row.target ? name(row.target) : t.game.abstained} · {t.game.voteCount.replace('{n}', String(row.voters.length))}
+              </Text>
+              <Text style={[styles.ballotVoters, { color: theme.muted }]}>← {row.voters.map(name).join(', ')}</Text>
+            </View>
+          ))}
+        </View>
+      )}
       <View style={[styles.column, { width: column, right: 8 }]} pointerEvents="box-none">
         <View style={styles.stack} pointerEvents="none">
           {!cutscene && !hanged && !replaying && notices.map((text, i) => (
@@ -311,7 +334,7 @@ export function Game({ room }: { room: RoomStore }) {
                 selected={g.action.done && g.action.chosen === null} onPress={() => choose(null)} />
             </View>
           )}
-          {inVillage && picks.length > 0 && (
+          {inVillage && picks.length > 0 && g.phase !== 'result' && (
             <View style={[styles.picks, { backgroundColor: theme.card }]} pointerEvents="none">
               {picks.map((line) => <Text key={line} style={[styles.pick, { color: theme.muted }]}>{line}</Text>)}
             </View>
@@ -375,6 +398,11 @@ const styles = StyleSheet.create({
   notice: { borderWidth: 1, borderRadius: 11, paddingHorizontal: 10, paddingVertical: 6, fontWeight: '700', fontSize: 13, textAlign: 'center', overflow: 'hidden' },
   tip: { borderRadius: 11, paddingHorizontal: 9, paddingVertical: 5, fontSize: 11.5, opacity: 0.92, overflow: 'hidden' },
   action: { borderWidth: 1.5, borderRadius: 14, padding: 8, gap: 5, alignItems: 'stretch', opacity: 0.96 },
+  ballot: { position: 'absolute', left: 16, top: 84, width: 240, gap: 6, borderRadius: 12, borderWidth: 2, padding: 10 },
+  ballotTitle: { fontSize: 15, fontWeight: '800', textAlign: 'center' },
+  ballotRow: { gap: 1 },
+  ballotTarget: { fontSize: 14, fontWeight: '800' },
+  ballotVoters: { fontSize: 12.5 },
   picks: { flexDirection: 'row', flexWrap: 'wrap', columnGap: 10, borderRadius: 10, padding: 6, opacity: 0.92 },
   pick: { fontSize: 10.5 },
   buttons: { flexDirection: 'row', justifyContent: 'flex-end', gap: 8 },
