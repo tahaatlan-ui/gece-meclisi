@@ -1,48 +1,47 @@
 // Köyün değişmeyen parçaları APK derlenirken hesaplanır (scripts/bake.ts); telefon yalnızca okur.
 import { Asset } from 'expo-asset';
 import { File } from 'expo-file-system';
-import { BufferAttribute, BufferGeometry, Color, SRGBColorSpace } from 'three';
+import { BufferAttribute, BufferGeometry, Sphere, Vector3 } from 'three';
 import type { Baked } from './materials';
 
-const LINEAR = Float32Array.from({ length: 256 }, (_, i) => new Color().setRGB(i / 255, 0, 0, SRGBColorSpace).r);
+interface Header { layers: { key: string; verts: number; shade: number; ball: number[]; shadeBall: number[] | null }[] }
 
-interface Header { scale: number; layers: { key: string; verts: number; shade: number }[] }
+const bounds = (g: BufferGeometry, [x, y, z, r]: number[]) => { g.boundingSphere = new Sphere(new Vector3(x, y, z), r); return g; };
 
 export async function loadPrebaked(): Promise<Map<string, Baked>> {
   const asset = Asset.fromModule(require('../../assets/village.bin'));
   await asset.downloadAsync();
   const data: Uint8Array = await new File(asset.localUri!).bytes();
-  const length = data[0] | (data[1] << 8) | (data[2] << 16) | (data[3] << 24);
+  const buffer = data.buffer as ArrayBuffer, start = data.byteOffset;
+  const length = new DataView(buffer, start, 4).getUint32(0, true);
   let json = '';
   for (let i = 4; i < 4 + length; i++) json += String.fromCharCode(data[i]);
   const header: Header = JSON.parse(json);
-  let at = 4 + length;
+  let at = start + 4 + length;
 
-  const points = (count: number) => {
-    const out = new Float32Array(count * 3);
-    for (let i = 0; i < out.length; i++, at += 2) out[i] = (((data[at] | (data[at + 1] << 8)) << 16) >> 16) / header.scale;
-    return new BufferAttribute(out, 3);
+  // Sayılar dosyada ekran kartının istediği biçimdedir; tek tek çevrilmez, yalnızca kopyalanır.
+  const take = (bytes: number) => {
+    const part = buffer.slice(at, at + bytes);
+    at += bytes + ((4 - (bytes % 4)) % 4);
+    return part;
   };
-  const colors = (count: number) => {
-    const out = new Float32Array(count * 3);
-    for (let i = 0; i < out.length; i++) out[i] = LINEAR[data[at++]];
-    return new BufferAttribute(out, 3);
-  };
-  const geometry = (attributes: [string, BufferAttribute][]) => {
-    const g = new BufferGeometry();
-    attributes.forEach(([name, a]) => g.setAttribute(name, a));
-    g.computeBoundingSphere();
-    return g;
-  };
+  const points = (count: number) => new BufferAttribute(new Float32Array(take(count * 12)), 3);
+  const colors = (count: number) => new BufferAttribute(new Uint16Array(take(count * 6)), 3, true);
 
   const result = new Map<string, Baked>();
   for (const layer of header.layers) {
-    const position = points(layer.verts);
-    const solid = geometry([['position', position], ['color', colors(layer.verts)], ['color2', colors(layer.verts)]]);
-    const shade = layer.shade ? geometry([['position', points(layer.shade)]]) : null;
-    result.set(layer.key, { solid, shade });
-    // Ekran donmasın diye katmanlar arasında nefes alınır.
-    await new Promise((done) => setTimeout(done, 0));
+    const solid = new BufferGeometry();
+    solid.setAttribute('position', points(layer.verts));
+    solid.setAttribute('color', colors(layer.verts));
+    solid.setAttribute('color2', colors(layer.verts));
+    const cast = points(layer.shade);
+    let shade: BufferGeometry | null = null;
+    if (layer.shadeBall) {
+      shade = new BufferGeometry();
+      shade.setAttribute('position', cast);
+      bounds(shade, layer.shadeBall);
+    }
+    result.set(layer.key, { solid: bounds(solid, layer.ball), shade });
   }
   return result;
 }

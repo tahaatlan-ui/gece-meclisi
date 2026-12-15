@@ -46,7 +46,7 @@ function prepare(frame: Frame, keep: string[], done: () => void): () => void {
     baked.set(keys[i], make(i));
     // En eskiler atılır.
     for (const [k, b] of baked) {
-      if (baked.size <= 90) break;
+      if (baked.size <= 160) break;
       if (keys.includes(k) || keep.includes(k)) continue;
       baked.delete(k);
       b.solid.dispose();

@@ -40,12 +40,12 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#000000",
-          "image": "./assets/bos.png",
-          "imageWidth": 10,
+          "backgroundColor": "#100817",
+          "image": "./assets/adaptive-front.png",
+          "imageWidth": 260,
           "dark": {
-            "backgroundColor": "#000000",
-            "image": "./assets/bos.png"
+            "backgroundColor": "#100817",
+            "image": "./assets/adaptive-front.png"
           }
         }
       ],
@@ -88,7 +88,8 @@
           "recordAudioAndroid": false
         }
       ],
-      "./plugins/kucultme-kapali"
+      "./plugins/kucultme-kapali",
+      "./plugins/ekran-dondurme"
     ],
     "icon": "./assets/icon.png",
     "backgroundColor": "#000000"

@@ -318,7 +318,7 @@ const rocks = (w: number, d: number): Part[] => {
 };
 
 /** Kapısı +z yönüne bakan ev. Sancak sahibinin rengidir; çatı tonu evden eve değişir. */
-export const house = (p: Palette, color: string, style = 0): Part[] => once(`h:${p.dark}:${color}:${style}`, () => {
+export const house = (p: Palette, style = 0): Part[] => once(`h:${p.dark}:${style}`, () => {
   const roofColor = ['#68392a', '#5a3026', '#2b4d63', '#713f27', '#4e2d3a', '#2e3f60'][style % 6];
   const wood = '#94552f';
   const tall = style % 3 === 1 ? 0.3 : 0;
@@ -348,11 +348,14 @@ export const house = (p: Palette, color: string, style = 0): Part[] => once(`h:$
     box([0.32, 0.3, 0.32], [0.72, 0.15, 1.22], '#b98245', [0, 0.3, 0]), box([0.22, 0.2, 0.22], [0.74, 0.4, 1.2], '#a06c38', [0, -0.3, 0]),
     ...[0, 1, 2, 3, 4].map((i) => cyl(0.085, 0.5, [-1.22, 0.09 + (i > 2 ? 0.15 : 0), -0.5 + (i > 2 ? (i - 3) * 0.17 + 0.085 : i * 0.17)], i % 2 ? '#8a5630' : '#b37a45', 7, [0, 0, Math.PI / 2])),
     ball(0.22, [-1.15, 0.2, 0.75], '#4f7a2e', 6), ball(0.15, [-0.95, 0.14, 0.98], '#5f8c34', 6),
-    // Sancak
+    // Sancak direği
     cyl(0.035, 2.0, [-1.3, 1.0, 1.12], '#59321f', 6), ball(0.07, [-1.3, 2.03, 1.12], '#ffd66b', 6),
-    box([0.5, 0.56, 0.045], [-1.03, 1.7, 1.12], color), box([0.5, 0.09, 0.055], [-1.03, 1.86, 1.12], '#ffe9b0'),
   ];
 });
+/** Sancağın bezi evden ayrıdır: kıyafet değişince yalnızca bu yenilenir, ev baştan kurulmaz. */
+export const banner = (color: string): Part[] => once(`ban:${color}`, () => [
+  box([0.5, 0.56, 0.045], [-1.03, 1.7, 1.12], color), box([0.5, 0.09, 0.055], [-1.03, 1.86, 1.12], '#ffe9b0'),
+]);
 
 /** Köyün ortasındaki meclis binası. */
 export const hall = (p: Palette): Part[] => once(`hall:${p.dark}`, () => {

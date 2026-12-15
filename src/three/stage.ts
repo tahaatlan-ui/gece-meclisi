@@ -365,7 +365,8 @@ function shared(isDark: boolean) {
 const sharedCache = new Map<boolean, ReturnType<typeof shared>>();
 
 function scenery(input: { players: VillageInput['players']; isDark: boolean }): Scenery {
-  const key = `village:${input.isDark}:` + input.players.map((x) => `${x.character}${x.alive ? '' : '†'}`).join(',');
+  // Kıyafet köyün değişmeyen kısmını etkilemez.
+  const key = `village:${input.isDark}:` + input.players.map((x) => (x.alive ? '1' : '0')).join('');
   const cached = sceneryCache.get(key);
   if (cached) return cached;
 
@@ -386,7 +387,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
       continue;
     }
     const s = lot(k);
-    const own = [rig(`house-${pl.id}`, m.house(p, m.characterColor(pl.character), k), s.home, { rotY: s.rotY, scale: 0.94 })];
+    const own = [rig(`house-${pl.id}`, m.house(p, k), s.home, { rotY: s.rotY, scale: 0.94 })];
     if (!pl.alive) own.push(rig(`grave-${pl.id}`, m.grave(), s.door, { rotY: s.rotY }));
     rigs.push(...own);
     const lights: Light[] = [];
@@ -401,7 +402,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
       // Kapının önüne vuran sıcak ışık.
       if (p.dark) glows.push({ pos: [s.door[0], 0.3, s.door[2]], radius: 1.9, color: '#ff8a26', strength: 0.2 });
     }
-    layers.push({ key: `house:${k}:${m.characterColor(pl.character)}:${pl.alive}`, rigs: own, lights });
+    layers.push({ key: `house:${k}:${pl.alive}`, rigs: own, lights });
   }
 
   // Köyün çevresinde mor sis bulutları.
@@ -473,6 +474,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
     rigs.push(rig(`player-${pl.id}`, m.character(pl.character), pos, { rotY, visible }));
+    rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
     rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
     rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
     if (mine && pl.alive) {
