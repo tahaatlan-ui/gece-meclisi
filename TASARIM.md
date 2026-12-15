@@ -200,3 +200,4 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Not defterinde her gün için sabit "Gün N:" başlığı vardır; yalnız sağına yazılır, Enter sonraki güne geçer.
 - Final jeneriği kendiliğinden akar, sonda durur; dokununca elle yukarı kaydırılabilir.
 - Doktor iyileştirmesi: evin çevresinde büyük yeşil artılar + yeşil halka.
+- Doktor kurtarma sahnesi: yarasalar, ısırık, yere düşüş, Doktor gölgesi, yeşil artılar/ışık, ayağa kalkış.

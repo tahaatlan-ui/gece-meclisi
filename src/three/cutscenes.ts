@@ -12,7 +12,7 @@ export type Action =
   | 'yarasalar' | 'belir' | 'isir' | 'dagil' | 'ruh'
   | 'kapidanGir' | 'iyilestir' | 'yesilArtilar' | 'engelle'
   | 'tuzakKapan' | 'kalkan' | 'yelek' | 'patlama' | 'atesEt' | 'yereDus' | 'kac'
-  | 'sinsi' | 'kaldir' | 'sapla' | 'vur';
+  | 'kalk' | 'sinsi' | 'kaldir' | 'sapla' | 'vur';
 
 export interface Beat {
   actor: Actor;
@@ -41,7 +41,8 @@ export const CUTSCENES: Record<SceneId, Beat[]> = {
   bladeGuarding: [...creep, stab, fall, soul],
   blocked: [enter, b('golge', 'engelle', 1500)],
   trapped: [b('ev', 'tuzakKapan', 1300)],
-  savedDoctor: [enter, b('golge', 'iyilestir', 1200), b('sen', 'yesilArtilar', 1800)],
+  // Vampir seni ısırır, yere düşersin; Doktor gölgesi gelip iyileştirir, yeşil artılar çıkar ve ayağa kalkarsın.
+  savedDoctor: [...swarm, bite, fall, flee, enter, b('golge', 'iyilestir', 1200), b('sen', 'yesilArtilar', 1800), b('sen', 'kalk', 1000)],
   savedGuard: [...swarm, b('golge', 'kalkan', 1100), flee],
   savedTrap: [...swarm, b('ev', 'tuzakKapan', 1300), flee],
   savedVest: [...swarm, bite, b('sen', 'yelek', 1200), flee],

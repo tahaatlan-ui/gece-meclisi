@@ -923,6 +923,12 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
       s.me = [HOME[0] + p * 0.35, -p * p * 2.6, HOME[2]];
       if (p >= 1) s.lightOut = true;
       break;
+    case 'kalk': {
+      const up = smooth(p);
+      s.lightOut = false; s.fright = 1 - up; s.meTilt = -0.7 * (1 - up);
+      s.me = [HOME[0] + (1 - up) * 0.35, -(1 - up) * (1 - up) * 2.6, HOME[2]];
+      break;
+    }
     case 'kac':
       s.shade = mix(s.killer ? LURK : NEAR, OUTSIDE, p);
       s.walking = running; s.reach = 0; s.raise = -1; s.stab = -1;
