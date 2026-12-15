@@ -22,6 +22,8 @@ export function NoteTab({ written, onPress }: { written: boolean; onPress: () =>
 
 interface Props {
   value: string;
+  /** Kurucu telefon bu metni aldı. */
+  saved: boolean;
   onChange: (text: string) => void;
   alive: boolean;
   /** Asılanların köye açılan notları. */
@@ -29,7 +31,7 @@ interface Props {
   onClose: () => void;
 }
 
-export function NotePaper({ value, onChange, alive, others, onClose }: Props) {
+export function NotePaper({ value, saved, onChange, alive, others, onClose }: Props) {
   const { t } = useI18n();
   return (
     <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
@@ -39,7 +41,7 @@ export function NotePaper({ value, onChange, alive, others, onClose }: Props) {
         <View style={styles.tape} />
         <View style={styles.head}>
           <Text style={styles.title}>{t.note.title}</Text>
-          <Text style={styles.count}>{value.length}/{NOTE_LIMIT}</Text>
+          <Text style={styles.count}>{saved ? '✓ ' : ''}{value.length}/{NOTE_LIMIT}</Text>
           <Pressable accessibilityRole="button" hitSlop={12} onPress={() => { play('tap'); onClose(); }}>
             <Text style={styles.close}>✕</Text>
           </Pressable>

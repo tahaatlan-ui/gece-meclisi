@@ -110,6 +110,7 @@ export class Game {
   phase: Phase = 'reveal';
   day = 0;
   private endsAt = 0;
+  private nightEnd = 0;
   private players: Player[];
   private picks = new Map<string, string | null>();
   private log: NightLogEntry[] = [];
@@ -157,6 +158,10 @@ export class Game {
     const targets = this.targetsFor(id);
     if (!targets || (target !== null && !targets.includes(target))) return false;
     this.picks.set(id, target);
+    // Son anda seçen de eve gidip dönebilsin (süre en çok bir kez bu kadar uzar).
+    if (this.phase === 'night') {
+      this.endsAt = Math.max(this.endsAt, Math.min(this.now() + NIGHT_GRACE, this.nightEnd + NIGHT_GRACE));
+    }
     this.finishEarly();
     return true;
   }
@@ -243,6 +248,7 @@ export class Game {
     this.lastVotes = null;
     this.chat = this.chat.filter((m) => m.channel === 'village');
     this.enter('night');
+    this.nightEnd = this.endsAt;
   }
 
   private kill(id: string, cause: DeathCause): void {
@@ -444,7 +450,7 @@ export class Game {
     this.afterAnnouncement = 'day';
     // Olay varsa önce, hâlâ geceyken, herkesin animasyonu bitsin; sonra sabah duyurusu.
     const seconds = Math.max(0, ...this.players.map((p) => cutsceneSeconds(eventsFor(p.id, this.log).map((e) => e.kind))));
-    if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 1.5) * 1000);
+    if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 2.5) * 1000);
     else this.enter('morning');
   }
 

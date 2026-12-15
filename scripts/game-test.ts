@@ -102,6 +102,15 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   clock += 6000; game.tick();
   check((game.phase as Phase) !== 'night', 'süre dolunca gece biter');
 }
+{ // Son anda seçen de eve gidip dönebilir; süre sürekli uzatılamaz
+  const { game, who, skip, act } = setup(basic);
+  const d = who('doktor');
+  skip();
+  clock += 29_000; act(d, who('koylu'));
+  check(game.viewFor(d).remaining === 6000, 'son anda seçince 6 sn kalır');
+  clock += 5000; act(d, who('kahin'));
+  check(game.viewFor(d).remaining === 2000, 'gece en çok 6 sn uzar');
+}
 { // Kimse bir şey yapmazsa 3 sessiz turda berabere
   const { game, skip } = setup(basic);
   for (let i = 0; i < 30 && game.phase !== 'over'; i++) skip();

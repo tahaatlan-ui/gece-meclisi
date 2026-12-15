@@ -47,7 +47,11 @@ export class Room {
       this.lobby = pickCharacter(this.lobby, id, message.id);
       this.broadcast();
     } else if (this.game) {
-      if (message.t === 'note') this.game.setNote(id, message.text);
+      if (message.t === 'note') {
+        this.game.setNote(id, message.text);
+        // Yalnızca yazana: notu aldığımız ekranında görünsün.
+        peer.send({ t: 'game', game: this.game.viewFor(id) });
+      }
       else if (message.t === 'chat') { if (this.game.say(id, message.text)) this.broadcast(); }
       else if (this.game.act(id, message.target, message.phase, message.day)) this.broadcast();
     }

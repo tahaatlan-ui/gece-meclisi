@@ -170,12 +170,11 @@ export function Game({ room }: { room: RoomStore }) {
     : (hanged && hangShown) || cutscene ? village
     : undefined;
 
-  // Sohbet açıkken köy kalan alana sığar; isim levhaları aynı hesaba göre yerleşir.
+  // Sohbet köyün üstüne açılır: köy ve isim levhaları yerinden oynamaz.
   const channel = g.phase === 'night' ? 'vampire' : 'village';
   const hasChat = g.canChat || g.chat.some((m) => m.channel === channel);
-  const inset = chatOpen && hasChat ? chatWidth : 0;
   const nightAmount = hanged ? 0 : cutscene || nightTime ? 1 : 0;
-  useStage({ frame: scene, clip, night: nightAmount, inset, next });
+  useStage({ frame: scene, clip, night: nightAmount, next });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
   const pick = (id: string) => {
@@ -234,7 +233,7 @@ export function Game({ room }: { room: RoomStore }) {
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {inVillage && (
-        <HouseLabels frame={village(0)} size={size} inset={inset} names={names}
+        <HouseLabels frame={village(0)} size={size} inset={0} names={names}
           targets={tappable} chosen={g.action?.chosen} onPick={g.action ? pick : undefined} />
       )}
 
@@ -256,7 +255,7 @@ export function Game({ room }: { room: RoomStore }) {
         </View>
       )}
 
-      <View style={[styles.column, { width: column, right: inset + 8 }]} pointerEvents="box-none">
+      <View style={[styles.column, { width: column, right: 8 }]} pointerEvents="box-none">
         <View style={styles.stack} pointerEvents="none">
           {!cutscene && !hanged && notices.map((text, i) => (
             <Text key={i} style={[styles.notice, { backgroundColor: theme.bg, borderColor: theme.gold, color: theme.text }]}>{text}</Text>
@@ -302,7 +301,11 @@ export function Game({ room }: { room: RoomStore }) {
       )}
 
       {sheet === 'note' && g.phase !== 'over' && (
-        <NotePaper value={note} alive={g.you.alive} onClose={() => setSheet(null)}
+        <NotePaper value={note} saved={note !== '' && g.myNote === note} alive={g.you.alive}
+          onClose={() => {
+            room.session.current?.send({ t: 'note', text: note });
+            setSheet(null);
+          }}
           others={g.notes.map((n) => ({ name: name(n.player), text: n.text }))}
           onChange={(text) => {
             setNote(text);
