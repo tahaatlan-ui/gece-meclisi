@@ -2,12 +2,13 @@ import { useEffect, useMemo, useRef, useState } from 'react';
 import { StyleSheet, View } from 'react-native';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { BufferGeometry, Color, type Group, type OrthographicCamera } from 'three';
-import { bake, halos, type Light } from './mesh';
+import { bake, halos } from './mesh';
 import {
   bakeLayer, DUSK, haloMaterial, SHADOW, shadowMaterial, SKY, solidMaterial, toGeometry, uniforms, WHITE, type Baked,
 } from './materials';
 import type { Part } from './models';
-import { view, type Frame, type Rig } from './stage';
+import { loadPrebaked } from './prebaked';
+import { layerInputs, view, type Frame, type Rig } from './stage';
 
 /** Havanın kararması ya da aydınlanması (sn). */
 const TRANSITION = 5;
@@ -15,17 +16,22 @@ const TRANSITION = 5;
 let nightNow = -1;
 const baked = new Map<string, Baked>();
 
+/** Derlemede hazırlanmış köy dosyası; okunana kadar hiçbir şey baştan hesaplanmaz. */
+let preloaded = false;
+const preload = loadPrebaked()
+  .then((ready) => ready.forEach((b, k) => baked.set(k, b)))
+  // Dosya okunamazsa köy eskisi gibi telefonda hesaplanır.
+  .catch(() => {})
+  .finally(() => { preloaded = true; });
+
+/** İlk sahne ekrana geldiğinde açılış ekranını kapatmak için. */
+let shownListener: (() => void) | null = null;
+export const onFirstScene = (listener: () => void) => { shownListener = listener; };
+
 /** Bir sahnenin hazırlanacak parçaları. */
 function plan(frame: Frame) {
-  const { scenery, night } = frame;
-  const layers = scenery.layers ?? [{ key: scenery.key, rigs: scenery.rigs }];
-  const dark = night ? night.layers ?? [{ key: night.key, rigs: night.rigs }] : null;
-  const keys = layers.map((l) => (night ? `dual:${l.key}` : l.key));
-  const lit = (look: Frame['scenery']['look'], extra?: Light[]) =>
-    (extra ? { ...look, lights: [...(look.lights ?? []), ...extra] } : look);
-  const make = (i: number) => bakeLayer(layers[i].rigs, lit(scenery.look, layers[i].lights),
-    night && { rigs: dark![i].rigs, look: lit(night.look, dark![i].lights) });
-  return { keys, make };
+  const layers = layerInputs(frame);
+  return { keys: layers.map((l) => l.key), make: (i: number) => bakeLayer(layers[i].rigs, layers[i].look, layers[i].night) };
 }
 
 /**
@@ -58,14 +64,16 @@ function prepare(frame: Frame, keep: string[], done: () => void): () => void {
  */
 function useScene(props: SceneProps) {
   const [, setVersion] = useState(0);
+  const [loaded, setLoaded] = useState(preloaded);
+  useEffect(() => { if (!loaded) preload.then(() => setLoaded(true)); }, []);
   const { keys } = plan(props.frame(0));
   const ready = keys.every((k) => baked.has(k));
   const shown = useRef<{ props: SceneProps; keys: string[] } | null>(null);
   if (ready) shown.current = { props, keys };
 
   const signature = keys.join('|');
-  useEffect(() => (ready ? undefined : prepare(props.frame(0), shown.current?.keys ?? [], () => setVersion((v) => v + 1))),
-    [signature, ready]);
+  useEffect(() => (ready || !loaded ? undefined : prepare(props.frame(0), shown.current?.keys ?? [], () => setVersion((v) => v + 1))),
+    [signature, ready, loaded]);
 
   const nextSignature = ready && props.next ? plan(props.next(0)).keys.join('|') : '';
   useEffect(() => (nextSignature ? prepare(props.next!(0), keys, () => {}) : undefined), [nextSignature]);
@@ -136,7 +144,10 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
 
   useEffect(() => { scene.background = background; }, [scene]);
 
+  const frames = useRef(0);
   useFrame((_, delta) => {
+    // İkinci karede ilki ekrana çizilmiş olur.
+    if (shownListener && ++frames.current === 2) { shownListener(); shownListener = null; }
     // Yeni sahne ilk karesinden başlar.
     if (playing.current !== clip) {
       playing.current = clip;

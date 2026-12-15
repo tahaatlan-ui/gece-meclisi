@@ -48,22 +48,11 @@ gece-feneri/
 
 Kurucunun kendi ekranı da diğerleri gibi yalnızca `playerView` çıktısını alır.
 
-## 2. Karakterler
+## Karakterler (Özelleştir)
 
-| Ad | Renk | Aksesuar |
-|---|---|---|
-| Fenerci Ilgaz | kehribar | el feneri |
-| Aktar Nesrin | adaçayı yeşili | ot sepeti |
-| Demirci Boran | kor turuncusu | çekiç |
-| Terzi Mina | mürdüm | makas broşu |
-| Değirmenci Sarp | un beyazı | kasket |
-| Çancı Efsun | bakır | küçük çan |
-| Kayıkçı Deniz | lacivert | kürek |
-| Arıcı Tuna | bal sarısı | tül şapka |
-| Mürekkepçi Lal | bordo | tüy kalem |
-| Çoban Yaman | toprak | değnek |
-| Camcı Ayaz | buz mavisi | yuvarlak gözlük |
-| Fırıncı Güneş | kiremit | önlük |
+Karakter beş parçadan kurulur: şapka (20 + yok), maske (13 + yok), üst (20), alt (12), ayakkabı (10). Lobide “Özelleştir” sekmesinden seçilir, “Rastgele” tuşu vardır, kamera karakterine yaklaşır. Son görünüm telefonda saklanır. Üst kıyafetin rengi evin sancağıdır.
+
+Hiçbir parçada gri yoktur: gri yalnızca kimliği bilinmeyen gölgenin rengidir.
 
 ## 3. Temel kurallar
 

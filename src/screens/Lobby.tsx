@@ -1,9 +1,8 @@
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Network from 'expo-network';
 import { useI18n } from '../i18n';
-import { CHARACTER_IDS } from '../game/characters';
 import { SLOT_MAX, SLOTS, validateMix, type MixError } from '../game/deal';
 import { DAY_OPTIONS } from '../game/lobby';
 import { MAX_PLAYERS, MIN_PLAYERS } from '../game/roles';
@@ -16,8 +15,9 @@ import { Button, FitScroll, Label, Row } from '../ui/components';
 import { HouseLabels } from '../ui/HouseLabels';
 import { SidePanel } from '../ui/SidePanel';
 import { useTheme } from '../ui/theme';
+import { Wardrobe } from '../ui/Wardrobe';
 import { useStage } from '../three/SceneStage';
-import { villageFrame } from '../three/stage';
+import { villageFrame, wardrobeFrame } from '../three/stage';
 
 type Tab = 'players' | 'character' | 'rules';
 
@@ -25,7 +25,7 @@ type Tab = 'players' | 'character' | 'rules';
 export function Lobby({ room }: { room: RoomStore }) {
   const { t } = useI18n();
   const c = useTheme();
-  const { settings } = useSettings();
+  const { settings, loaded, update } = useSettings();
   const { width } = useWindowDimensions();
   const [ip, setIp] = useState('');
   const [tab, setTab] = useState<Tab>('players');
@@ -38,15 +38,25 @@ export function Lobby({ room }: { room: RoomStore }) {
 
   const lobby = room.lobby;
   const panelWidth = Math.round(Math.min(480, width * 0.56));
-  const frame = (time: number) => villageFrame({
+  const me = lobby?.players.find((p) => p.id === room.you);
+  const village = {
     players: (lobby?.players ?? []).map((p) => ({ id: p.id, character: p.character, alive: true })),
     you: room.you ?? '', night: false, selected: null,
-  }, time);
+  };
+  // Özelleştirirken kamera kendi karakterine yaklaşır.
+  const dressing = tab === 'character' && !!me;
+  const frame = (time: number) => (dressing ? wardrobeFrame(village, me.character, time) : villageFrame(village, time));
   // Köy burada hazırlandığı için oyun başlayınca beklemeden görünür.
-  useStage(lobby?.players.length ? { frame, clip: 'lobby', night: c.isDark ? 1 : 0, inset: panelWidth } : null);
+  useStage(lobby?.players.length ? { frame, clip: dressing ? 'wardrobe' : 'lobby', night: c.isDark ? 1 : 0, inset: panelWidth } : null);
+
+  const restored = useRef(false);
+  useEffect(() => {
+    if (restored.current || !me || !loaded) return;
+    restored.current = true;
+    if (settings.look && settings.look !== me.character) room.session.current?.send({ t: 'character', id: settings.look });
+  }, [me, loaded]);
 
   if (!lobby) return null;
-  const me = lobby.players.find((p) => p.id === room.you);
   const errors = validateMix(lobby.mix, lobby.players.length);
   const total = SLOTS.reduce((sum, s) => sum + lobby.mix[s], 0);
   const showQr = room.isHost && !!ip && ip !== '0.0.0.0';
@@ -57,10 +67,16 @@ export function Lobby({ room }: { room: RoomStore }) {
     return text;
   };
 
+  const playerName = (p: (typeof lobby.players)[number]) => (
+    <Text key={p.id} numberOfLines={1} style={[styles.player, !showQr && styles.halfName, { color: p.id === room.you ? c.gold : c.text }]}>
+      {p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{p.name}
+    </Text>
+  );
+
   return (
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
-      {lobby.players.length > 0 && (
+      {lobby.players.length > 0 && !dressing && (
         <HouseLabels frame={frame(0)} size={size} inset={panelWidth}
           names={Object.fromEntries(lobby.players.map((p) => [p.id, { name: p.name, mine: p.id === room.you }]))} />
       )}
@@ -75,22 +91,20 @@ export function Lobby({ room }: { room: RoomStore }) {
         <FitScroll key={tab} contentStyle={styles.body}>
           {tab === 'players' && (
             <>
-              <View style={styles.columns}>
-                {showQr && (
+              {showQr ? (
+                // QR kod tam ortada; isimler iki yanında.
+                <View style={styles.columns}>
+                  <View style={styles.side}>{lobby.players.slice(0, Math.ceil(lobby.players.length / 2)).map(playerName)}</View>
                   <View style={styles.qr}>
                     <QrCode value={roomCode(ip, PORT)} size={132} />
                     <Label muted center>{t.lobby.qr}</Label>
                     <Label muted center>IP: {ip}</Label>
                   </View>
-                )}
-                <View style={styles.list}>
-                  {lobby.players.map((p) => (
-                    <Text key={p.id} numberOfLines={1} style={[styles.player, { color: p.id === room.you ? c.gold : c.text }]}>
-                      {p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{p.name}
-                    </Text>
-                  ))}
+                  <View style={styles.side}>{lobby.players.slice(Math.ceil(lobby.players.length / 2)).map(playerName)}</View>
                 </View>
-              </View>
+              ) : (
+                <View style={styles.list}>{lobby.players.map(playerName)}</View>
+              )}
               {room.isHost && (
                 <>
                   <Row>
@@ -106,16 +120,11 @@ export function Lobby({ room }: { room: RoomStore }) {
             </>
           )}
 
-          {tab === 'character' && (
-            <View style={styles.grid}>
-              {CHARACTER_IDS.map((id) => (
-                <View key={id} style={styles.third}>
-                  <Button small label={t.characters[id]} selected={me?.character === id}
-                    disabled={lobby.players.some((p) => p.character === id && p.id !== room.you)}
-                    onPress={() => room.session.current?.send({ t: 'character', id })} />
-                </View>
-              ))}
-            </View>
+          {tab === 'character' && me && (
+            <Wardrobe code={me.character} onPick={(id) => {
+              room.session.current?.send({ t: 'character', id });
+              update({ look: id });
+            }} />
           )}
 
           {tab === 'rules' && (
@@ -181,9 +190,10 @@ const styles = StyleSheet.create({
   footer: { paddingLeft: 10, paddingBottom: 8, gap: 4 },
   columns: { flexDirection: 'row', gap: 12 },
   qr: { alignItems: 'center', gap: 2 },
-  list: { flex: 1, flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
-  player: { width: '50%', paddingVertical: 4, fontSize: 14, fontWeight: '600' },
+  side: { flex: 1 },
+  list: { flexDirection: 'row', flexWrap: 'wrap', alignContent: 'flex-start' },
+  player: { paddingVertical: 4, fontSize: 14, fontWeight: '600' },
+  halfName: { width: '50%' },
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 8 },
-  third: { width: '33.33%', paddingHorizontal: 3 },
   half: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: 7 },
 });

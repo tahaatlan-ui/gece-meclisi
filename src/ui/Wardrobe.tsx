@@ -1,0 +1,56 @@
+// Özelleştirme sekmesi: üstte parça sekmeleri ve rastgele tuşu, altta o parçanın seçenekleri.
+import { useState } from 'react';
+import { StyleSheet, Text, View } from 'react-native';
+import { LOOK_COUNTS, LOOK_PARTS, lookCode, parseLook, randomLook, type CharacterId, type LookPart } from '../game/characters';
+import { useI18n } from '../i18n';
+import { itemColor } from '../three/models';
+import { Button, Press } from './components';
+import { useTheme } from './theme';
+
+export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: CharacterId) => void }) {
+  const { t } = useI18n();
+  const c = useTheme();
+  const [part, setPart] = useState<LookPart>('hat');
+  const look = parseLook(code);
+  if (!look) return null;
+
+  return (
+    <View style={styles.box}>
+      <Button small primary label={`🎲 ${t.wardrobe.random}`} onPress={() => onPick(randomLook())} />
+      <View style={styles.tabs}>
+        {LOOK_PARTS.map((p) => (
+          <Press key={p} onPress={() => setPart(p)} outer={styles.tabOuter}
+            style={[styles.tab, { borderColor: part === p ? c.gold : c.border, backgroundColor: part === p ? c.border : c.card }]}>
+            <Text numberOfLines={1} adjustsFontSizeToFit style={[styles.tabText, { color: c.text }]}>{t.wardrobe.tabs[p]}</Text>
+          </Press>
+        ))}
+      </View>
+      <View style={styles.grid}>
+        {Array.from({ length: LOOK_COUNTS[part] }, (_, i) => {
+          const chosen = look[part] === i;
+          const color = itemColor(part, i);
+          return (
+            <Press key={`${part}${i}`} outer={styles.quarter} onPress={() => onPick(lookCode({ ...look, [part]: i }))}
+              style={[styles.item, { borderColor: chosen ? c.gold : c.border, backgroundColor: chosen ? c.border : c.card }]}>
+              {color && <View style={[styles.dot, { backgroundColor: color }]} />}
+              <Text numberOfLines={2} style={[styles.itemText, { color: c.text }]}>{t.wardrobe[part][i]}</Text>
+            </Press>
+          );
+        })}
+      </View>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  box: { gap: 6 },
+  tabs: { flexDirection: 'row', gap: 4 },
+  tabOuter: { flex: 1 },
+  tab: { borderWidth: 1.5, borderRadius: 9, paddingVertical: 6, paddingHorizontal: 2, alignItems: 'center' },
+  tabText: { fontSize: 12.5, fontWeight: '700' },
+  grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: 4 },
+  quarter: { width: '25%', paddingHorizontal: 2 },
+  item: { flexDirection: 'row', alignItems: 'center', gap: 4, borderWidth: 1.5, borderRadius: 8, paddingHorizontal: 5, height: 36 },
+  dot: { width: 10, height: 10, borderRadius: 5 },
+  itemText: { flex: 1, fontSize: 10.5, lineHeight: 13 },
+});

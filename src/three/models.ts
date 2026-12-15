@@ -1,5 +1,5 @@
 // Tüm modeller kodla kurulur (özgün tasarım). Bu dosya three.js'e bağlı değildir.
-import type { CharacterId } from '../game/characters';
+import { DEFAULT_LOOKS, parseLook, type CharacterId, type LookPart } from '../game/characters';
 
 export type Vec3 = [number, number, number];
 
@@ -45,11 +45,14 @@ const PLASTER = '#f0dcb0';
 const IRON = '#565b69';
 const GOLD = '#f2c23e';
 const SKIN = '#f0b98e';
-const BOOT = '#4a2f22';
 /** Bilinmeyen kişi: her zaman aynı gri, yüzsüz ve aksesuarsız. */
 export const SHADOW_GRAY = '#8b8d97';
 
 // ---- Karakterler ----
+// Özelleştirmede gri hiç yoktur: oyunda gri, bilinmeyen kişinin rengidir.
+
+const HAIR = '#6a3d22';
+const FACE = 0.19;
 
 const hood = (color: string): Part[] => [
   taper(0.06, 0.2, 0.28, [0, 1.71, -0.07], color, 8, [-0.25, 0, 0]),
@@ -57,43 +60,141 @@ const hood = (color: string): Part[] => [
   box([0.08, 0.28, 0.22], [-0.18, 1.48, -0.02], color), box([0.08, 0.28, 0.22], [0.18, 1.48, -0.02], color),
   box([0.34, 0.06, 0.1], [0, 1.66, 0.04], color),
 ];
-const hat = (color: string, brim: number, crown: number, band: string): Part[] => [
+const brimmed = (color: string, brim: number, crown: number, band: string): Part[] => [
   cyl(brim, 0.045, [0, 1.65, -0.02], color, 12, [-0.15, 0, 0]),
   taper(0.13, 0.17, crown, [0, 1.66 + crown / 2, -0.04], color, 10, [-0.15, 0, 0]),
   cyl(0.175, 0.05, [0, 1.69, -0.03], band, 10, [-0.15, 0, 0]),
 ];
 
-interface Style { color: string; hair: string; beard?: boolean; extra: Part[] }
-const STYLES: Record<CharacterId, Style> = {
-  ilgaz: { color: '#f0a328', hair: '#5a3b22', beard: true, extra: [...hat('#6b4327', 0.3, 0.2, GOLD), cyl(0.014, 0.22, [0.45, 0.86, 0.1], IRON), box([0.18, 0.2, 0.18], [0.45, 0.66, 0.1], IRON), box([0.12, 0.14, 0.2], [0.45, 0.66, 0.1], '#ffe07a', undefined, true), cone(0.14, 0.09, [0.45, 0.8, 0.1], IRON, 4)] },
-  nesrin: { color: '#4fae54', hair: '#7a3d20', extra: [...hood('#2f8440'), taper(0.19, 0.13, 0.22, [0.47, 0.66, 0.08], '#b07a38'), ball(0.08, [0.42, 0.8, 0.08], '#5fc04a', 6), ball(0.07, [0.53, 0.8, 0.1], '#e05a8a', 6)] },
-  boran: { color: '#e0602a', hair: '#2e2522', beard: true, extra: [box([0.36, 0.62, 0.05], [0, 0.76, 0.31], '#7a4a2a'), cyl(0.035, 0.8, [0.47, 0.64, 0.06], DARK_WOOD), box([0.38, 0.22, 0.22], [0.47, 1.08, 0.06], IRON), box([0.4, 0.06, 0.24], [0.47, 1.08, 0.06], GOLD)] },
-  mina: { color: '#a8499c', hair: '#2b1b2e', extra: [...hood('#7c2f78'), ball(0.06, [0, 1.24, 0.27], GOLD, 6), box([0.035, 0.34, 0.025], [-0.4, 0.62, 0.16], '#d9dde8', [0, 0, 0.3]), box([0.035, 0.34, 0.025], [-0.4, 0.62, 0.16], '#d9dde8', [0, 0, -0.3])] },
-  sarp: { color: '#e8e2d2', hair: '#8a7a62', beard: true, extra: [cyl(0.19, 0.09, [0, 1.68, -0.02], '#7b6f5f', 10), box([0.24, 0.035, 0.14], [0, 1.66, 0.18], '#7b6f5f'), box([0.36, 0.4, 0.3], [0, 1.06, -0.36], '#d8c49a', [0.2, 0, 0]), box([0.38, 0.06, 0.32], [0, 1.22, -0.39], DARK_WOOD, [0.2, 0, 0])] },
-  efsun: { color: '#d8823c', hair: '#c9542a', extra: [...hood('#9a5424'), taper(0.06, 0.17, 0.24, [0.45, 0.66, 0.08], GOLD, 10), cyl(0.025, 0.16, [0.45, 0.85, 0.08], DARK_WOOD), ball(0.05, [0.45, 0.52, 0.08], IRON, 6)] },
-  deniz: { color: '#3567c4', hair: '#1f1a18', beard: true, extra: [...hat('#24437f', 0.27, 0.16, '#f0ead8'), cyl(0.035, 1.8, [0.5, 0.92, 0], WOOD), box([0.22, 0.46, 0.05], [0.5, 1.92, 0], WOOD), box([0.23, 0.05, 0.06], [0.5, 1.95, 0], '#d8423a')] },
-  tuna: { color: '#f5cf2e', hair: '#6a4522', extra: [...hat('#f2dd8a', 0.44, 0.19, '#3a2a20'), taper(0.3, 0.26, 0.26, [0, 1.48, -0.04], '#f4f0dc', 12), box([0.14, 0.18, 0.12], [-0.45, 0.66, 0.1], '#e8a020')] },
-  lal: { color: '#c8283f', hair: '#1c1418', extra: [...hood('#8c1830'), cone(0.07, 0.56, [0.46, 0.98, 0.08], '#f6f3ea', 4, [0, 0, -0.45]), box([0.2, 0.26, 0.09], [0.4, 0.72, 0.12], '#3a2b4a'), box([0.04, 0.26, 0.1], [0.3, 0.72, 0.12], GOLD)] },
-  yaman: { color: '#8a6438', hair: '#3b2a1c', beard: true, extra: [...hat('#5b4028', 0.34, 0.17, '#b23a2a'), taper(0.16, 0.42, 0.5, [0, 1.04, -0.06], '#e4ddcc', 9), cyl(0.035, 1.8, [0.5, 0.9, 0.06], DARK_WOOD), box([0.26, 0.07, 0.07], [0.4, 1.82, 0.06], DARK_WOOD)] },
-  ayaz: { color: '#4fc0d8', hair: '#d9d4c8', extra: [...hat('#2d7488', 0.26, 0.26, GOLD), box([0.13, 0.1, 0.02], [-0.08, 1.5, 0.185], '#e8fbff', undefined, true), box([0.13, 0.1, 0.02], [0.08, 1.5, 0.185], '#e8fbff', undefined, true), box([0.24, 0.32, 0.04], [-0.45, 0.72, 0.1], '#a8e4f4'), box([0.28, 0.04, 0.05], [-0.45, 0.9, 0.1], GOLD)] },
-  gunes: { color: '#e2604a', hair: '#8a4a22', extra: [...hood('#f4eee0'), box([0.36, 0.6, 0.05], [0, 0.74, 0.32], '#f8f2e6'), cyl(0.1, 0.5, [-0.42, 0.72, 0.2], '#d99a48', 8, [0, 0, 1.3]), box([0.04, 0.12, 0.02], [-0.42, 0.75, 0.3], '#f0c070')] },
-};
+/** Sıra numarası ağda gider: yeni parça hep sona eklenir (characters.ts sayıları da artar). */
+const HATS: (() => Part[])[] = [
+  () => [],
+  () => brimmed('#6b4327', 0.3, 0.2, GOLD),
+  () => brimmed('#f2dd8a', 0.44, 0.17, '#d8423a'),
+  () => brimmed('#24437f', 0.25, 0.34, '#c8283f'),
+  () => [cyl(0.32, 0.04, [0, 1.65, -0.02], '#5a2d86', 12, [-0.1, 0, 0]), cone(0.19, 0.55, [0, 1.93, -0.05], '#6d37a3', 9, [-0.18, 0, 0]), cyl(0.185, 0.05, [0, 1.69, -0.02], GOLD, 10), ball(0.05, [0, 1.84, 0.12], GOLD, 5, true)],
+  () => hood('#b02236'),
+  () => hood('#2f8440'),
+  () => hood('#2d5fb4'),
+  () => [cyl(0.17, 0.09, [0, 1.68, -0.01], GOLD, 10), ...[0, 1, 2, 3, 4].map((i) => cone(0.045, 0.13, [Math.sin(i * 1.257) * 0.14, 1.78, -0.01 + Math.cos(i * 1.257) * 0.14], GOLD, 4)), ball(0.035, [0, 1.69, 0.17], '#e0304a', 6, true)],
+  () => [ball(0.19, [0, 1.62, -0.03], '#1f9e9a', 9), cyl(0.19, 0.06, [0, 1.62, -0.02], '#f4f0dc', 12), ball(0.075, [0, 1.85, -0.05], '#f4f0dc', 6)],
+  () => [box([0.54, 0.09, 0.26], [0, 1.68, -0.02], '#7a1f33'), taper(0.11, 0.2, 0.18, [0, 1.79, -0.03], '#7a1f33', 8), box([0.56, 0.03, 0.27], [0, 1.73, -0.02], GOLD), ball(0.045, [0, 1.73, 0.14], '#f4f0dc', 6)],
+  () => [ball(0.19, [0, 1.6, -0.03], '#b87a2e', 9), cyl(0.2, 0.05, [0, 1.62, -0.02], '#8a521c', 12), ...[-1, 1].map((k) => cone(0.07, 0.3, [k * 0.24, 1.74, -0.03], '#f6e9c6', 7, [0, 0, -k * 0.75]))],
+  () => [cyl(0.19, 0.05, [0, 1.66, -0.01], '#3f8c40', 12), ...[0, 1, 2, 3, 4, 5, 6, 7].map((i) => ball(0.052, [Math.sin(i * 0.785) * 0.18, 1.69, -0.01 + Math.cos(i * 0.785) * 0.18], ['#ff6f91', '#ffe066', '#b98cff', '#ff8a3a'][i % 4], 5))],
+  () => [cyl(0.17, 0.14, [0, 1.71, -0.02], '#fbf3df', 10), ball(0.15, [-0.08, 1.86, -0.03], '#fbf3df', 7), ball(0.15, [0.09, 1.87, -0.02], '#fbf3df', 7), ball(0.14, [0, 1.94, -0.04], '#fbf3df', 7)],
+  () => [-1, 1].flatMap((k) => [cone(0.085, 0.17, [k * 0.12, 1.71, -0.02], '#e8842a', 4, [0, 0, -k * 0.35]), cone(0.045, 0.1, [k * 0.118, 1.7, 0.03], '#ff9fb4', 4, [0, 0, -k * 0.35])]),
+  () => [-1, 1].flatMap((k) => [box([0.1, 0.42, 0.07], [k * 0.11, 1.86, -0.04], '#ffc4d8', [0, 0, -k * 0.2]), box([0.045, 0.3, 0.02], [k * 0.11, 1.86, 0.005], '#f4628c', [0, 0, -k * 0.2])]),
+  () => [ball(0.19, [0, 1.56, -0.05], '#d8342f', 9), ball(0.06, [0.17, 1.55, -0.14], '#d8342f', 6), box([0.06, 0.16, 0.05], [0.2, 1.46, -0.15], '#d8342f', [0, 0, 0.5])],
+  () => [...[-1, 1].map((k) => cone(0.11, 0.24, [k * 0.11, 1.72, -0.02], '#f0508c', 6, [0, 0, k * 1.57])), ball(0.055, [0, 1.72, -0.02], '#c22e68', 6)],
+  () => [ball(0.29, [0, 1.71, -0.03], '#d8342f', 9), cyl(0.29, 0.05, [0, 1.65, -0.03], '#f6e9c6', 14), ...[[-0.17, 1.86, 0.14], [0.19, 1.82, 0.11], [0.02, 1.98, 0.03], [-0.22, 1.82, -0.1]].map((p) => ball(0.055, p as Vec3, '#fbf3df', 5))],
+  () => [taper(0.13, 0.17, 0.22, [0, 1.74, -0.03], '#c2202f', 10), ball(0.03, [0, 1.87, -0.03], GOLD, 5), box([0.025, 0.2, 0.025], [0.12, 1.78, -0.03], GOLD, [0, 0, 0.4])],
+  () => [cone(0.16, 0.42, [0, 1.85, -0.03], '#3f7fe0', 10, [-0.12, 0, 0]), taper(0.085, 0.115, 0.08, [0, 1.8, -0.02], '#ffd23a', 10, [-0.12, 0, 0]), ball(0.055, [0, 2.07, -0.06], '#f0508c', 6)],
+];
 
-function body(s: { color: string; skin: string; trim: string; boot: string; belt: string; buckle: string }): Part[] {
-  const { color, skin, trim, boot, belt, buckle } = s;
+const eyesOn = (z: number, color = '#2a1c18'): Part[] => [box([0.05, 0.035, 0.02], [-0.065, 1.49, z], color), box([0.05, 0.035, 0.02], [0.065, 1.49, z], color)];
+const beard = (color: string): Part[] => [ball(0.12, [0, 1.34, 0.1], color, 8), ball(0.07, [0, 1.24, 0.11], color, 6), box([0.17, 0.035, 0.03], [0, 1.4, FACE + 0.015], color)];
+
+const MASKS: (() => Part[])[] = [
+  () => [],
+  () => [box([0.3, 0.09, 0.03], [0, 1.49, FACE], '#6d37a3'), ...eyesOn(FACE + 0.02, '#fbf3df')],
+  () => [box([0.29, 0.11, 0.03], [0, 1.49, FACE], GOLD), ...eyesOn(FACE + 0.02), cone(0.045, 0.24, [0.15, 1.65, FACE - 0.02], '#d8342f', 4, [0, 0, -0.45]), cone(0.035, 0.2, [0.19, 1.62, FACE - 0.04], '#3f7fe0', 4, [0, 0, -0.8])],
+  () => [box([0.1, 0.085, 0.03], [0.065, 1.49, FACE + 0.015], '#4a1c2a'), box([0.37, 0.022, 0.02], [0, 1.53, FACE + 0.005], '#4a1c2a', [0, 0, -0.18])],
+  () => [...[-1, 1].flatMap((k) => [box([0.11, 0.015, 0.02], [k * 0.072, 1.535, FACE + 0.02], GOLD), box([0.11, 0.015, 0.02], [k * 0.072, 1.445, FACE + 0.02], GOLD), box([0.015, 0.1, 0.02], [k * 0.125, 1.49, FACE + 0.02], GOLD), box([0.015, 0.1, 0.02], [k * 0.02, 1.49, FACE + 0.02], GOLD)]), box([0.035, 0.015, 0.02], [0, 1.5, FACE + 0.02], GOLD)],
+  () => [box([0.12, 0.085, 0.03], [-0.072, 1.49, FACE + 0.015], '#14265a'), box([0.12, 0.085, 0.03], [0.072, 1.49, FACE + 0.015], '#14265a'), box([0.3, 0.025, 0.035], [0, 1.535, FACE + 0.015], '#d8342f')],
+  () => [ball(0.065, [0, 1.44, FACE + 0.02], '#e8222a', 8)],
+  () => [box([0.1, 0.045, 0.04], [-0.055, 1.405, FACE + 0.01], HAIR, [0, 0, 0.35]), box([0.1, 0.045, 0.04], [0.055, 1.405, FACE + 0.01], HAIR, [0, 0, -0.35])],
+  () => beard('#6a3d22'),
+  () => beard('#c9542a'),
+  () => [box([0.33, 0.15, 0.04], [0, 1.39, FACE], '#c8283f'), taper(0.2, 0.17, 0.09, [0, 1.3, 0.02], '#c8283f', 10), box([0.09, 0.22, 0.05], [0.13, 1.18, FACE + 0.05], '#a01c30')],
+  () => [box([0.3, 0.17, 0.04], [0, 1.48, FACE], '#e8702a'), box([0.14, 0.09, 0.09], [0, 1.41, FACE + 0.03], '#fbf0d6'), ball(0.03, [0, 1.44, FACE + 0.09], '#3a1c18', 5), ...eyesOn(FACE + 0.025), ...[-1, 1].map((k) => cone(0.06, 0.13, [k * 0.11, 1.62, FACE - 0.02], '#e8702a', 4, [0, 0, -k * 0.3]))],
+  () => [box([0.32, 0.19, 0.04], [0, 1.45, FACE], '#5cae3c'), ...[-1, 1].flatMap((k) => [ball(0.065, [k * 0.09, 1.56, FACE], '#5cae3c', 7), ball(0.035, [k * 0.09, 1.57, FACE + 0.055], '#ffe066', 5), ball(0.018, [k * 0.09, 1.57, FACE + 0.085], '#1c2a10', 5)]), box([0.18, 0.02, 0.02], [0, 1.4, FACE + 0.025], '#2f6a24')],
+  () => [ball(0.03, [0, 1.445, FACE + 0.015], '#f4628c', 6), ...[-1, 1].flatMap((k) => [box([0.17, 0.012, 0.012], [k * 0.13, 1.43, FACE + 0.015], '#4a2a1a', [0, 0, k * 0.2]), box([0.17, 0.012, 0.012], [k * 0.13, 1.39, FACE + 0.01], '#4a2a1a', [0, 0, -k * 0.2])])],
+];
+
+interface Top { color: string; trim?: string; extra?: () => Part[] }
+const stripes = (color: string, ys = [0.86, 1.02]): Part[] => ys.map((y) => taper(0.262 + (1.18 - y) * 0.15, 0.27 + (1.18 - y) * 0.15, 0.07, [0, y, 0], color, 10));
+const buttons = (color: string): Part[] => [0.88, 1.0, 1.12].map((y) => ball(0.028, [0, y, 0.3 - (y - 0.88) * 0.2], color, 5));
+const vest = (color: string): Part[] => [-1, 1].map((k) => box([0.14, 0.42, 0.04], [k * 0.13, 0.99, 0.265], color, [-0.14, 0, 0]));
+const apron = (color: string): Part[] => [box([0.34, 0.56, 0.05], [0, 0.74, 0.32], color), box([0.04, 0.24, 0.02], [-0.11, 1.09, 0.28], color), box([0.04, 0.24, 0.02], [0.11, 1.09, 0.28], color)];
+const cape = (color: string): Part[] => [box([0.56, 0.86, 0.05], [0, 0.78, -0.33], color, [0.12, 0, 0]), box([0.48, 0.1, 0.34], [0, 1.22, -0.1], color)];
+const fur = (color: string): Part[] => [-0.24, -0.09, 0.09, 0.24].map((x) => ball(0.1, [x, 1.22, 0.1 - Math.abs(x) * 0.25], color, 6));
+
+const TOPS: Top[] = [
+  { color: '#f0a328' },
+  { color: '#3f9a46', extra: () => vest('#8a5a2e') },
+  { color: '#e0602a', extra: () => apron('#7a4a2a') },
+  { color: '#a8499c', extra: () => buttons(GOLD) },
+  { color: '#f3e3b8', trim: '#b9773c', extra: () => vest('#8c1830') },
+  { color: '#3567c4', extra: () => buttons(GOLD) },
+  { color: '#f5cf2e', extra: () => stripes('#4a2a1a') },
+  { color: '#c8283f', trim: '#8c1830', extra: () => cape('#8c1830') },
+  { color: '#8a6438', extra: () => fur('#e8cfa0') },
+  { color: '#22a8b0', trim: GOLD, extra: () => [box([0.07, 0.44, 0.03], [0, 0.99, 0.28], GOLD, [-0.14, 0, 0])] },
+  { color: '#e2604a', extra: () => apron('#f8efd8') },
+  { color: '#c98a34', trim: '#8a521c', extra: () => [box([0.3, 0.3, 0.05], [0, 1.01, 0.27], '#e2a84a', [-0.14, 0, 0]), ball(0.06, [0, 1.05, 0.31], '#8a521c', 6), ball(0.14, [-0.31, 1.16, 0], '#e2a84a', 7), ball(0.14, [0.31, 1.16, 0], '#e2a84a', 7)] },
+  { color: '#33246e', extra: () => [...cape('#241a58'), ...[[-0.18, 1.0], [0.14, 0.82], [0.02, 0.6], [-0.1, 0.46], [0.2, 0.52]].map(([x, y]) => ball(0.03, [x, y, -0.39 - (1.2 - y) * 0.1], '#ffe066', 5, true))] },
+  { color: '#f46a9a', extra: () => [ball(0.06, [-0.045, 1.04, 0.28], '#c8183f', 6), ball(0.06, [0.045, 1.04, 0.28], '#c8183f', 6), cone(0.09, 0.12, [0, 0.97, 0.3], '#c8183f', 6, [Math.PI, 0, 0])] },
+  { color: '#2f8440', extra: () => stripes('#f3e3b8') },
+  { color: '#1f3f8a', extra: () => [...stripes('#f8efd8', [0.9, 1.04]), box([0.36, 0.14, 0.05], [0, 1.2, -0.2], '#f8efd8')] },
+  { color: '#7a35b8', trim: '#fbf3df', extra: () => [...cape('#5a2390'), ...fur('#fbf3df'), ball(0.045, [0, 1.12, 0.29], '#e0304a', 6, true)] },
+  { color: '#f07a1c', trim: '#c2560c', extra: () => [...[-0.16, 0, 0.16].map((x) => box([0.025, 0.4, 0.02], [x, 0.98, 0.29 - Math.abs(x) * 0.2], '#c2560c', [-0.14, 0, 0])), cone(0.09, 0.14, [0.08, 1.24, 0.19], '#4f9c34', 4, [0, 0, -1.2])] },
+  { color: '#12a58a', extra: () => [[-0.17, 0.92, '#ff6f91'], [0.12, 1.08, '#ffe066'], [0.18, 0.86, '#ff8a3a'], [-0.08, 1.12, '#fbf3df']].map(([x, y, c]) => ball(0.05, [x as number, y as number, 0.29 - ((y as number) - 0.88) * 0.2], c as string, 6)) },
+  { color: '#a8481e', trim: '#6a2a12', extra: () => [...[-1, 1].flatMap((k) => [ball(0.16, [k * 0.3, 1.19, 0], '#d8a868', 7), ball(0.1, [k * 0.38, 1.12, 0.06], '#d8a868', 6)]), box([0.08, 0.6, 0.03], [0, 0.98, 0.27], '#4a2a1a', [-0.14, 0, 0.6])] },
+];
+
+interface Bottom { color: string; cut?: 'skirt' | 'shorts' | 'baggy'; band?: string }
+const BOTTOMS: Bottom[] = [
+  { color: '#7a4a28' }, { color: '#2f5fb0' }, { color: '#8c1f36' }, { color: '#2f7440' },
+  { color: '#6d37a3', cut: 'baggy' }, { color: '#d8342f', cut: 'skirt', band: GOLD }, { color: '#3f7fe0', cut: 'skirt', band: '#fbf3df' },
+  { color: '#e8b12a', band: '#2f5fb0' }, { color: '#1f9e9a', cut: 'shorts' }, { color: '#2f7440', cut: 'skirt', band: '#c8283f' },
+  { color: '#f3e3b8' }, { color: '#f07a1c', cut: 'baggy' },
+];
+
+interface Shoe { color: string; tall?: boolean; sole?: string; tip?: boolean; sandal?: boolean }
+const SHOES: Shoe[] = [
+  { color: '#4a2f22' }, { color: '#c8283f', tall: true }, { color: '#f5cf2e', tall: true }, { color: '#9a6236', sandal: true },
+  { color: '#6d37a3', tip: true }, { color: '#2f6fd8', sole: '#fbf3df' }, { color: '#7a1f33' }, { color: '#2f8440', tall: true },
+  { color: '#f2c23e', sole: '#b9773c' }, { color: '#f46a9a' },
+];
+
+/** Gri gölge figürü: eski, ayrıntısız gövde. */
+function cloakBody(s: { color: string; skin: string; trim: string }): Part[] {
+  const { color, skin, trim } = s;
   return [
-    box([0.18, 0.18, 0.28], [-0.14, 0.09, 0.03], boot), box([0.18, 0.18, 0.28], [0.14, 0.09, 0.03], boot),
+    box([0.18, 0.18, 0.28], [-0.14, 0.09, 0.03], trim), box([0.18, 0.18, 0.28], [0.14, 0.09, 0.03], trim),
     box([0.14, 0.26, 0.15], [-0.13, 0.3, 0], trim), box([0.14, 0.26, 0.15], [0.13, 0.3, 0], trim),
     taper(0.23, 0.36, 0.8, [0, 0.8, 0], color, 10),
     taper(0.37, 0.37, 0.07, [0, 0.45, 0], trim, 10),
     taper(0.11, 0.33, 0.2, [0, 1.24, 0], trim, 10),
-    cyl(0.29, 0.09, [0, 0.86, 0], belt, 10), box([0.11, 0.1, 0.04], [0, 0.86, 0.29], buckle),
+    cyl(0.29, 0.09, [0, 0.86, 0], trim, 10), box([0.11, 0.1, 0.04], [0, 0.86, 0.29], trim),
     ball(0.12, [-0.3, 1.14, 0], trim, 8), ball(0.12, [0.3, 1.14, 0], trim, 8),
     box([0.12, 0.46, 0.14], [-0.34, 0.91, 0], color, [0, 0, -0.22]), box([0.12, 0.46, 0.14], [0.34, 0.91, 0], color, [0, 0, 0.22]),
     ball(0.085, [-0.4, 0.66, 0], skin, 8), ball(0.085, [0.4, 0.66, 0], skin, 8),
     ball(0.18, [0, 1.47, 0.01], skin, 10),
   ];
 }
+
+function legs(b: Bottom): Part[] {
+  const bare = b.cut === 'skirt' || b.cut === 'shorts';
+  const w = b.cut === 'baggy' ? 0.21 : 0.15;
+  const out: Part[] = [-0.12, 0.12].map((x) => box([bare ? 0.12 : w, 0.52, bare ? 0.13 : w + 0.02], [x, 0.42, 0], bare ? SKIN : b.color));
+  out.push(taper(0.25, 0.27, 0.18, [0, 0.69, 0], b.color, 10));
+  if (b.cut === 'skirt') out.push(taper(0.25, 0.43, 0.42, [0, 0.52, 0], b.color, 12), ...(b.band ? [taper(0.41, 0.435, 0.07, [0, 0.36, 0], b.band, 12)] : []));
+  else if (b.cut === 'shorts') out.push(...[-0.12, 0.12].map((x) => box([0.18, 0.22, 0.2], [x, 0.57, 0], b.color)));
+  else if (b.cut === 'baggy') out.push(...[-0.12, 0.12].map((x) => ball(0.135, [x, 0.4, 0], b.color, 7)));
+  else if (b.band) out.push(...[-0.12, 0.12].flatMap((x) => [0.3, 0.48].map((y) => box([w + 0.015, 0.06, w + 0.035], [x, y, 0], b.band!))));
+  return out;
+}
+
+const feet = (s: Shoe): Part[] => [-0.14, 0.14].flatMap((x) => {
+  if (s.sandal) return [box([0.19, 0.05, 0.3], [x, 0.025, 0.04], s.color), box([0.14, 0.11, 0.22], [x, 0.105, 0.03], SKIN), box([0.17, 0.035, 0.06], [x, 0.15, 0.07], s.color)];
+  return [
+    box([0.18, 0.18, 0.28], [x, 0.09, 0.03], s.color),
+    ...(s.tall ? [box([0.19, 0.2, 0.2], [x, 0.26, 0], s.color), box([0.2, 0.045, 0.21], [x, 0.37, 0], GOLD)] : []),
+    ...(s.sole ? [box([0.19, 0.05, 0.3], [x, 0.025, 0.035], s.sole)] : []),
+    ...(s.tip ? [cone(0.06, 0.2, [x, 0.14, 0.23], s.color, 6, [1.0, 0, 0]), ball(0.03, [x, 0.22, 0.3], GOLD, 5)] : []),
+  ];
+});
 
 const cache = new Map<string, Part[]>();
 /** Aynı model için hep aynı diziyi döndürür. */
@@ -103,23 +204,49 @@ const once = (key: string, build: () => Part[]): Part[] => {
 };
 
 export const character = (id: CharacterId): Part[] => once(`c:${id}`, () => {
-  const s = STYLES[id];
+  const look = parseLook(id) ?? parseLook(DEFAULT_LOOKS[0])!;
+  const top = TOPS[look.top];
+  const trim = top.trim ?? shade(top.color, 0.68);
   return [
-    ...body({ color: s.color, skin: SKIN, trim: shade(s.color, 0.68), boot: BOOT, belt: DARK_WOOD, buckle: GOLD }),
-    box([0.055, 0.04, 0.02], [-0.065, 1.49, 0.185], '#2a1c18'), box([0.055, 0.04, 0.02], [0.065, 1.49, 0.185], '#2a1c18'),
-    box([0.08, 0.025, 0.02], [-0.065, 1.54, 0.18], s.hair), box([0.08, 0.025, 0.02], [0.065, 1.54, 0.18], s.hair),
+    ...feet(SHOES[look.shoes]),
+    ...legs(BOTTOMS[look.bottom]),
+    cyl(0.285, 0.09, [0, 0.77, 0], DARK_WOOD, 10), box([0.11, 0.1, 0.04], [0, 0.77, 0.285], GOLD),
+    taper(0.23, 0.3, 0.46, [0, 1.02, 0], top.color, 10),
+    taper(0.11, 0.3, 0.16, [0, 1.25, 0], trim, 10),
+    ball(0.12, [-0.28, 1.15, 0], trim, 8), ball(0.12, [0.28, 1.15, 0], trim, 8),
+    box([0.12, 0.46, 0.14], [-0.33, 0.93, 0], top.color, [0, 0, -0.22]), box([0.12, 0.46, 0.14], [0.33, 0.93, 0], top.color, [0, 0, 0.22]),
+    ball(0.085, [-0.39, 0.68, 0], SKIN, 8), ball(0.085, [0.39, 0.68, 0], SKIN, 8),
+    ...(top.extra?.() ?? []),
+    ball(0.18, [0, 1.47, 0.01], SKIN, 10),
+    ...eyesOn(0.185),
+    box([0.08, 0.025, 0.02], [-0.065, 1.54, 0.18], HAIR), box([0.08, 0.025, 0.02], [0.065, 1.54, 0.18], HAIR),
     ball(0.04, [0, 1.44, 0.19], shade(SKIN, 0.9), 6),
-    ball(0.17, [0, 1.52, -0.07], s.hair, 8),
-    ...(s.beard ? [ball(0.11, [0, 1.35, 0.1], s.hair, 8), box([0.17, 0.035, 0.03], [0, 1.4, 0.19], s.hair)] : [box([0.07, 0.015, 0.02], [0, 1.39, 0.175], '#b35a50')]),
-    ...s.extra,
+    box([0.07, 0.015, 0.02], [0, 1.39, 0.175], '#b35a50'),
+    ball(0.17, [0, 1.52, -0.07], HAIR, 8),
+    ...MASKS[look.mask](),
+    ...HATS[look.hat](),
   ];
 });
 
+/** Seçim düğmesindeki renk noktası. */
+export function itemColor(part: LookPart, i: number): string | null {
+  if (part === 'top') return TOPS[i].color;
+  if (part === 'bottom') return BOTTOMS[i].color;
+  if (part === 'shoes') return SHOES[i].color;
+  return (part === 'hat' ? HATS : MASKS)[i]()[0]?.color ?? null;
+}
+
+/** Işıktan etkilenmeyen kopya: seçim ekranında gece de renkler belli olsun. */
+export const lit = (id: CharacterId): Part[] => once(`lit:${id}`, () => character(id).map((part) => ({ ...part, glow: true })));
+
+export const LOOK_SIZES = { hat: HATS.length, mask: MASKS.length, top: TOPS.length, bottom: BOTTOMS.length, shoes: SHOES.length };
+
 export const shadow = (): Part[] => once('shadow', () => {
   const dark = shade(SHADOW_GRAY, 0.72);
-  return [...body({ color: SHADOW_GRAY, skin: shade(SHADOW_GRAY, 0.55), trim: dark, boot: dark, belt: dark, buckle: dark }), ...hood(dark)];
+  return [...cloakBody({ color: SHADOW_GRAY, skin: shade(SHADOW_GRAY, 0.55), trim: dark }), ...hood(dark)];
 });
-export const characterColor = (id: CharacterId) => STYLES[id].color;
+/** Üst kıyafetin rengi oyuncunun rengidir (ev sancağı). */
+export const characterColor = (id: CharacterId) => TOPS[(parseLook(id) ?? parseLook(DEFAULT_LOOKS[0])!).top].color;
 
 // ---- Binalar ----
 

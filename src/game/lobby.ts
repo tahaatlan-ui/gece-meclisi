@@ -1,4 +1,4 @@
-import { CHARACTER_IDS, type CharacterId } from './characters';
+import { DEFAULT_LOOKS, parseLook, type CharacterId } from './characters';
 import { SLOT_MAX, SLOTS, type Mix, type Slot } from './deal';
 import { MAX_PLAYERS } from './roles';
 
@@ -34,7 +34,8 @@ export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boo
   if (lobby.players.length >= MAX_PLAYERS) return 'full';
   const taken = lobby.players.some((p) => p.name.toLowerCase() === name.toLowerCase());
   if (!name || taken) return 'name';
-  const character = CHARACTER_IDS.find((c) => !lobby.players.some((p) => p.character === c))!;
+  const used = new Set(lobby.players.map((p) => parseLook(p.character)!.top));
+  const character = DEFAULT_LOOKS.find((c) => !used.has(parseLook(c)!.top)) ?? DEFAULT_LOOKS[lobby.players.length % DEFAULT_LOOKS.length];
   // Dağılım doluysa yeni gelene de rol ayrılır: ilki vampir, sonrakiler köy.
   const full = total(lobby.mix) === lobby.players.length;
   const slot: Slot = lobby.mix.vampir === 0 ? 'vampir' : 'koy';
@@ -68,9 +69,8 @@ export function removePlayer(lobby: Lobby, id: string): Lobby {
   return { ...lobby, mix, players };
 }
 
-/** Başkasının seçtiği karakter alınamaz. */
+/** Herkes dilediği gibi giyinir; kimlik evlerin üstündeki isimdir. */
 export function pickCharacter(lobby: Lobby, id: string, character: CharacterId): Lobby {
-  if (lobby.players.some((p) => p.character === character)) return lobby;
   return { ...lobby, players: lobby.players.map((p) => (p.id === id ? { ...p, character } : p)) };
 }
 

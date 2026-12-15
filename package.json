@@ -4,7 +4,9 @@
   "private": true,
   "main": "index.ts",
   "scripts": {
-    "start": "expo start --dev-client",
+    "start": "tsx scripts/bake.ts && expo start --dev-client",
+    "bake": "tsx scripts/bake.ts",
+    "eas-build-post-install": "tsx scripts/bake.ts",
     "kur": "expo install --fix",
     "test": "tsx scripts/game-test.ts && tsx scripts/lan-test.ts"
   },

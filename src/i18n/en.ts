@@ -116,10 +116,14 @@ export const en: Dict = {
     katil: { name: 'Serial Killer', desc: 'Kill someone each night. You cannot be blocked.' },
     hayatta: { name: 'Survivor', desc: 'You have three vests. Wearing one saves you from vampire and Serial Killer attacks that night; it is used up even if nobody comes.' },
   },
-  characters: {
-    ilgaz: 'Ilgaz the Lamplighter', nesrin: 'Nesrin the Herbalist', boran: 'Boran the Smith', mina: 'Mina the Tailor',
-    sarp: 'Sarp the Miller', efsun: 'Efsun the Bell Ringer', deniz: 'Deniz the Ferryman', tuna: 'Tuna the Beekeeper',
-    lal: 'Lal the Inkmaker', yaman: 'Yaman the Shepherd', ayaz: 'Ayaz the Glazier', gunes: 'Güneş the Baker',
+  wardrobe: {
+    random: 'Random',
+    tabs: { hat: 'Hat', mask: 'Mask', top: 'Top', bottom: 'Bottom', shoes: 'Shoes' },
+    hat: ['None', 'Fedora', 'Straw hat', 'Top hat', 'Wizard hat', 'Red hood', 'Green hood', 'Blue hood', 'Crown', 'Bobble hat', 'Pirate hat', 'Horned helmet', 'Flower crown', 'Chef hat', 'Cat ears', 'Bunny ears', 'Bandana', 'Big bow', 'Mushroom cap', 'Fez', 'Party hat'],
+    mask: ['None', 'Hero mask', 'Carnival mask', 'Eye patch', 'Round glasses', 'Sunglasses', 'Clown nose', 'Moustache', 'Brown beard', 'Ginger beard', 'Face scarf', 'Fox mask', 'Frog mask', 'Cat whiskers'],
+    top: ['Orange tunic', 'Forest vest', 'Smith apron', 'Tailor dress', 'Wine vest', 'Captain coat', 'Bee sweater', 'Crimson cape', 'Hunter furs', 'Teal kaftan', 'Baker apron', 'Bronze armor', 'Starry cape', 'Heart sweater', 'Striped sweater', 'Sailor', 'Royal robe', 'Pumpkin', 'Flower shirt', 'Warrior pelt'],
+    bottom: ['Brown trousers', 'Jeans', 'Wine trousers', 'Green trousers', 'Purple baggies', 'Red skirt', 'Blue skirt', 'Striped trousers', 'Teal shorts', 'Kilt', 'Cream trousers', 'Orange baggies'],
+    shoes: ['Brown boots', 'Red boots', 'Yellow boots', 'Sandals', 'Curly slippers', 'Sneakers', 'Wine shoes', 'Green boots', 'Golden shoes', 'Pink flats'],
   },
   note: {
     title: 'My notebook', hint: 'If you are hanged, the village sees this notebook with your role.', placeholder: 'Your notes...',
@@ -136,7 +140,7 @@ export const en: Dict = {
     lobby: "Lobby",
     players: "Players",
     host: "Host",
-    character: "Your character",
+    character: "Customize",
     roles: "Roles",
     reveal: "Reveal roles on death",
     yes: "Yes",

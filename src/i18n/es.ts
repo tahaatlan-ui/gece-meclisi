@@ -116,10 +116,14 @@ export const es: Dict = {
     katil: { name: 'Asesino en serie', desc: 'Matas a alguien cada noche. No pueden bloquearte.' },
     hayatta: { name: 'Superviviente', desc: 'Tienes tres chalecos. El que te pongas te salva esa noche de vampiros y del Asesino en serie; se gasta aunque nadie venga.' },
   },
-  characters: {
-    ilgaz: 'Ilgaz el Farolero', nesrin: 'Nesrin la Herbolaria', boran: 'Boran el Herrero', mina: 'Mina la Costurera',
-    sarp: 'Sarp el Molinero', efsun: 'Efsun la Campanera', deniz: 'Deniz el Barquero', tuna: 'Tuna el Apicultor',
-    lal: 'Lal la Tintorera', yaman: 'Yaman el Pastor', ayaz: 'Ayaz el Vidriero', gunes: 'Güneş la Panadera',
+  wardrobe: {
+    random: 'Al azar',
+    tabs: { hat: 'Sombrero', mask: 'Máscara', top: 'Arriba', bottom: 'Abajo', shoes: 'Calzado' },
+    hat: ['Nada', 'Fedora', 'Sombrero de paja', 'Chistera', 'Sombrero de mago', 'Capucha roja', 'Capucha verde', 'Capucha azul', 'Corona', 'Gorro con pompón', 'Sombrero pirata', 'Casco con cuernos', 'Corona de flores', 'Gorro de chef', 'Orejas de gato', 'Orejas de conejo', 'Pañuelo', 'Lazo', 'Seta', 'Fez', 'Gorro de fiesta'],
+    mask: ['Nada', 'Antifaz de héroe', 'Máscara de carnaval', 'Parche', 'Gafas redondas', 'Gafas de sol', 'Nariz de payaso', 'Bigote', 'Barba castaña', 'Barba pelirroja', 'Bufanda', 'Máscara de zorro', 'Máscara de rana', 'Bigotes de gato'],
+    top: ['Túnica naranja', 'Chaleco verde', 'Delantal de herrero', 'Vestido de sastre', 'Chaleco granate', 'Casaca de capitán', 'Jersey de abeja', 'Capa carmesí', 'Pieles de cazador', 'Caftán turquesa', 'Delantal de panadero', 'Armadura de bronce', 'Capa estrellada', 'Jersey de corazón', 'Jersey a rayas', 'Marinero', 'Manto real', 'Calabaza', 'Camisa floral', 'Piel de guerrero'],
+    bottom: ['Pantalón marrón', 'Vaqueros', 'Pantalón granate', 'Pantalón verde', 'Bombachos morados', 'Falda roja', 'Falda azul', 'Pantalón a rayas', 'Pantalón corto', 'Falda escocesa', 'Pantalón crema', 'Bombachos naranjas'],
+    shoes: ['Botas marrones', 'Botas rojas', 'Botas amarillas', 'Sandalias', 'Babuchas', 'Zapatillas', 'Zapatos granates', 'Botas verdes', 'Zapatos dorados', 'Bailarinas rosas'],
   },
   note: {
     title: 'Mi cuaderno', hint: 'Si te ahorcan, la aldea verá este cuaderno junto con tu rol.', placeholder: 'Tus notas...',
@@ -136,7 +140,7 @@ export const es: Dict = {
     lobby: "Sala de espera",
     players: "Jugadores",
     host: "Anfitrión",
-    character: "Tu personaje",
+    character: "Personalizar",
     roles: "Roles",
     reveal: "Mostrar el rol al morir",
     yes: "Sí",

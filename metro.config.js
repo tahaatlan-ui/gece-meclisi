@@ -4,6 +4,8 @@ const path = require('path');
 const { getDefaultConfig } = require('expo/metro-config');
 
 const config = getDefaultConfig(__dirname);
+// Derlemede hazırlanan köy dosyası (scripts/bake.ts).
+config.resolver.assetExts.push('bin');
 const three = path.join(__dirname, 'node_modules', 'three', 'build', 'three.module.js');
 
 config.resolver.resolveRequest = (context, moduleName, platform) =>

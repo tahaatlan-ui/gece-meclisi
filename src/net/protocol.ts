@@ -1,8 +1,8 @@
-import { CHARACTER_IDS, type CharacterId } from '../game/characters';
+import { parseLook, type CharacterId } from '../game/characters';
 import type { GameView, Phase } from '../game/engine';
 import type { JoinError, Lobby } from '../game/lobby';
 
-export const PROTOCOL_VERSION = 9;
+export const PROTOCOL_VERSION = 10;
 export const PORT = 47800;
 export const PING_MS = 3000;
 export const TIMEOUT_MS = 10000;
@@ -70,7 +70,7 @@ export function parseClientMessage(data: unknown): ClientMessage | null {
       typeof m.phase === 'string' && typeof m.day === 'number') {
     return { t: 'act', target: m.target, phase: m.phase as Phase, day: m.day };
   }
-  if (m.t === 'character' && CHARACTER_IDS.includes(m.id as CharacterId)) {
+  if (m.t === 'character' && parseLook(m.id)) {
     return { t: 'character', id: m.id as CharacterId };
   }
   return null;

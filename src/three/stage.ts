@@ -1,6 +1,6 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
 import { REPLAY, timeline, type Step } from '../game/replay';
-import { CHARACTER_IDS, type CharacterId } from '../game/characters';
+import { DEFAULT_LOOKS, type CharacterId } from '../game/characters';
 import type { NightEventKind } from '../game/events';
 import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
 import * as m from './models';
@@ -401,7 +401,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean }): 
       // Kapının önüne vuran sıcak ışık.
       if (p.dark) glows.push({ pos: [s.door[0], 0.3, s.door[2]], radius: 1.9, color: '#ff8a26', strength: 0.2 });
     }
-    layers.push({ key: `house:${k}:${pl.character}:${pl.alive}`, rigs: own, lights });
+    layers.push({ key: `house:${k}:${m.characterColor(pl.character)}:${pl.alive}`, rigs: own, lights });
   }
 
   // Köyün çevresinde mor sis bulutları.
@@ -484,9 +484,35 @@ export function villageFrame(input: VillageInput, t: number): Frame {
   return { scenery: scenery({ players: input.players, isDark: false }), night: scenery({ players: input.players, isDark: true }), rigs, labels, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
 }
 
+// ---- Özelleştirme: kendi karakterine yakından bak ----
+
+export function wardrobeFrame(input: VillageInput, look: CharacterId, t: number): Frame {
+  const frame = villageFrame(input, t);
+  // Ateşin önünde, kameraya dönük durur; köydeki küçük figürler ve işaretler gizlenir.
+  const spot: Vec3 = [PLAZA[0] + 2.5, 0, PLAZA[2] + 1.15];
+  const rigs = frame.rigs.map((r) => (/^(player|me|mark)-|^myhome$/.test(r.key) ? { ...r, visible: false } : r));
+  // Gece de renkler olduğu gibi görünsün.
+  rigs.push(rig('wardrobe', m.character(look), spot, { rotY: Math.PI / 4 + Math.sin(t * 0.7) * 0.7, night: m.lit(look) }));
+  return { ...frame, rigs, labels: [], camera: { target: [spot[0], 1.1, spot[2]], width: 3.4, height: 3, center: 0, yaw: Math.PI / 4, pitch: 0.42 } };
+}
+
+/** Katmanların hazırlanırken alacağı girdiler; telefondaki ve derlemedeki hazırlık aynısını kullanır. */
+export function layerInputs(frame: Frame): { key: string; rigs: Rig[]; look: Look; night?: { rigs: Rig[]; look: Look } }[] {
+  const { scenery, night } = frame;
+  const layers = scenery.layers ?? [{ key: scenery.key, rigs: scenery.rigs }];
+  const dark: Layer[] | null = night ? night.layers ?? [{ key: night.key, rigs: night.rigs }] : null;
+  const lit = (look: Look, extra?: Light[]) => (extra ? { ...look, lights: [...(look.lights ?? []), ...extra] } : look);
+  return layers.map((l: Layer, i: number) => ({
+    key: night ? `dual:${l.key}` : l.key,
+    rigs: l.rigs,
+    look: lit(scenery.look, l.lights),
+    night: night ? { rigs: dark![i].rigs, look: lit(night.look, dark![i].lights) } : undefined,
+  }));
+}
+
 // ---- Ana menü arka planı ----
 
-const MENU_PLAYERS = CHARACTER_IDS.slice(0, 10).map((character) => ({ id: character, character, alive: true }));
+const MENU_PLAYERS = DEFAULT_LOOKS.slice(0, 10).map((character) => ({ id: character, character, alive: true }));
 
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
 export function menuFrame(t: number): Frame {

@@ -1,20 +1,35 @@
 import { useEffect } from 'react';
+import * as SplashScreen from 'expo-splash-screen';
 import { AppState, StyleSheet, View } from 'react-native';
 import { ambience, setAmbiencePaused, type AmbienceId } from './src/audio/sounds';
 import { StatusBar } from 'expo-status-bar';
 import { NavigationBar } from 'expo-navigation-bar';
 import { I18nProvider } from './src/i18n';
-import { SettingsProvider } from './src/store/settings';
+import { SettingsProvider, useSettings } from './src/store/settings';
 import { useTheme } from './src/ui/theme';
 import { useRoom } from './src/store/useRoom';
 import { Menu } from './src/screens/Menu';
 import { Lobby } from './src/screens/Lobby';
 import { Game } from './src/screens/Game';
 import { SceneStage } from './src/three/SceneStage';
+import { onFirstScene } from './src/three/SceneView';
+
+// Açılış ekranı köy çizilene kadar kalır; menü ile köy birlikte görünür.
+SplashScreen.preventAutoHideAsync().catch(() => {});
+const hideSplash = () => { SplashScreen.hideAsync().catch(() => {}); };
+onFirstScene(hideSplash);
 
 function Root() {
   const c = useTheme();
   const room = useRoom();
+  const { settings, loaded } = useSettings();
+
+  // Hareketli menü kapalıysa beklenecek köy yoktur; köy gecikirse de ekran açılır.
+  useEffect(() => { if (loaded && !settings.animatedMenu) hideSplash(); }, [loaded, settings.animatedMenu]);
+  useEffect(() => {
+    const timer = setTimeout(hideSplash, 6000);
+    return () => clearTimeout(timer);
+  }, []);
 
   // Menü ve lobide müzik; oyunda gece ve gündüz sesleri.
   const phase = room.game?.phase;

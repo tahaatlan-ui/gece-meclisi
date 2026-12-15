@@ -16,9 +16,11 @@ export interface Settings {
   /** "Nasıl oynanır" bir kez gösterildi. */
   seenTutorial: boolean;
   name: string;
+  /** Son seçilen görünüm; boşsa oda verir. */
+  look: string;
 }
 
-const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, seenTutorial: false, name: '' };
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, music: true, seenTutorial: false, name: '', look: '' };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {

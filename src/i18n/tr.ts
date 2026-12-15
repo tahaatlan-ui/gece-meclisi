@@ -114,10 +114,14 @@ export const tr = {
     katil: { name: 'Seri Katil', desc: 'Her gece birini öldürürsün. Engellenemezsin.' },
     hayatta: { name: 'Hayatta Kalan', desc: 'Üç yeleğin var. Giydiğin gece vampir ve Seri Katil saldırısından korunursun; kimse gelmese de yelek harcanır.' },
   },
-  characters: {
-    ilgaz: 'Fenerci Ilgaz', nesrin: 'Aktar Nesrin', boran: 'Demirci Boran', mina: 'Terzi Mina',
-    sarp: 'Değirmenci Sarp', efsun: 'Çancı Efsun', deniz: 'Kayıkçı Deniz', tuna: 'Arıcı Tuna',
-    lal: 'Mürekkepçi Lal', yaman: 'Çoban Yaman', ayaz: 'Camcı Ayaz', gunes: 'Fırıncı Güneş',
+  wardrobe: {
+    random: 'Rastgele',
+    tabs: { hat: 'Şapka', mask: 'Maske', top: 'Üst', bottom: 'Alt', shoes: 'Ayakkabı' },
+    hat: ['Yok', 'Fötr', 'Hasır şapka', 'Silindir', 'Büyücü külahı', 'Kırmızı kukuleta', 'Yeşil kukuleta', 'Mavi kukuleta', 'Taç', 'Ponpon bere', 'Korsan şapkası', 'Boynuzlu miğfer', 'Çiçek tacı', 'Aşçı şapkası', 'Kedi kulakları', 'Tavşan kulakları', 'Bandana', 'Kurdele', 'Mantar şapka', 'Fes', 'Parti külahı'],
+    mask: ['Yok', 'Kahraman maskesi', 'Karnaval maskesi', 'Göz bandı', 'Yuvarlak gözlük', 'Güneş gözlüğü', 'Palyaço burnu', 'Bıyık', 'Kahve sakal', 'Kızıl sakal', 'Yüz atkısı', 'Tilki maskesi', 'Kurbağa maskesi', 'Kedi bıyığı'],
+    top: ['Turuncu tunik', 'Orman yeleği', 'Demirci önlüğü', 'Terzi elbisesi', 'Bordo yelek', 'Kaptan ceketi', 'Arı kazağı', 'Kızıl pelerin', 'Avcı kürkü', 'Turkuaz kaftan', 'Fırıncı önlüğü', 'Bronz zırh', 'Yıldızlı pelerin', 'Kalpli kazak', 'Çizgili kazak', 'Denizci', 'Kraliyet', 'Balkabağı', 'Çiçekli gömlek', 'Savaşçı postu'],
+    bottom: ['Kahve pantolon', 'Kot pantolon', 'Bordo pantolon', 'Yeşil pantolon', 'Mor şalvar', 'Kırmızı etek', 'Mavi etek', 'Çizgili pantolon', 'Turkuaz şort', 'İskoç eteği', 'Krem pantolon', 'Turuncu şalvar'],
+    shoes: ['Kahve bot', 'Kırmızı çizme', 'Sarı çizme', 'Sandalet', 'Kıvrık pabuç', 'Spor ayakkabı', 'Bordo pabuç', 'Yeşil çizme', 'Altın ayakkabı', 'Pembe babet'],
   },
   note: {
     title: 'Not defterim', hint: 'Asılırsan köy bu defteri rolünle birlikte görür.', placeholder: 'Notların...',
@@ -134,7 +138,7 @@ export const tr = {
     lobby: "Lobi",
     players: "Oyuncular",
     host: "Kurucu",
-    character: "Karakterin",
+    character: "Özelleştir",
     roles: "Roller",
     reveal: "Ölenin rolü açıklansın",
     yes: "Evet",

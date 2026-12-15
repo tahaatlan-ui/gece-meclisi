@@ -48,9 +48,9 @@ async function main() {
   await wait();
   check(b.state.closed === 'name', 'aynı takma ad reddedildi');
 
-  a.session.send({ t: 'character', id: 'gunes' });
+  a.session.send({ t: 'character', id: '3.1.4.2.5' });
   await wait();
-  check(view().players[1].character === 'gunes', 'karakter seçimi');
+  check(view().players[1].character === '3.1.4.2.5', 'karakter seçimi');
 
   host.setSlot('vampir', 0);
   host.setSlot('koy', 2);

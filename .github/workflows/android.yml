@@ -22,6 +22,8 @@ jobs:
           java-version: 17
       - run: npm install
       - run: npm run kur
+      # Köy burada bir kez hesaplanıp APK'ya konur; telefonda açılış hızlanır.
+      - run: npm run bake
       - run: npx expo prebuild --platform android --clean
       # Release: JavaScript APK'nın içine gömülür, bilgisayar açık olmadan çalışır.
       # Expo şablonu bunu deneme anahtarıyla imzalar (mağazaya yüklemek için uygun değildir).

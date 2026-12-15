@@ -2,7 +2,7 @@
 // npx tsx scripts/preview.ts
 import { writeFileSync } from 'fs';
 import { deflateSync } from 'zlib';
-import { CHARACTER_IDS } from '../src/game/characters';
+import { DEFAULT_LOOKS } from '../src/game/characters';
 import { bake, halos, shadows } from '../src/three/mesh';
 import { palette } from '../src/three/models';
 import { cutsceneFrame, villageFrame, type Frame } from '../src/three/stage';
@@ -119,7 +119,7 @@ function png(file: string, panels: { x: number; y: number; w: number; h: number;
   console.log(file, 'hazır');
 }
 
-const players = CHARACTER_IDS.slice(0, 12).map((character, i) => ({ id: `p${i}`, character, alive: i !== 7 }));
+const players = DEFAULT_LOOKS.slice(0, 12).map((character, i) => ({ id: `p${i}`, character, alive: i !== 7 }));
 // Yatay telefon oranı (yaklaşık 19,5:9), panel kapalı.
 const W = 1200, H = 554;
 const village = (dark: boolean, night = false) => {

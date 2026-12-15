@@ -2,7 +2,8 @@
 import { Game, DURATIONS, IMPLEMENTED, type Phase } from '../src/game/engine';
 import { validateRoles, ROLES, type RoleCounts, type RoleId } from '../src/game/roles';
 import { addPlayer, createLobby, removePlayer, setSlot, type Lobby, type LobbyPlayer } from '../src/game/lobby';
-import { CHARACTER_IDS } from '../src/game/characters';
+import { character, LOOK_SIZES } from '../src/three/models';
+import { DEFAULT_LOOKS, LOOK_COUNTS, LOOK_PARTS, lookCode, parseLook, randomLook } from '../src/game/characters';
 import { dealRoles, SLOT_MAX, SLOTS, validateMix, presetMix } from '../src/game/deal';
 import { Room, type Peer } from '../src/net/room';
 import { PROTOCOL_VERSION, type HostMessage } from '../src/net/protocol';
@@ -14,7 +15,7 @@ const check = (ok: boolean, what: string) => {
 
 let clock = 0;
 const people = (n: number): LobbyPlayer[] =>
-  Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `O${i}`, character: CHARACTER_IDS[i], isHost: i === 0 }));
+  Array.from({ length: n }, (_, i) => ({ id: `p${i}`, name: `O${i}`, character: DEFAULT_LOOKS[i], isHost: i === 0 }));
 
 function setup(counts: RoleCounts) {
   const n = Object.values(counts).reduce((a, b) => a + b!, 0);
@@ -343,6 +344,27 @@ const toNight = (t: ReturnType<typeof setup>) => { for (let i = 0; i < 4 && t.ga
     for (let i = 0; i < bots; i++) room.removeBot();
     check(last?.t === 'lobby' && last.lobby.players.length === 1, 'botlar çıkarılabilir');
   }
+}
+
+// Özelleştirme: her parça kurulabilir ve hiçbirinde gri yoktur (gri, bilinmeyen kişinin rengidir).
+{
+  check(LOOK_PARTS.every((p) => LOOK_SIZES[p] === LOOK_COUNTS[p]), 'kıyafet sayıları modellerle aynı');
+  const grey = (hex: string) => {
+    const v = [1, 3, 5].map((i) => parseInt(hex.slice(i, i + 2), 16));
+    const max = Math.max(...v);
+    return max - Math.min(...v) < 30 && max > 60 && max < 235;
+  };
+  const bad = new Set<string>();
+  for (const part of LOOK_PARTS) {
+    for (let i = 0; i < LOOK_COUNTS[part]; i++) {
+      const look = { hat: 0, mask: 0, top: 0, bottom: 0, shoes: 0, [part]: i };
+      for (const piece of character(lookCode(look))) if (grey(piece.color)) bad.add(`${part}${i}:${piece.color}`);
+    }
+  }
+  check(bad.size === 0, `kıyafetlerde gri yok ${[...bad].join(' ')}`);
+  check([...Array(200)].every(() => parseLook(randomLook())), 'rastgele görünüm geçerli');
+  check(!parseLook('99.0.0.0.0') && !parseLook('1.2.3') && !parseLook('a.0.0.0.0') && !parseLook(5), 'bozuk görünüm reddedilir');
+  check(new Set(DEFAULT_LOOKS.map((c) => parseLook(c)!.top)).size === 12, 'hazır görünümlerin üst renkleri ayrı');
 }
 
 // Rol sayısı odadaki oyuncu sayısını geçemez.
