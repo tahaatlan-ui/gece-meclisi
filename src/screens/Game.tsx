@@ -6,6 +6,9 @@ import type { SoundId } from '../audio/types';
 import { useI18n } from '../i18n';
 import { BOMBS_NEEDED, CHAT_LIMIT, type Clue } from '../game/engine';
 import { ROLES } from '../game/roles';
+import { useSettings } from '../store/settings';
+import { Credits } from '../ui/Credits';
+import { HangCard } from '../ui/HangCard';
 import type { RoomStore } from '../store/useRoom';
 import { Button, Card, Field, Label, Row, Title } from '../ui/components';
 import { Notebook } from '../ui/Notebook';
@@ -13,14 +16,18 @@ import { useTheme } from '../ui/theme';
 import { cutsceneCues } from '../three/cutscenes';
 import { palette } from '../three/models';
 import { SceneView } from '../three/SceneView';
-import { cutsceneFrame, villageFrame } from '../three/stage';
+import { cutsceneFrame, cutsceneLength, villageFrame } from '../three/stage';
 
 export function Game({ room }: { room: RoomStore }) {
   const { t } = useI18n();
   const g = room.game!;
   const [seconds, setSeconds] = useState(0);
   const [draft, setDraft] = useState('');
-  const [note, setNote] = useState(g.myNote);
+  const [notes, setNotes] = useState(g.myNotes);
+  const { settings } = useSettings();
+  /** Asılma kartı kapatıldıysa o günün numarası. */
+  const [seenHang, setSeenHang] = useState(0);
+  const [credits, setCredits] = useState(false);
   const [replay, setReplay] = useState(0);
   const [open, setOpen] = useState(true);
   const theme = useTheme();
@@ -97,6 +104,23 @@ export function Game({ room }: { room: RoomStore }) {
     return () => timers.forEach(clearTimeout);
   }, [clip]);
 
+  // Oyun bitince (varsa son gece animasyonundan sonra) jenerik başlar.
+  useEffect(() => {
+    if (g.phase !== 'over') return setCredits(false);
+    const wait = events.length > 0 ? cutsceneLength(events) * 1000 + 1500 : 2500;
+    const timer = setTimeout(() => setCredits(true), wait);
+    return () => clearTimeout(timer);
+  }, [g.phase]);
+
+  const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
+  const tip = !g.you.alive ? t.tips.dead
+    : g.phase === 'reveal' ? t.tips.reveal
+    : g.phase === 'night' ? (g.you.locked ? t.tips.nightLocked : isVampire ? t.tips.nightVampire : t.tips.night)
+    : g.phase === 'morning' ? t.tips.morning
+    : g.phase === 'day' ? t.tips.day
+    : g.phase === 'vote' ? t.tips.vote
+    : null;
+
   const send = () => {
     if (!draft.trim()) return;
     room.session.current?.send({ t: 'chat', text: draft });
@@ -126,6 +150,7 @@ export function Game({ room }: { room: RoomStore }) {
           <ScrollView style={[styles.panel, { width: panelWidth, backgroundColor: theme.bg }]} contentContainerStyle={styles.content}
             keyboardShouldPersistTaps="handled">
       {g.action && !cutscene && <Label muted>{t.game.tapHouse}</Label>}
+      {settings.tips && tip && <Label muted>💡 {tip}</Label>}
 
       <Card>
         <Label bold>{t.game.role}: {t.roles[g.you.role].name}</Label>
@@ -217,13 +242,20 @@ export function Game({ room }: { room: RoomStore }) {
       {g.notes.length > 0 && (
         <Card>
           <Label bold>{t.game.notes}</Label>
-          {g.notes.map((n) => <Label key={n.player}>{name(n.player)}: {n.text}</Label>)}
+          {g.notes.map((n) => (
+            <Label key={n.player}>
+              {name(n.player)}: {n.lines.map((l) => `${l.about ? `${name(l.about)} — ` : ''}${l.text}`).join(' · ')}
+            </Label>
+          ))}
         </Card>
       )}
 
       {g.phase !== 'over' && (
-        <Notebook value={note} alive={g.you.alive}
-          onChange={(text) => { setNote(text); room.session.current?.send({ t: 'note', text }); }} />
+        <Notebook value={notes} alive={g.you.alive} people={g.players.filter((p) => p.id !== g.you.id)}
+          onChange={(about, text) => {
+            setNotes({ ...notes, [about]: text });
+            room.session.current?.send({ t: 'note', about, text });
+          }} />
       )}
 
       {g.phase === 'over' && room.isHost && (
@@ -233,6 +265,12 @@ export function Game({ room }: { room: RoomStore }) {
           </ScrollView>
         )}
       </KeyboardAvoidingView>
+
+      {hanged && seenHang !== g.day && <HangCard game={g} player={hanged} onClose={() => setSeenHang(g.day)} />}
+      {credits && (
+        <Credits game={g} isHost={room.isHost} onMenu={() => room.leave()}
+          onLobby={() => room.host.current?.backToLobby()} />
+      )}
     </View>
   );
 }

@@ -3,6 +3,7 @@ import { useI18n } from '../i18n';
 import { scanRooms, type FoundRoom } from '../net/discovery';
 import { PORT } from '../net/protocol';
 import { Button, Card, Field, Label, Title } from '../ui/components';
+import { QrScanner } from '../ui/QrScanner';
 
 interface Props {
   onPick: (host: string, port: number) => void;
@@ -14,6 +15,7 @@ export function JoinRoom({ onPick, onBack }: Props) {
   const [rooms, setRooms] = useState<FoundRoom[]>([]);
   const [address, setAddress] = useState('');
   const [round, setRound] = useState(0);
+  const [scanning, setScanning] = useState(false);
 
   useEffect(() => {
     setRooms([]);
@@ -23,6 +25,9 @@ export function JoinRoom({ onPick, onBack }: Props) {
   return (
     <>
       <Title>{t.menu.join}</Title>
+      {scanning
+        ? <QrScanner onPick={onPick} onClose={() => setScanning(false)} />
+        : <Button label={`📷 ${t.qr.scan}`} onPress={() => setScanning(true)} />}
       {rooms.length === 0 && <Label muted>{t.ui.searching}</Label>}
       {rooms.map((r) => (
         <Button key={r.id} label={r.title} onPress={() => onPick(r.host, r.port)} />

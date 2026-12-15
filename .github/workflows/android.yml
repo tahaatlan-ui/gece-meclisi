@@ -26,7 +26,15 @@ jobs:
       # Release: JavaScript APK'nın içine gömülür, bilgisayar açık olmadan çalışır.
       # Expo şablonu bunu deneme anahtarıyla imzalar (mağazaya yüklemek için uygun değildir).
       - name: APK derle
-        run: cd android && ./gradlew assembleRelease
+        run: |
+          set -o pipefail
+          cd android && ./gradlew assembleRelease 2>&1 | tee ../derleme.log
+      # Derleme patlarsa hatalı satırlar işin sayfasında not olarak görünür.
+      - name: Hatayı yaz
+        if: failure()
+        run: |
+          { grep -nE "error:|^e: |Error:|ERROR|Unable to resolve" derleme.log | head -30; grep -A25 "What went wrong" derleme.log | head -40; } | cut -c1-300 > hata.txt
+          echo "::error title=derleme::$(sed 's/%/%25/g' hata.txt | awk '{printf "%s%%0A", $0}')"
       - uses: actions/upload-artifact@v4
         with:
           name: GeceMeclisi-apk

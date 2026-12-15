@@ -1,5 +1,6 @@
 import { CHARACTER_IDS, type CharacterId } from './characters';
-import { MAX_PLAYERS, ROLES, type RoleCounts, type RoleId } from './roles';
+import { SLOT_MAX, type Mix, type Slot } from './deal';
+import { MAX_PLAYERS } from './roles';
 
 export const NAME_LIMIT = 16;
 
@@ -12,14 +13,14 @@ export interface LobbyPlayer {
 
 export interface Lobby {
   players: LobbyPlayer[];
-  roles: RoleCounts;
+  mix: Mix;
   revealOnDeath: boolean;
 }
 
 export type JoinError = 'full' | 'name';
 
 export function createLobby(): Lobby {
-  return { players: [], roles: { vampir: 1, doktor: 1, kahin: 1, koylu: 2 }, revealOnDeath: true };
+  return { players: [], mix: { koy: 4, vampir: 1, tarafsiz: 0, rastgele: 0 }, revealOnDeath: true };
 }
 
 export function addPlayer(lobby: Lobby, id: string, rawName: string, isHost: boolean): Lobby | JoinError {
@@ -41,7 +42,7 @@ export function pickCharacter(lobby: Lobby, id: string, character: CharacterId):
   return { ...lobby, players: lobby.players.map((p) => (p.id === id ? { ...p, character } : p)) };
 }
 
-export function setRoleCount(lobby: Lobby, role: RoleId, count: number): Lobby {
-  const n = Math.max(0, Math.min(ROLES[role].max, Math.trunc(count)));
-  return { ...lobby, roles: { ...lobby.roles, [role]: n } };
+export function setSlot(lobby: Lobby, slot: Slot, count: number): Lobby {
+  const n = Math.max(0, Math.min(SLOT_MAX[slot], Math.trunc(count)));
+  return { ...lobby, mix: { ...lobby.mix, [slot]: n } };
 }

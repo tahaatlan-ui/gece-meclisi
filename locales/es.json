@@ -1,7 +1,8 @@
 {
   "ios": {
     "CFBundleDisplayName": "Consejo Nocturno",
-    "NSLocalNetworkUsageDescription": "Se necesita acceso a la red local para jugar con amigos en la misma Wi-Fi."
+    "NSLocalNetworkUsageDescription": "Se necesita acceso a la red local para jugar con amigos en la misma Wi-Fi.",
+    "NSCameraUsageDescription": "La cámara se usa para escanear el código QR de la sala."
   },
   "android": {
     "app_name": "Consejo Nocturno"

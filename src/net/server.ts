@@ -1,11 +1,11 @@
 import { encode, LineDecoder, parseClientMessage, PROTOCOL_VERSION, type ClientMessage, type HostMessage } from './protocol';
 import { Room, type Peer } from './room';
 import type { Net, Sock } from './types';
-import type { RoleId } from '../game/roles';
+import type { Slot } from '../game/deal';
 import type { Session } from './client';
 
 export interface HostSession extends Session {
-  setRole(role: RoleId, count: number): void;
+  setSlot(slot: Slot, count: number): void;
   setReveal(value: boolean): void;
   start(): void;
   backToLobby(): void;
@@ -65,7 +65,7 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
 
   return {
     send: (m: ClientMessage) => room.receive(self, m),
-    setRole: (role, count) => room.setRole(role, count),
+    setSlot: (slot, count) => room.setSlot(slot, count),
     setReveal: (value) => room.setReveal(value),
     start: () => room.start(),
     backToLobby: () => room.backToLobby(),

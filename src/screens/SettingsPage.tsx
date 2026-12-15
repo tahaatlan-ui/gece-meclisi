@@ -33,6 +33,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         <Label muted>{t.settings.animatedHint}</Label>
       </Card>
 
+      <Card>
+        <Label bold>{t.settings.tips}</Label>
+        <Button small selected={settings.tips} label={toggle(settings.tips)}
+          onPress={() => update({ tips: !settings.tips })} />
+      </Card>
+
       <Label muted>{t.settings.theme}</Label>
       <Button small label={t.ui.back} onPress={onBack} />
     </>

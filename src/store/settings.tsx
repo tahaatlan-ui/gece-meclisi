@@ -9,10 +9,12 @@ export interface Settings {
   sound: boolean;
   /** Menünün arkasındaki canlı 3D köy. Eski telefonlarda kapatılabilir. */
   animatedMenu: boolean;
+  /** Oyunda aşamaya göre kısa ipuçları. */
+  tips: boolean;
   name: string;
 }
 
-const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, name: '' };
+const DEFAULTS: Settings = { lang: null, sound: true, animatedMenu: true, tips: true, name: '' };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {

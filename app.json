@@ -61,7 +61,16 @@
           "recordAudioAndroid": false,
           "enableBackgroundPlayback": false
         }
-      ]
+      ],
+      [
+        "expo-camera",
+        {
+          "cameraPermission": "The camera is used to scan the room QR code.",
+          "microphonePermission": false,
+          "recordAudioAndroid": false
+        }
+      ],
+      "./plugins/kucultme-kapali"
     ],
     "icon": "./assets/icon.png"
   }
