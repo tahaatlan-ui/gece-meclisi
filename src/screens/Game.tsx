@@ -332,7 +332,7 @@ export function Game({ room }: { room: RoomStore }) {
       )}
 
       {sheet === 'note' && g.phase !== 'over' && (
-        <NotePaper value={note} saved={note !== '' && g.myNote === note} alive={g.you.alive}
+        <NotePaper value={note} saved={note !== '' && g.myNote === note} alive={g.you.alive} day={g.day}
           onClose={() => {
             room.session.current?.send({ t: 'note', text: note });
             setSheet(null);

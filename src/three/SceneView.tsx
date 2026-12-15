@@ -1,5 +1,6 @@
 import { useEffect, useMemo, useRef, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { AppState, StyleSheet, View } from 'react-native';
+import { useSettings } from '../store/settings';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
 import { BufferGeometry, Color, type Group, type OrthographicCamera } from 'three';
 import { bake, halos } from './mesh';
@@ -200,10 +201,39 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
   );
 }
 
+/** Kalite: ekran çözünürlüğü sınırı ve saniyedeki kare sayısı. */
+const QUALITY = { low: { dpr: 1, gap: 30 }, mid: { dpr: 1.5, gap: 30 }, high: { dpr: 2, gap: 0 } };
+
+/**
+ * Çizimi kendisi sürer: kareler arasında bekler (telefon dinlenir), uygulama arka plana
+ * ya da bildirim çekmecesine geçince durur. Böylece sistem menüleri takılmaz.
+ */
+function Pace({ gap }: { gap: number }) {
+  const advance = useThree((s) => s.advance);
+  const setFrameloop = useThree((s) => s.setFrameloop);
+  useEffect(() => {
+    setFrameloop('never');
+    let raf = 0, last = 0, active = AppState.currentState === 'active';
+    const loop = (now: number) => {
+      raf = requestAnimationFrame(loop);
+      if (!active || now - last < gap) return;
+      last = now;
+      advance(now);
+    };
+    raf = requestAnimationFrame(loop);
+    const sub = AppState.addEventListener('change', (state) => { active = state === 'active'; });
+    return () => { cancelAnimationFrame(raf); sub.remove(); };
+  }, [gap]);
+  return null;
+}
+
 export function SceneView(props: SceneProps) {
+  const { settings } = useSettings();
+  const quality = QUALITY[settings.quality] ?? QUALITY.mid;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
-      <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
+      <Canvas orthographic flat dpr={quality.dpr} camera={{ near: 20, far: 170 }}>
+        <Pace gap={quality.gap} />
         <World {...props} />
       </Canvas>
     </View>

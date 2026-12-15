@@ -158,6 +158,11 @@ export class Game {
       alive: true, online: true, note: '', causes: [], selfHealUsed: false,
       jesterWon: false, lastChat: 0, seen: [], lockedDay: 0, lastTrap: null, vests: VESTS,
     }));
+    // Evler rastgele dağıtılır: kurucu hep aynı eve düşmez, gelen sıra da yerleşimi belirlemez.
+    for (let i = this.players.length - 1; i > 0; i--) {
+      const j = Math.floor(this.random() * (i + 1));
+      [this.players[i], this.players[j]] = [this.players[j], this.players[i]];
+    }
     this.enter('reveal');
   }
 

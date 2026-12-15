@@ -14,6 +14,8 @@ jobs:
           node-version: 22
       - run: npm install
       - run: npm run kur
+      # Köy burada bir kez hesaplanıp uygulamaya konur; telefonda açılış hızlanır.
+      - run: npm run bake
       - run: npx expo prebuild --platform ios --clean
       - name: İmzasız derle
         run: |

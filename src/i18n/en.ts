@@ -16,6 +16,8 @@ export const en: Dict = {
     goal: 'To win: {goal}',
   },
   settings: {
+    quality: 'Graphics quality',
+    qualities: { low: 'Low', mid: 'Balanced', high: 'High' },
     textures: 'Surface textures',
     music: 'Music and ambience',
     sound: 'Sound effects',
@@ -128,6 +130,7 @@ export const en: Dict = {
   },
   note: {
     title: 'My notebook', hint: 'If you are hanged, the village sees this notebook with your role.', placeholder: 'Your notes...',
+    day: 'Day {n}: ',
     hanged: '{name} was hanged', none: 'Left no notes.',
   },
   ui: {

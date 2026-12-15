@@ -16,6 +16,8 @@ export const es: Dict = {
     goal: 'Para ganar: {goal}',
   },
   settings: {
+    quality: 'Calidad gráfica',
+    qualities: { low: 'Baja', mid: 'Equilibrada', high: 'Alta' },
     textures: 'Texturas',
     music: 'Música y ambiente',
     sound: 'Efectos de sonido',
@@ -128,6 +130,7 @@ export const es: Dict = {
   },
   note: {
     title: 'Mi cuaderno', hint: 'Si te ahorcan, la aldea verá este cuaderno junto con tu rol.', placeholder: 'Tus notas...',
+    day: 'Día {n}: ',
     hanged: '{name} fue ahorcado', none: 'No dejó notas.',
   },
   ui: {

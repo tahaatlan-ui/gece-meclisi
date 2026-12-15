@@ -14,6 +14,8 @@ export const tr = {
     goal: 'Kazanma: {goal}',
   },
   settings: {
+    quality: 'Çizim kalitesi',
+    qualities: { low: 'Düşük', mid: 'Dengeli', high: 'Yüksek' },
     textures: 'Yüzey dokuları',
     music: 'Müzik ve ortam sesi',
     sound: 'Ses efektleri',
@@ -126,6 +128,7 @@ export const tr = {
   },
   note: {
     title: 'Not defterim', hint: 'Asılırsan köy bu defteri rolünle birlikte görür.', placeholder: 'Notların...',
+    day: 'Gün {n}: ',
     hanged: '{name} asıldı', none: 'Not bırakmamış.',
   },
   ui: {

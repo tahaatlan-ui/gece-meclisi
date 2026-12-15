@@ -148,14 +148,14 @@ function life(night: boolean, t: number): Rig[] {
     out.push(rig(`tongue${i}`, tongue, [PLAZA[0] + Math.sin(a) * 0.19, 0.12, PLAZA[2] + Math.cos(a) * 0.19],
       { rotY: t * 2 + i, scale: 0.8 + Math.sin(t * (11 + i * 3) + i * 2) * 0.22 + Math.sin(t * 23 + i) * 0.08 }));
   }
-  for (let i = 0; i < 10; i++) {
+  for (let i = 0; i < 6; i++) {
     const k = (t * (0.32 + seed(i, 1) * 0.3) + seed(i, 2)) % 1;
     const a = seed(i, 3) * 6.28 + Math.sin(t * 2 + i) * 0.5;
     const d = 0.15 + k * (0.3 + seed(i, 4) * 0.55);
     out.push(rig(`ember${i}`, ember, [PLAZA[0] + Math.sin(a) * d, 0.6 + k * 2.7, PLAZA[2] + Math.cos(a) * d], { rotY: t * 5 + i, scale: 1.2 * (1 - k) }));
   }
   const grown = smooth(t / 1.5);
-  for (let i = 0; i < 18; i++) {
+  for (let i = 0; i < 9; i++) {
     const u = (seed(i, 5) - 0.5) * 17, v = (seed(i, 6) - 0.5) * 14;
     const pos = at(u + Math.sin(t * 0.5 + i) * 0.7, v + Math.cos(t * 0.4 + i * 2) * 0.6, 0.55 + seed(i, 7) * 1.2 + Math.sin(t * 1.3 + i) * 0.25);
     // Yanıp söner.
