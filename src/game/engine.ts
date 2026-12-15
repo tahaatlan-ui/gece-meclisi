@@ -3,6 +3,7 @@ import type { CharacterId } from './characters';
 import { cutsceneSeconds } from '../three/cutscenes';
 import { eventsFor, type NightEvent, type NightEventKind, type NightLogEntry } from './events';
 import type { LobbyPlayer } from './lobby';
+import { MAX_VISITORS, timeline, type Arrival, type Deed, type Step } from './replay';
 import { editNote, revealedNote, type DeathCause } from './notes';
 import type { AttackResult, StoryEntry } from './story';
 import { ROLES, type RoleCounts, type RoleId } from './roles';
@@ -11,8 +12,6 @@ import { ROLES, type RoleCounts, type RoleId } from './roles';
 export const IMPLEMENTED = Object.keys(ROLES) as RoleId[];
 
 export const DURATIONS = { reveal: 10_000, night: 30_000, dawn: 8_000, morning: 12_000, day: 90_000, vote: 30_000, result: 5_000, hunter: 15_000 };
-/** Herkes seçince gece bu kadar sonra biter: eve gidip dönüş yarım kalmasın. */
-export const NIGHT_GRACE = 6_000;
 export const CHAT_LIMIT = 200;
 const CHAT_KEEP = 100;
 const CHAT_GAP = 700;
@@ -90,6 +89,8 @@ export interface GameView {
   /** Vampirler birbirinin gece seçimini görür. */
   packPicks: Record<string, string | null> | null;
   events: NightEvent[];
+  /** Gece sonunda oynayan canlandırma: yalnızca kendi gördüklerin. */
+  replay: Step[];
   seen: Clue[];
   deaths: string[];
   votes: Record<string, string | null> | null;
@@ -110,7 +111,7 @@ export class Game {
   phase: Phase = 'reveal';
   day = 0;
   private endsAt = 0;
-  private nightEnd = 0;
+  private replays = new Map<string, Step[]>();
   private players: Player[];
   private picks = new Map<string, string | null>();
   private log: NightLogEntry[] = [];
@@ -158,10 +159,6 @@ export class Game {
     const targets = this.targetsFor(id);
     if (!targets || (target !== null && !targets.includes(target))) return false;
     this.picks.set(id, target);
-    // Son anda seçen de eve gidip dönebilsin (süre en çok bir kez bu kadar uzar).
-    if (this.phase === 'night') {
-      this.endsAt = Math.max(this.endsAt, Math.min(this.now() + NIGHT_GRACE, this.nightEnd + NIGHT_GRACE));
-    }
     this.finishEarly();
     return true;
   }
@@ -209,9 +206,7 @@ export class Game {
     // Oylama süresi dolana kadar sürer: herkes oy verse de fikir değiştirilebilir.
     if (this.phase !== 'night' && this.phase !== 'hunter') return;
     const waiting = this.players.some((p) => p.online && this.targetsFor(p.id) && !this.picks.has(p.id));
-    if (waiting) return;
-    if (this.phase === 'night') this.endsAt = Math.min(this.endsAt, this.now() + NIGHT_GRACE);
-    else this.advance();
+    if (!waiting) this.advance();
   }
 
   private advance(): void {
@@ -248,7 +243,6 @@ export class Game {
     this.lastVotes = null;
     this.chat = this.chat.filter((m) => m.channel === 'village');
     this.enter('night');
-    this.nightEnd = this.endsAt;
   }
 
   private kill(id: string, cause: DeathCause): void {
@@ -384,12 +378,17 @@ export class Game {
       }
     };
     const attacked = new Set<string>();
+    /** Kimin kapısına, kime gösterilecek gri gölge gelecek. */
+    const arrivals: [viewer: string, house: string, does: Arrival][] = [];
     const told = (a: (typeof attacks)[number], result: AttackResult) =>
       this.tell({ t: 'attack', actor: a.actor, target: a.target, by: a.cause === 'vampire' ? 'vampire' : 'serialKiller', result });
     for (const a of attacks) {
       attacked.add(a.target);
       const guard = guards.get(a.target);
+      // Evindeysen saldırganın gelişini görürsün.
+      if (!visits.has(a.target)) arrivals.push([a.target, a.target, 'attack']);
       if (guard) {
+        arrivals.push([guard.id, a.target, 'attack']);
         guards.delete(a.target); // muhafız yalnızca ilk saldırganı durdurur
         this.log.push({ kind: 'savedGuard', target: a.target, actor: guard.id });
         told(a, 'savedGuard');
@@ -447,10 +446,43 @@ export class Game {
       if (p.role === 'izsurucu') p.seen.push({ kind: 'track', target: t, to: visits.get(t) ?? null });
     }
 
+    // 9) Canlandırma: herkes kendi gidişini, sonra kendisine görünen gölgeleri izler.
+    if (blocked && !locked.has(blocked)) arrivals.push([blocked, blocked, 'block']);
+    for (const who of caught) {
+      const house = visits.get(who)!;
+      for (const p of trappers.filter(free)) if (pickOf(p) === house) arrivals.push([p.id, house, 'trapped']);
+      // Saldırgan kapındaki tuzağa bastıysa ev sahibi de görür.
+      if (who === carrier?.id || role(who) === 'katil') arrivals.push([house, house, 'trapped']);
+    }
+    for (const p of alive.filter(able)) {
+      const t = pickOf(p);
+      if (!t) continue;
+      if (p.role === 'gozcu') {
+        for (const [who, house] of visits) if (house === t && who !== p.id) arrivals.push([p.id, t, 'walk']);
+      }
+      const to = p.role === 'izsurucu' ? visits.get(t) : undefined;
+      if (to) arrivals.push([p.id, to, 'walk']);
+    }
+    const deeds: Partial<Record<RoleId, Deed>> = {
+      tuzakci: 'trap', doktor: 'heal', muhafiz: 'guard', kahin: 'check', dedektif: 'check',
+      gozcu: 'watch', izsurucu: 'track', engelleyici: 'block', bombaci: 'bomb', katil: 'knife',
+    };
+    this.replays = new Map(alive.map((p) => {
+      const to = visits.get(p.id);
+      const steps: Step[] = to
+        ? [{ t: 'go', house: to, deed: p === carrier ? 'bite' : deeds[p.role] ?? 'visit', ...(caught.has(p.id) && { caught: true }) }]
+        : [];
+      for (const [viewer, house, does] of arrivals) {
+        if (viewer === p.id && steps.length <= MAX_VISITORS) steps.push({ t: 'visitor', house, does });
+      }
+      return [p.id, steps];
+    }));
+
     this.afterAnnouncement = 'day';
-    // Olay varsa önce, hâlâ geceyken, herkesin animasyonu bitsin; sonra sabah duyurusu.
-    const seconds = Math.max(0, ...this.players.map((p) => cutsceneSeconds(eventsFor(p.id, this.log).map((e) => e.kind))));
-    if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 2.5) * 1000);
+    // Önce, hâlâ geceyken, herkesin canlandırması bitsin; sonra sabah duyurusu.
+    const seconds = Math.max(0, ...this.players.map((p) =>
+      timeline(this.replays.get(p.id) ?? []).total + cutsceneSeconds(eventsFor(p.id, this.log).map((e) => e.kind))));
+    if (seconds > 0) this.enter('dawn', Math.ceil(seconds + 2) * 1000);
     else this.enter('morning');
   }
 
@@ -597,6 +629,7 @@ export class Game {
         ? Object.fromEntries(this.players.filter(isVampire).map((p) => [p.id, this.picks.get(p.id) ?? null]))
         : null,
       events: this.phase === 'night' || this.phase === 'reveal' ? [] : eventsFor(id, this.log),
+      replay: this.phase === 'dawn' ? this.replays.get(id) ?? [] : [],
       seen: me.seen,
       deaths: this.phase === 'night' || this.phase === 'dawn' ? [] : this.deaths,
       votes,

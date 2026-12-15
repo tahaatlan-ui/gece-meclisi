@@ -70,6 +70,8 @@ Kurucunun kendi ekranı da diğerleri gibi yalnızca `playerView` çıktısını
 - Gece herkes bir eve gidebilir veya evde kalır. Yeteneği olmayanlar da gezebilir (iz karıştırır).
 - Kimse başkasının yürüyüşünü görmez; herkes yalnızca kendininkini görür.
 - Gece seçimleri aynı anda toplanır, süre bitince kurucuda sırayla çözülür.
+- Seçimlerden sonra, hâlâ geceyken canlandırma oynar: kendi karakterin eve gidip işini yapar, ardından seni ilgilendirenler (tuzağına basan, evine saldıran, gözetlediğin eve giren) kimliksiz gri gölge olarak gelir.
+- Oylama, herkes oy verse bile süre dolana kadar sürer.
 - Vampirler gece kendi aralarında yazışır. Hedefi Lider seçer (Lider yoksa çoğunluk, eşitlikte rastgele).
 - Saldırıyı tek vampir taşır: önce Vampir, yoksa Lider, o da yoksa Engelleyici (tek kalan vampirse engellemek yerine saldırır).
 - Oylama: en çok oy alan asılır, eşitlikte kimse asılmaz. "Pas" verilebilir. Kimin kime oy verdiği görünür, oy ağırlıkları ve toplamlar gösterilmez (Muhtar gizli kalır).

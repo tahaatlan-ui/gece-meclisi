@@ -19,7 +19,8 @@ import { ROLE_ICONS } from '../ui/roleIcons';
 import { SERIF, useTheme } from '../ui/theme';
 import { cutsceneCues, cutsceneSeconds } from '../three/cutscenes';
 import { useStage } from '../three/SceneStage';
-import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, TRAPDOOR_AT, villageFrame } from '../three/stage';
+import { cutsceneFrame, gallowsFrame, GALLOWS_SECONDS, replayFrame, TRAPDOOR_AT, villageFrame } from '../three/stage';
+import { replayCues, timeline } from '../game/replay';
 
 export function Game({ room }: { room: RoomStore }) {
   const { t } = useI18n();
@@ -73,17 +74,25 @@ export function Game({ room }: { room: RoomStore }) {
     room.session.current?.send({ t: 'act', target, phase: g.phase, day: g.day });
 
   const events = g.events.map((e) => e.kind);
+  // Gece sonunda önce canlandırma oynar (gidişin ve gelen gölgeler), sonra varsa yakın sahne.
+  const [playedDay, setPlayedDay] = useState(0);
+  const replayMs = g.phase === 'dawn' && g.replay.length ? timeline(g.replay).total * 1000 : 0;
+  const replaying = replayMs > 0 && playedDay !== g.day;
+  useEffect(() => {
+    if (!replayMs) return;
+    const timer = setTimeout(() => setPlayedDay(g.day), replayMs);
+    return () => clearTimeout(timer);
+  }, [g.day, replayMs]);
   // Gece sahneleri hâlâ geceyken oynar; sonradan yalnızca Avcı'nın atışı gösterilir.
-  const cutscene = events.length > 0 && (g.phase === 'dawn' || (announcing && events.includes('hunterShot')));
+  const cutscene = events.length > 0 && !replaying && (g.phase === 'dawn' || (announcing && events.includes('hunterShot')));
   const hanged = g.phase === 'result' && g.votes ? g.deaths[0] : undefined;
   const nightTime = g.phase === 'night' || g.phase === 'dawn';
-  const walkTo = g.phase === 'night' && g.action?.done ? g.action.chosen : null;
 
-  const inVillage = !hanged && !cutscene;
-  // Eve/meydana yürüyüş yalnızca akşam ya da sabah ilk olduğunda oynar; bir eve gidince
-  // ya da gece biterken herkes yeniden dışarı çıkmaz.
+  const inVillage = !hanged && !cutscene && !replaying;
+  // Eve/meydana yürüyüş yalnızca akşam ya da sabah ilk olduğunda oynar; gece biterken
+  // herkes yeniden dışarı çıkmaz.
   const mood = `${g.day}-${nightTime}`;
-  const villageClip = `village-${mood}-${walkTo}`;
+  const villageClip = `village-${mood}`;
   const depart = useRef({ mood: '', clip: '' });
   if (!inVillage) depart.current.clip = '';
   else if (depart.current.mood !== mood) depart.current = { mood, clip: villageClip };
@@ -93,14 +102,16 @@ export function Game({ room }: { room: RoomStore }) {
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
     players: g.players, you: g.you.id, night: nightTime,
-    walkTo, selected: g.action?.chosen ?? null, commute,
+    selected: g.action?.chosen ?? null, commute,
   }, time);
+  const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
   const gallows = (id: string) => (time: number) => gallowsFrame(player(id).character, false, time);
   const window_ = (time: number) => cutsceneFrame(events.length ? events : ['died'], player(g.you.id).character, true, time);
-  const scene = hanged ? gallows(hanged) : cutscene ? window_ : village;
+  const scene = hanged ? gallows(hanged) : cutscene ? window_ : replaying ? night_ : village;
 
   const clip = hanged ? `hang-${g.day}-${replay}`
-    : cutscene ? `cut-${g.day}-${events.join()}-${replay}` : villageClip;
+    : cutscene ? `cut-${g.day}-${events.join()}-${replay}`
+    : replaying ? `night-${g.day}` : villageClip;
 
   // Aşama değişince kısa bir işaret sesi.
   useEffect(() => {
@@ -117,7 +128,7 @@ export function Game({ room }: { room: RoomStore }) {
     const cues = hanged
       // Davul, kapak, ardından ağır bir çan.
       ? [{ at: 100, sound: 'drum' as const }, { at: TRAPDOOR_AT * 1000, sound: 'trap' as const }, { at: TRAPDOOR_AT * 1000 + 700, sound: 'toll' as const }]
-      : cutscene ? cutsceneCues(events) : [];
+      : cutscene ? cutsceneCues(events) : replaying ? replayCues(g.replay) : [];
     const timers = cues.map((c) => setTimeout(() => play(c.sound), c.at));
     return () => timers.forEach(clearTimeout);
   }, [clip]);
@@ -166,14 +177,14 @@ export function Game({ room }: { room: RoomStore }) {
 
   // Arkadaki sahne önceden hazırlansın ki geçişlerde takılma olmasın.
   const next = g.phase === 'vote' ? gallows(g.you.id)
-    : g.phase === 'night' ? window_
+    : g.phase === 'night' || replaying ? window_
     : (hanged && hangShown) || cutscene ? village
     : undefined;
 
   // Sohbet köyün üstüne açılır: köy ve isim levhaları yerinden oynamaz.
   const channel = g.phase === 'night' ? 'vampire' : 'village';
   const hasChat = g.canChat || g.chat.some((m) => m.channel === channel);
-  const nightAmount = hanged ? 0 : cutscene || nightTime ? 1 : 0;
+  const nightAmount = hanged ? 0 : cutscene || replaying || nightTime ? 1 : 0;
   useStage({ frame: scene, clip, night: nightAmount, next });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
@@ -202,7 +213,7 @@ export function Game({ room }: { room: RoomStore }) {
     : [];
 
   const notices: string[] = [];
-  if (g.phase === 'dawn' && !cutscene) notices.push(t.game.dawnWait);
+  if (g.phase === 'dawn' && !cutscene && !replaying) notices.push(t.game.dawnWait);
   if (announcing) {
     if (g.deaths.length === 0) notices.push(g.phase === 'result' && g.votes ? t.game.noHang : t.game.nobody);
     for (const id of g.deaths) {
@@ -257,7 +268,7 @@ export function Game({ room }: { room: RoomStore }) {
 
       <View style={[styles.column, { width: column, right: 8 }]} pointerEvents="box-none">
         <View style={styles.stack} pointerEvents="none">
-          {!cutscene && !hanged && notices.map((text, i) => (
+          {!cutscene && !hanged && !replaying && notices.map((text, i) => (
             <Text key={i} style={[styles.notice, { backgroundColor: theme.bg, borderColor: theme.gold, color: theme.text }]}>{text}</Text>
           ))}
           {settings.tips && tip && inVillage && !chatOpen && (

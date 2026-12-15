@@ -124,7 +124,7 @@ const players = CHARACTER_IDS.slice(0, 12).map((character, i) => ({ id: `p${i}`,
 const W = 1200, H = 554;
 const village = (dark: boolean, night = false) => {
   const f = villageFrame({
-    players, you: 'p0', night, walkTo: night ? 'p4' : null, selected: night ? 'p4' : 'p1',
+    players, you: 'p0', night, selected: night ? 'p4' : 'p1',
   }, night ? 1.3 : 1);
   return render({ ...f, scenery: dark ? f.night! : f.scenery }, dark, W, H);
 };

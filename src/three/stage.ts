@@ -1,4 +1,5 @@
 // "t anında sahnede ne nerede?" hesaplanır. three.js'e bağlı değildir.
+import { REPLAY, timeline, type Step } from '../game/replay';
 import { CHARACTER_IDS, type CharacterId } from '../game/characters';
 import type { NightEventKind } from '../game/events';
 import { CUTSCENES, EVENT_GAP, type Beat } from './cutscenes';
@@ -100,8 +101,6 @@ export interface VillageInput {
   players: { id: string; character: CharacterId; alive: boolean }[];
   you: string;
   night: boolean;
-  /** Gece gittiğin evin sahibi. */
-  walkTo: string | null;
   selected: string | null;
   /** Akşam eve / sabah meydana yürüyüş oynasın mı; yalnızca aşama yeni başladığında. */
   commute?: boolean;
@@ -149,24 +148,7 @@ function lot(k: number) {
   return { home, rotY, door };
 }
 
-export const WALK = { go: 2.2, stay: 1.2 };
 const COMMUTE = 3;
-
-/** Kapıdan meydana, oradan hedefin kapısına ve geri. */
-function walkPos(from: Vec3, to: Vec3, t: number): { pos: Vec3; rotY: number } {
-  const via: Vec3 = [PLAZA[0] + 0.9, 0, PLAZA[2] + 0.9];
-  const there = clamp(t / WALK.go);
-  const back = clamp((t - WALK.go - WALK.stay) / WALK.go);
-  const k = there - back;
-  const [a, b, f] = k < 0.5 ? [from, via, k * 2] : [via, to, (k - 0.5) * 2];
-  const p = mix(a, b, f);
-  const moving = t < WALK.go || (back > 0 && back < 1);
-  const dir = back > 0 ? -1 : 1;
-  return {
-    pos: [p[0], moving ? Math.abs(Math.sin(t * 11)) * 0.16 : 0, p[2]],
-    rotY: Math.atan2((b[0] - a[0]) * dir, (b[2] - a[2]) * dir),
-  };
-}
 
 const flat = (key: string, parts: Part[], pos: Vec3 = [0, 0, 0], extra: Partial<Rig> = {}): Rig => rig(key, parts, pos, { flat: true, ...extra });
 
@@ -480,12 +462,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const gather = gatherSpot(SEATS[i]);
     let pos = input.night ? s.door : gather;
     let rotY = input.night ? s.rotY : Math.atan2(PLAZA[0] - gather[0], PLAZA[2] - gather[2]);
-    const target = input.players.findIndex((x) => x.id === input.walkTo);
-    const walking = mine && input.night && target >= 0 && target !== i && t < WALK.go * 2 + WALK.stay;
-    if (walking) ({ pos, rotY } = walkPos(s.door, lot(SEATS[target]).door, t));
-
-    // Akşam herkes meydandan evine, sabah evinden meydana yürür.
-    const commuting = (input.commute ?? true) && input.walkTo === null && t < COMMUTE;
+    const commuting = (input.commute ?? true) && t < COMMUTE;
     if (commuting) {
       const k = smooth(t / COMMUTE);
       const [from, to] = input.night ? [gather, s.door] : [s.door, gather];
@@ -494,7 +471,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       rotY = Math.atan2(to[0] - from[0], to[2] - from[2]);
     }
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
-    const visible = pl.alive && (!input.night || walking || commuting);
+    const visible = pl.alive && (!input.night || commuting);
     rigs.push(rig(`player-${pl.id}`, m.character(pl.character), pos, { rotY, visible }));
     rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
     rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
@@ -513,7 +490,7 @@ const MENU_PLAYERS = CHARACTER_IDS.slice(0, 10).map((character) => ({ id: charac
 
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
 export function menuFrame(t: number): Frame {
-  const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, walkTo: null, selected: null }, t);
+  const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, selected: null }, t);
   const rigs = frame.rigs.map((r) => {
     const i = MENU_PLAYERS.findIndex((p) => r.key === `player-${p.id}`);
     if (i < 0) return r;
@@ -889,5 +866,140 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
     ],
     labels: [],
     camera: { target: [0, 2.15, 0], width: 8.4 - near * 6, height: 5.4 - near * 3.2, center: 0, yaw: 0, pitch: 0.2 },
+  };
+}
+
+// ---- Gece canlandırması: kamera yaklaşır, senin gidişin ve gelen gri gölgeler oynar ----
+
+/** Kapının önüne kurulan kapan. */
+const snare: Part[] = [
+  m.cyl(0.55, 0.06, [0, 0.04, 0], '#4a4550', 14), m.cyl(0.2, 0.09, [0, 0.07, 0], '#c9a86a', 10),
+  ...Array.from({ length: 10 }, (_, i) => m.cone(0.09, 0.3, [Math.sin(i * 0.628) * 0.55, 0.2, Math.cos(i * 0.628) * 0.55], '#e4e7ef', 4, undefined, true)),
+];
+const blade: Part[] = [
+  m.cone(0.13, 0.8, [0, 0.35, 0], '#eef1f7', 4, undefined, true), m.box([0.42, 0.09, 0.12], [0, -0.08, 0], '#e9bd5f', undefined, true),
+  m.box([0.1, 0.3, 0.1], [0, -0.27, 0], '#6b3f26', undefined, true),
+];
+const bombBall: Part[] = [m.ball(0.3, [0, 0, 0], '#24222c', 10), m.box([0.14, 0.14, 0.14], [0, 0.32, 0], '#8b7a70'), m.ball(0.09, [0.06, 0.46, 0], '#ffb12e', 6, true)];
+const orb: Part[] = [m.ball(0.2, [0, 0, 0], '#ffe9a0', 10, true), ...Array.from({ length: 6 }, (_, i) =>
+  m.ball(0.06, [Math.sin(i * 1.047) * 0.45, Math.cos(i * 1.047) * 0.45, 0], '#fff6cf', 5, true))];
+
+/** Kapıdan meydanın kenarından geçip öbür kapıya; k 0..1. */
+function path(from: Vec3, to: Vec3, k: number): { pos: Vec3; rotY: number } {
+  const via: Vec3 = [PLAZA[0] + 0.9, 0, PLAZA[2] + 0.9];
+  const [a, b, f] = k < 0.5 ? [from, via, k * 2] : [via, to, (k - 0.5) * 2];
+  return { pos: mix(a, b, f), rotY: Math.atan2(b[0] - a[0], b[2] - a[2]) };
+}
+const hop = (t: number) => Math.abs(Math.sin(t * 11)) * 0.16;
+
+export function replayFrame(input: VillageInput, steps: Step[], t: number): Frame {
+  const base = villageFrame({ ...input, night: true, commute: false, selected: null }, t);
+  const house = (id: string) => lot(SEATS[Math.max(0, input.players.findIndex((p) => p.id === id))]);
+  const { starts, total } = timeline(steps);
+  const { walk, act, caught } = REPLAY;
+  const rigs = [...base.rigs];
+  const patch = (key: string, change: Partial<Rig>) => {
+    const i = rigs.findIndex((r) => r.key === key);
+    if (i >= 0) rigs[i] = { ...rigs[i], ...change };
+  };
+
+  let focus: Vec3 | null = null;
+  const go = steps.find((s) => s.t === 'go');
+  let goEnd = 0;
+  if (go && go.t === 'go') {
+    const from = house(input.you).door, to = house(go.house).door;
+    const stuck = !!go.caught;
+    goEnd = stuck ? walk + caught : walk * 2 + act;
+    const back = clamp((t - walk - act) / walk);
+    const moving = t < walk || (!stuck && back > 0 && back < 1);
+    const p = back > 0 && !stuck ? path(to, from, back) : path(from, to, clamp(t / walk));
+    const shake = stuck && t > walk && t < goEnd ? Math.sin(t * 40) * 0.08 : 0;
+    const pos: Vec3 = [p.pos[0] + shake, moving ? hop(t) : 0, p.pos[2]];
+    const visible = stuck || t < goEnd;
+    patch(`player-${input.you}`, { pos, rotY: p.rotY, visible });
+    patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible });
+    focus = pos;
+
+    // Kapıda yapılan iş
+    const doing = t >= walk && t < walk + act;
+    const u = clamp((t - walk) / act);
+    const above: Vec3 = [to[0], 2.5 + Math.sin(t * 8) * 0.12, to[2]];
+    const pop = 0.6 + Math.sin(u * Math.PI) * 0.5;
+    if (go.deed === 'heal') {
+      for (let i = 0; i < 6; i++) {
+        const k = (u * 1.5 + i / 6) % 1;
+        rigs.push(rig(`fx-plus${i}`, plus, [to[0] + Math.sin(i * 2.2) * 0.8, 0.8 + k * 2.4, to[2] + Math.cos(i * 2.2) * 0.8], { visible: doing && !stuck, rotY: Math.PI / 4 }));
+      }
+    } else if (go.deed === 'bite') {
+      for (let i = 0; i < 8; i++) {
+        const a = t * 6 + i * 0.785;
+        const pos3: Vec3 = [to[0] + Math.sin(a) * 0.9, 1.6 + Math.sin(t * 9 + i) * 0.5, to[2] + Math.cos(a) * 0.9];
+        const up = Math.sin(t * 24 + i * 2) > 0;
+        rigs.push(rig(`fx-batA${i}`, batUp, pos3, { visible: doing && !stuck && up, rotY: Math.PI / 4, scale: 1.4 }));
+        rigs.push(rig(`fx-batB${i}`, batDown, pos3, { visible: doing && !stuck && !up, rotY: Math.PI / 4, scale: 1.4 }));
+      }
+    } else if (go.deed !== 'trap') {
+      const parts = go.deed === 'guard' ? shieldParts : go.deed === 'knife' ? blade : go.deed === 'block' ? bar : go.deed === 'bomb' ? bombBall : orb;
+      rigs.push(rig('fx-deed', parts, above, { visible: doing && !stuck, rotY: Math.PI / 4, scale: go.deed === 'block' ? pop * 0.7 : pop * 1.3 }));
+    }
+  }
+
+  // Kapan: kurduğun ya da birinin bastığı kapıda durur; basılınca sıçrar.
+  const snares = new Map<string, number[]>();
+  steps.forEach((s, i) => {
+    if (s.t === 'visitor' && s.does === 'trapped') snares.set(s.house, [...(snares.get(s.house) ?? []), starts[i] + walk]);
+  });
+  if (go && go.t === 'go' && (go.deed === 'trap' || go.caught) && !snares.has(go.house)) snares.set(go.house, []);
+  for (const [id, snaps] of snares) {
+    const door = house(id).door;
+    const own = go && go.t === 'go' && go.house === id;
+    const from = !own ? 0 : go.caught ? walk : walk + act * 0.4;
+    const hits = own && go.caught ? [walk, ...snaps] : snaps;
+    const snap = hits.reduce((s, at0) => Math.max(s, t >= at0 && t < at0 + 0.6 ? Math.sin(((t - at0) / 0.6) * Math.PI) : 0), 0);
+    rigs.push(rig(`fx-snare-${id}`, snare, [door[0], snap * 0.45, door[2]], { visible: t >= from, scale: 1.2 + snap * 0.5 }));
+  }
+
+  let n = 0;
+  steps.forEach((s, i) => {
+    if (s.t !== 'visitor') return;
+    const j = n++;
+    const door = house(s.house).door;
+    const side = [0, 0.6, -0.6][j % 3];
+    const stand: Vec3 = [door[0] + side, 0, door[2] - side];
+    const away = mix(door, PLAZA, 0.92);
+    const lt = t - starts[i];
+    const back = clamp((lt - walk - act) / walk);
+    const moving = lt < walk || (back > 0 && back < 1);
+    const p = mix(away, stand, clamp(lt / walk) - back);
+    const acting = lt >= walk && lt < walk + act;
+    const shake = acting && s.does === 'trapped' ? Math.sin(t * 40) * 0.09 : 0;
+    const dir = back > 0 ? -1 : 1;
+    rigs.push(rig(`ghost${i}`, m.shadow(), [p[0] + shake, moving ? hop(t) : 0, p[2]], {
+      visible: lt >= 0 && lt < walk * 2 + act, rotY: Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), scale: 1.05,
+    }));
+    if (s.does === 'attack') {
+      for (let b = 0; b < 5; b++) {
+        const a = t * 6 + b * 1.256;
+        const pos3: Vec3 = [stand[0] + Math.sin(a) * 0.8, 1.8 + Math.sin(t * 9 + b) * 0.4, stand[2] + Math.cos(a) * 0.8];
+        const up = Math.sin(t * 24 + b * 2) > 0;
+        rigs.push(rig(`atk${i}a${b}`, batUp, pos3, { visible: acting && up, rotY: Math.PI / 4, scale: 1.3 }));
+        rigs.push(rig(`atk${i}b${b}`, batDown, pos3, { visible: acting && !up, rotY: Math.PI / 4, scale: 1.3 }));
+      }
+    }
+    if (s.does === 'block') rigs.push(rig(`lock${i}`, bar, [stand[0], 2.3, stand[2]], { visible: acting, rotY: Math.PI / 4, scale: 0.75 }));
+  });
+
+  // Kamera: önce seni izler, sonra kapıya gelenlere döner; başta yaklaşır, sonda uzaklaşır.
+  const first = steps.find((s) => s.t === 'visitor');
+  if (first) {
+    const door = house(first.house).door;
+    focus = focus ? mix(focus, door, smooth((t - goEnd) / 0.9)) : door;
+  }
+  const z = smooth(t / 0.9) * (1 - smooth((t - (total - 0.8)) / 0.8));
+  const target: Vec3 = focus ? [focus[0] * z, 0, focus[2] * z] : [0, 0, 0];
+
+  return {
+    ...base, rigs, labels: [],
+    camera: { ...base.camera, target, width: 26 - 13 * z, height: 16.8 - 8.4 * z },
   };
 }

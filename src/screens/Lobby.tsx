@@ -40,7 +40,7 @@ export function Lobby({ room }: { room: RoomStore }) {
   const panelWidth = Math.round(Math.min(480, width * 0.56));
   const frame = (time: number) => villageFrame({
     players: (lobby?.players ?? []).map((p) => ({ id: p.id, character: p.character, alive: true })),
-    you: room.you ?? '', night: false, walkTo: null, selected: null,
+    you: room.you ?? '', night: false, selected: null,
   }, time);
   // Köy burada hazırlandığı için oyun başlayınca beklemeden görünür.
   useStage(lobby?.players.length ? { frame, clip: 'lobby', night: c.isDark ? 1 : 0, inset: panelWidth } : null);

@@ -90,26 +90,20 @@ const basic: RoleCounts = { vampir: 1, doktor: 1, kahin: 1, koylu: 2 };
   act(j, null); skip(); skip();
   check(game.phase === 'night', 'soytarı asıldı, oyun sürüyor');
 }
-{ // Gecede herkes seçince kısa bir süre daha beklenir (eve gidiş-dönüş tamamlansın)
-  const { game, who, skip, act } = setup(basic);
-  const [v, d, s, k] = [who('vampir'), who('doktor'), who('kahin'), who('koylu')];
-  skip();
-  act(v, k); act(d, k); act(s, v);
-  for (const p of game.viewFor(v).players) game.act(p.id, game.viewFor(p.id).action!.targets[0], 'night', 1);
-  game.tick();
-  const left = game.viewFor(v).remaining;
-  check(game.phase === 'night' && left > 5000 && left <= 6000, 'gece 6 sn sonra biter');
-  clock += 6000; game.tick();
-  check((game.phase as Phase) !== 'night', 'süre dolunca gece biter');
-}
-{ // Son anda seçen de eve gidip dönebilir; süre sürekli uzatılamaz
-  const { game, who, skip, act } = setup(basic);
-  const d = who('doktor');
-  skip();
-  clock += 29_000; act(d, who('koylu'));
-  check(game.viewFor(d).remaining === 6000, 'son anda seçince 6 sn kalır');
-  clock += 5000; act(d, who('kahin'));
-  check(game.viewFor(d).remaining === 2000, 'gece en çok 6 sn uzar');
+{ // Gece sonu canlandırması: gidişin ve sana görünen gri gölgeler, kimlik olmadan
+  const { game, who, act } = setup({ vampir: 1, tuzakci: 1, gozcu: 1, koylu: 3 });
+  const [v, tz, gz, k] = [who('vampir'), who('tuzakci'), who('gozcu'), who('koylu')];
+  clock += 100_000; game.tick();
+  act(tz, k); act(v, k); act(gz, v);
+  for (const p of game.viewFor(v).players) if (![v, tz, gz].includes(p.id)) act(p.id, v);
+  check((game.phase as Phase) === 'dawn', 'canlandırma gece biterken oynar');
+  const trap = game.viewFor(tz).replay;
+  check(trap[0].t === 'go' && trap[0].deed === 'trap' && trap.some((s) => s.t === 'visitor' && s.does === 'trapped' && s.house === k), 'tuzakçı tuzağa basanı görür');
+  const prey = game.viewFor(v).replay[0];
+  check(prey.t === 'go' && prey.deed === 'bite' && prey.caught === true, 'vampir tuzağa yakalandığını görür');
+  check(game.viewFor(k).replay.some((s) => s.t === 'visitor' && s.does === 'trapped' && s.house === k), 'ev sahibi kapısında yakalananı görür');
+  check(game.viewFor(gz).replay.filter((s) => s.t === 'visitor').length >= 1, 'gözcü gelenleri gölge olarak görür');
+  check(!JSON.stringify([trap, game.viewFor(k).replay]).includes(`"actor"`), 'canlandırmada kimlik yok');
 }
 { // Kimse bir şey yapmazsa 3 sessiz turda berabere
   const { game, skip } = setup(basic);
