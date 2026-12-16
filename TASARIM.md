@@ -220,3 +220,7 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 - Erişilebilirlik: renk körü sembolleri (isim yanında), büyük yazı (×1.25), titreşim (olay seslerinin yerine).
 - Protokol 16.
 - Köy kenarında detaylı yapılar: yel değirmeni (dönen kanatlı), gölet (ördek, nilüfer, iskele), çan kulesi (src/three/props.ts). Gündüz kuş + yaprak, gece yarasa + ay ışığı hâlesi.
+
+## Yavaş Android telefonlarda isim yazma (Note 12 Pro)
+- Neden: isim yazarken her tuşta Menu yeniden çiziliyor, `useStage` yeni nesne verip 3B köy planını (menuFrame) yeniden hesaplatıyordu; yavaş telefonda JS iş parçacığı tıkanınca kontrollü TextInput tuşları kaybediyordu.
+- Çözüm: SceneStage aynı sahneyi yeniden isteyince uyanmaz (`same`); Field metni yerelde tutar; settings.update yan etkisi durum güncelleyicisinden çıkarıldı; KeyboardAvoidingView('height') yerine `KeyboardLift` (Android'de yalnızca klavyenin altında kalan kadar boşluk, sistem pencereyi küçültmüşse hiçbir şey).

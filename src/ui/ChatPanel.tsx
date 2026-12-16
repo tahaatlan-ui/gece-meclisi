@@ -1,6 +1,7 @@
 // Sağdan açılan sohbet; yalnızca konuşulabilen ya da konuşulmuş zamanlarda düğmesi görünür.
 import { useRef, useState } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
+import { KeyboardLift } from './KeyboardLift';
 import { play } from '../audio/sounds';
 import { useI18n } from '../i18n';
 import { CHAT_LIMIT } from '../game/engine';
@@ -26,7 +27,7 @@ export function ChatPanel({ width, title, messages, onSend, onClose }: Props) {
     setDraft('');
   };
   return (
-    <KeyboardAvoidingView style={styles.side} pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardLift style={styles.side} pointerEvents="box-none">
       <View style={[styles.panel, { width, backgroundColor: c.bg, borderColor: c.gold }]}>
         <View style={styles.head}>
           <Text style={[styles.title, { color: c.gold }]}>{title}</Text>
@@ -50,7 +51,7 @@ export function ChatPanel({ width, title, messages, onSend, onClose }: Props) {
           </Row>
         )}
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardLift>
   );
 }
 

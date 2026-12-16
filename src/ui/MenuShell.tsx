@@ -1,6 +1,7 @@
 // Ana menünün yerleşimi: köyün sağ tarafı kutu olmadan, yumuşak bir geçişle kararır.
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { KeyboardLift } from './KeyboardLift';
 import { useTheme } from './theme';
 
 const FADE = 110;
@@ -16,7 +17,7 @@ export function MenuShell({ width, page, children }: { width: number; page: stri
   }, [page]);
   const translateY = enter.interpolate({ inputRange: [0, 1], outputRange: [14, 0] });
   return (
-    <KeyboardAvoidingView style={styles.side} pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardLift style={styles.side} pointerEvents="box-none">
       <View style={styles.fade} pointerEvents="none">
         {Array.from({ length: STEPS }, (_, i) => {
           const k = (i + 1) / STEPS;
@@ -27,7 +28,7 @@ export function MenuShell({ width, page, children }: { width: number; page: stri
         <View style={[StyleSheet.absoluteFill, { backgroundColor: c.bg, opacity: SOLID }]} />
         <Animated.View style={[styles.fill, { opacity: enter, transform: [{ translateY }] }]}>{children}</Animated.View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardLift>
   );
 }
 

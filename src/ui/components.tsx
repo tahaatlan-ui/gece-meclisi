@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from 'react';
+import { useEffect, useRef, useState, type ReactNode } from 'react';
 import {
   Animated, Pressable, ScrollView, StyleSheet, Text, TextInput, View,
   type StyleProp, type TextInputProps, type ViewStyle,
@@ -127,15 +127,22 @@ export function Button({ label, onPress, disabled, selected, small, grow, primar
 export function Field(props: TextInputProps) {
   const c = useTheme();
   const [focus, setFocus] = useState(false);
+  // Metin yerelde tutulur: yavaş telefonda üst bileşen geç güncellense de tuşlar kaybolmaz.
+  const [text, setText] = useState(props.value ?? '');
+  useEffect(() => { if (!focus && props.value !== undefined && props.value !== text) setText(props.value); }, [props.value, focus]);
   return (
     <TextInput
       placeholderTextColor={c.muted}
       autoCorrect={false}
+      autoComplete="off"
+      importantForAutofill="no"
       // Yatayda Android klavyesi ekranı tamamen kaplamasın.
       disableFullscreenUI
       {...props}
-      onFocus={() => setFocus(true)}
-      onBlur={() => setFocus(false)}
+      value={text}
+      onChangeText={(v: string) => { setText(v); props.onChangeText?.(v); }}
+      onFocus={(e: any) => { setFocus(true); props.onFocus?.(e); }}
+      onBlur={(e: any) => { setFocus(false); props.onBlur?.(e); }}
       style={[styles.field, { color: c.text, borderColor: focus ? c.gold : c.border, backgroundColor: c.card }]}
     />
   );

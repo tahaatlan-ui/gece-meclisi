@@ -1,5 +1,6 @@
 import { useEffect, useRef, type ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, StyleSheet, View } from 'react-native';
+import { Animated, StyleSheet, View } from 'react-native';
+import { KeyboardLift } from './KeyboardLift';
 import { useTheme } from './theme';
 
 /** Sağdan süzülerek gelen, altın çerçeveli panel (menü ve lobi). */
@@ -12,7 +13,7 @@ export function SidePanel({ width, page, children }: { width: number; page: stri
   }, [page]);
   const translateX = enter.interpolate({ inputRange: [0, 1], outputRange: [46, 0] });
   return (
-    <KeyboardAvoidingView style={styles.side} pointerEvents="box-none" behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardLift style={styles.side} pointerEvents="box-none">
       <View style={[styles.panel, { width, backgroundColor: c.bg, borderColor: c.gold }]}>
         <View style={[styles.inner, { borderColor: c.border }]}>
           <Animated.View style={[styles.fill, { opacity: enter, transform: [{ translateX }] }]}>
@@ -20,7 +21,7 @@ export function SidePanel({ width, page, children }: { width: number; page: stri
           </Animated.View>
         </View>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardLift>
   );
 }
 

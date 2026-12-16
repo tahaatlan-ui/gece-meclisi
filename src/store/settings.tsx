@@ -47,6 +47,7 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
   const changed = useRef<Partial<Settings>>({});
   const [loaded, setLoaded] = useState(false);
   const queue = useRef<Promise<unknown>>(Promise.resolve());
+  const latest = useRef<Settings>(DEFAULTS);
 
   useEffect(() => {
     (async () => {
@@ -54,7 +55,9 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
         const saved = file();
         if (!saved.exists) return;
         const stored = JSON.parse(await saved.text()) as Partial<Settings>;
-        setSettings({ ...DEFAULTS, ...stored, ...changed.current });
+        const merged = { ...DEFAULTS, ...stored, ...changed.current };
+        latest.current = merged;
+        setSettings(merged);
       } catch {
         // bozuk ya da okunamayan dosya: varsayılanlarla devam
       } finally {
@@ -70,18 +73,18 @@ export function SettingsProvider({ children }: { children: ReactNode }) {
 
   const update = (change: Partial<Settings>) => {
     changed.current = { ...changed.current, ...change };
-    setSettings((current) => {
-      const next = { ...current, ...change };
-      queue.current = queue.current.then(async () => {
-        try {
-          const target = file();
-          if (!target.exists) target.create();
-          await target.write(JSON.stringify(next));
-        } catch {
-          // kaydedilemezse ayar yalnızca bu açılışta geçerli olur
-        }
-      });
-      return next;
+    const next = { ...latest.current, ...change };
+    latest.current = next;
+    setSettings(next);
+    // Kaydetme yan etkisi artık durum güncelleyicisinin içinde değil; yazma sırayla ve en son değerle yapılır.
+    queue.current = queue.current.then(async () => {
+      try {
+        const target = file();
+        if (!target.exists) target.create();
+        await target.write(JSON.stringify(latest.current));
+      } catch {
+        // kaydedilemezse ayar yalnızca bu açılışta geçerli olur
+      }
     });
   };
 

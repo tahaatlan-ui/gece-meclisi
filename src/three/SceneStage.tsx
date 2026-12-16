@@ -6,8 +6,12 @@ import { SceneView, type SceneProps } from './SceneView';
 let current: SceneProps | null = null;
 const listeners = new Set<() => void>();
 
+const same = (a: SceneProps | null, b: SceneProps | null) =>
+  a === b || (!!a && !!b && a.frame === b.frame && a.clip === b.clip && a.night === b.night && a.inset === b.inset && a.next === b.next);
+
 function set(next: SceneProps | null) {
-  if (next === current) return;
+  // Aynı sahne yeniden istenirse (örn. isim yazarken menü her tuşta çizilir) 3B taraf hiç uyanmaz.
+  if (same(next, current)) return;
   current = next;
   listeners.forEach((l) => l());
 }

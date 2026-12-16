@@ -1,6 +1,7 @@
 // Ekranın köşesinde duran not kâğıdı; dokununca büyüyüp üzerine yazılır.
 import { useRef } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
+import { KeyboardLift } from './KeyboardLift';
+import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { play } from '../audio/sounds';
 import { useI18n } from '../i18n';
 import { NOTE_LIMIT } from '../game/notes';
@@ -64,7 +65,7 @@ export function NotePaper({ value, saved, onChange, alive, day, others, onClose 
     if (enter) { if (i + 1 < rows) refs.current[i + 1]?.focus(); else refs.current[i]?.blur(); }
   };
   return (
-    <KeyboardAvoidingView style={styles.shade} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+    <KeyboardLift style={styles.shade}>
       <Pressable style={StyleSheet.absoluteFill} onPress={onClose} />
       {/* Klavye altta açılır; kâğıt üstte durur. */}
       <View style={styles.page}>
@@ -90,7 +91,7 @@ export function NotePaper({ value, saved, onChange, alive, day, others, onClose 
           {others.map((n) => <Text key={n.name} style={styles.other}>{n.name}: {n.text}</Text>)}
         </ScrollView>
       </View>
-    </KeyboardAvoidingView>
+    </KeyboardLift>
   );
 }
 
