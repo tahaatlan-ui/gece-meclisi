@@ -8,6 +8,7 @@ import { I18nProvider } from './src/i18n';
 import { SettingsProvider, useSettings } from './src/store/settings';
 import { StatsProvider } from './src/store/stats';
 import { useTheme } from './src/ui/theme';
+import { useTyping } from './src/ui/typing';
 import { useRoom } from './src/store/useRoom';
 import { Menu } from './src/screens/Menu';
 import { Lobby } from './src/screens/Lobby';
@@ -24,6 +25,7 @@ function Root() {
   const c = useTheme();
   const room = useRoom();
   const { settings, loaded } = useSettings();
+  const typing = useTyping();
 
   // Hareketli menü kapalıysa beklenecek köy yoktur; köy gecikirse de ekran açılır.
   useEffect(() => { if (loaded && !settings.animatedMenu) hideSplash(); }, [loaded, settings.animatedMenu]);
@@ -54,8 +56,8 @@ function Root() {
     // Köy hazır olana kadar ekran siyahtır.
     <View style={styles.root}>
       {/* Tam ekran: saat, şarj ve gezinme çubuğu gizli (kenardan kaydırınca kısa süre görünür). */}
-      <StatusBar hidden />
-      <NavigationBar hidden />
+      <StatusBar hidden={!typing} />
+      <NavigationBar hidden={!typing} />
       <SceneStage />
       {screen}
     </View>

@@ -1,6 +1,7 @@
 // Ekranın köşesinde duran not kâğıdı; dokununca büyüyüp üzerine yazılır.
 import { useRef } from 'react';
 import { KeyboardLift } from './KeyboardLift';
+import { setTyping } from './typing';
 import { Pressable, ScrollView, StyleSheet, Text, TextInput, View } from 'react-native';
 import { play } from '../audio/sounds';
 import { useI18n } from '../i18n';
@@ -82,7 +83,7 @@ export function NotePaper({ value, saved, onChange, alive, day, others, onClose 
             <View key={i} style={styles.dayRow}>
               <Text style={styles.dayHead}>{head(i + 1).trim()}</Text>
               <TextInput ref={(r: { focus(): void; blur(): void } | null) => { refs.current[i] = r; }} value={text} onChangeText={(x: string) => edit(i, x)} editable={alive}
-                multiline disableFullscreenUI placeholder={i === 0 ? t.note.placeholder : ''} placeholderTextColor={FADED}
+                multiline disableFullscreenUI onFocus={() => setTyping(true)} onBlur={() => setTyping(false)} placeholder={i === 0 ? t.note.placeholder : ''} placeholderTextColor={FADED}
                 style={styles.dayInput} />
             </View>
           ))}

@@ -224,3 +224,6 @@ Hayatta Kalan yaşıyorsa kazanana eklenir; Soytarı asıldıysa ayrıca kazanm�
 ## Yavaş Android telefonlarda isim yazma (Note 12 Pro)
 - Neden: isim yazarken her tuşta Menu yeniden çiziliyor, `useStage` yeni nesne verip 3B köy planını (menuFrame) yeniden hesaplatıyordu; yavaş telefonda JS iş parçacığı tıkanınca kontrollü TextInput tuşları kaybediyordu.
 - Çözüm: SceneStage aynı sahneyi yeniden isteyince uyanmaz (`same`); Field metni yerelde tutar; settings.update yan etkisi durum güncelleyicisinden çıkarıldı; KeyboardAvoidingView('height') yerine `KeyboardLift` (Android'de yalnızca klavyenin altında kalan kadar boşluk, sistem pencereyi küçültmüşse hiçbir şey).
+
+## Klavye anında kapanıyor (eski Android, menü/geri tuşlu)
+- Şüphe: klavye açılınca sistem çubukları belirir, uygulama `<NavigationBar hidden />` ile hemen yeniden gizler, pencere değişir ve klavye kapanır. Çözüm: yazı alanına odaklanınca (`typing.ts`) çubuk gizleme bırakılır, bırakınca 0,6 sn sonra geri gizlenir.

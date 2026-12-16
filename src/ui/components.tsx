@@ -6,6 +6,7 @@ import {
 import { play } from '../audio/sounds';
 import { useScale } from '../store/settings';
 import { SERIF, useTheme } from './theme';
+import { setTyping } from './typing';
 
 export function Screen({ children }: { children: ReactNode }) {
   const c = useTheme();
@@ -130,6 +131,7 @@ export function Field(props: TextInputProps) {
   // Metin yerelde tutulur: yavaş telefonda üst bileşen geç güncellense de tuşlar kaybolmaz.
   const [text, setText] = useState(props.value ?? '');
   useEffect(() => { if (!focus && props.value !== undefined && props.value !== text) setText(props.value); }, [props.value, focus]);
+  useEffect(() => () => setTyping(false), []);
   return (
     <TextInput
       placeholderTextColor={c.muted}
@@ -141,8 +143,8 @@ export function Field(props: TextInputProps) {
       {...props}
       value={text}
       onChangeText={(v: string) => { setText(v); props.onChangeText?.(v); }}
-      onFocus={(e: any) => { setFocus(true); props.onFocus?.(e); }}
-      onBlur={(e: any) => { setFocus(false); props.onBlur?.(e); }}
+      onFocus={(e: any) => { setFocus(true); setTyping(true); props.onFocus?.(e); }}
+      onBlur={(e: any) => { setFocus(false); setTyping(false); props.onBlur?.(e); }}
       style={[styles.field, { color: c.text, borderColor: focus ? c.gold : c.border, backgroundColor: c.card }]}
     />
   );
