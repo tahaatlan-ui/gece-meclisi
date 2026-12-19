@@ -1,4 +1,6 @@
 // Özelleştirme sekmesi: üstte parça sekmeleri ve rastgele tuşu, altta o parçanın seçenekleri.
+import { useStats } from '../store/stats';
+import { progress } from '../game/stats';
 import { useState } from 'react';
 import { StyleSheet, Text, View } from 'react-native';
 import { LOOK_COUNTS, LOOK_ORDER, LOOK_PARTS, lookCode, parseLook, randomLook, type CharacterId, type LookPart } from '../game/characters';
@@ -13,6 +15,8 @@ const ROWS = Math.ceil(Math.max(...Object.values(LOOK_COUNTS)) / 4); // 5 satır
 
 export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: CharacterId) => void }) {
   const { t } = useI18n();
+  const { stats } = useStats();
+  const { xp } = progress(stats, Date.now());
   const c = useTheme();
   const [part, setPart] = useState<LookPart>('hat');
   const look = parseLook(code);
@@ -20,7 +24,10 @@ export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: C
 
   return (
     <View style={styles.box}>
-      <Button small primary label={`🎲 ${t.wardrobe.random}`} onPress={() => onPick(randomLook())} />
+      <View style={{flexDirection:'row',gap:6,justifyContent:'center'}}>
+      <Button small label={xp<100?'🔒 100 XP':'🌙'} onPress={()=>{if(xp>=100)onPick('14.15.13.9.11');}}/>
+      <Button small label={xp<400?'🔒 400 XP':'🔥'} onPress={()=>{if(xp>=400)onPick('5.3.7.5.6');}}/>
+      <Button small primary label={`🎲 ${t.wardrobe.random}`} onPress={() => onPick(randomLook())} /></View>
       <View style={styles.tabs}>
         {LOOK_PARTS.map((p) => (
           <Press key={p} onPress={() => setPart(p)} outer={styles.tabOuter}

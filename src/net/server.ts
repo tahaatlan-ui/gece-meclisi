@@ -1,4 +1,4 @@
-import { encode, LineDecoder, parseClientMessage, PROTOCOL_VERSION, type ClientMessage, type HostMessage } from './protocol';
+import { encode, LineDecoder, parseClientMessage, PROTOCOL_VERSION, type Transfer, type ClientMessage, type HostMessage } from './protocol';
 import { Room, type Peer } from './room';
 import type { Net, Sock } from './types';
 import type { Preset, Slot } from '../game/deal';
@@ -7,6 +7,8 @@ import type { BotLevel } from '../game/bot';
 import type { Pace } from '../game/lobby';
 
 export interface HostSession extends Session {
+  candidate(): ReturnType<Room['candidate']>;
+  offer(id:string):void;
   setSlot(slot: Slot, count: number): void;
   setReveal(value: boolean): void;
   setDay(seconds: number): void;
@@ -20,6 +22,7 @@ export interface HostSession extends Session {
 }
 
 export interface HostOptions {
+  transfer?:Transfer;
   net: Net;
   port: number;
   name: string;
@@ -28,7 +31,7 @@ export interface HostOptions {
   onError: () => void;
 }
 
-export function hostRoom({ net, port, name, onMessage, onListening, onError }: HostOptions): HostSession {
+export function hostRoom({ transfer, net, port, name, onMessage, onListening, onError }: HostOptions): HostSession {
   const room = new Room();
   const sockets = new Set<Sock>();
 
@@ -36,6 +39,7 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
     sockets.add(socket);
     const decoder = new LineDecoder();
     const peer: Peer = {
+      address: (socket as Sock & {remoteAddress?:string}).remoteAddress?.replace(/^::ffff:/,''),
       send: (m) => { socket.write(encode(m)); },
       close: () => { socket.end(); },
     };
@@ -66,12 +70,19 @@ export function hostRoom({ net, port, name, onMessage, onListening, onError }: H
 
   server.on('error', onError);
   server.listen({ port, host: '0.0.0.0', reuseAddress: true }, () => {
+    if(transfer){
+      try{room.restore(transfer,self);}catch{onError();return;}
+      onListening();
+      return;
+    }
     room.connect(self, true);
     room.receive(self, { t: 'join', v: PROTOCOL_VERSION, name });
     onListening();
   });
 
   return {
+    candidate: ()=>room.candidate(),
+    offer: id=>room.offer(id),
     send: (m: ClientMessage) => room.receive(self, m),
     setSlot: (slot, count) => room.setSlot(slot, count),
     setReveal: (value) => room.setReveal(value),

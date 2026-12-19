@@ -8,7 +8,8 @@
     "bake": "tsx scripts/bake.ts",
     "eas-build-post-install": "tsx scripts/bake.ts",
     "kur": "expo install --fix",
-    "test": "tsx scripts/game-test.ts && tsx scripts/lan-test.ts"
+    "balance": "tsx scripts/game-test.ts --balance",
+    "test": "tsx scripts/game-test.ts && tsx scripts/scene-test.ts && tsx scripts/lan-test.ts"
   },
   "dependencies": {
     "@react-three/fiber": "^9.8.2",

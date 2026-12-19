@@ -1,14 +1,20 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { ACHIEVEMENTS } from '../game/stats';
+import { ACHIEVEMENTS, progress } from '../game/stats';
 import { ROLES, type RoleId } from '../game/roles';
 import { useStats } from '../store/stats';
 import { Button, Card, Label, Row, Title } from '../ui/components';
 
 export function StatsPage({ onBack }: { onBack: () => void }) {
-  const { t } = useI18n();
+  const { t, lang } = useI18n();
   const { stats, reset } = useStats();
   const [sure, setSure] = useState(false);
+  const { xp, level, prestige, daily } = progress(stats, Date.now());
+  const names = {
+    tr: ['Çırak','Gözcü','Kâtip','Meclis Ustası','Seviye','Prestij','Bugün'],
+    en: ['Apprentice','Watcher','Scribe','Council Master','Level','Prestige','Today'],
+    es: ['Aprendiz','Vigía','Escriba','Maestro','Nivel','Prestigio','Hoy'],
+  }[lang];
   const rate = stats.games ? `${Math.round((100 * stats.wins) / stats.games)}%` : '-';
   const roles = (Object.keys(stats.byRole) as RoleId[]).sort((a, b) => (stats.byRole[b]?.played ?? 0) - (stats.byRole[a]?.played ?? 0));
   const earned = ACHIEVEMENTS.filter((id) => stats.achievements[id]).length;
@@ -17,6 +23,14 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
       <Title>{t.menu.stats}</Title>
       <Button small label={t.ui.back} onPress={onBack} />
 
+      <Card>
+        <Label bold>✦ {names[Math.floor((level-1)/5)]} · {names[4]} {level} · {names[5]} {prestige}</Label>
+        <Label>{xp} XP  ·  {xp%100}/100 XP</Label>
+        <Label bold>{names[6]}</Label>
+        <Label>{daily.played>=2?'✓':'○'} {t.stats.games} {Math.min(2,daily.played)}/2  +40 XP</Label>
+        <Label>{daily.won?'✓':'○'} {t.stats.wins} {Math.min(1,daily.won)}/1  +30 XP</Label>
+        <Label>{daily.survived?'✓':'○'} {t.stats.survived} {Math.min(1,daily.survived)}/1  +30 XP</Label>
+      </Card>
       <Card>
         {stats.games === 0 ? <Label muted>{t.stats.none}</Label> : (
           <>

@@ -201,6 +201,7 @@ function life(night: boolean, t: number): Rig[] {
 // ---- Köy ----
 
 export interface VillageInput {
+  banner?: number;
   players: { id: string; character: CharacterId; alive: boolean; ruined?: boolean }[];
   you: string;
   night: boolean;
@@ -676,6 +677,11 @@ function boom(key: string, at: Vec3, u: number): Rig[] {
   return out;
 }
 
+const FLAGS = ['#901b35','#3057ac','#238463','#f3b434'].map(color=>[
+  m.cyl(.032,1.9,[0,.95,0],'#5b402d',6),
+  m.box([.62,.43,.04],[.31,1.6,0],color),
+  m.box([.17,.17,.06],[.31,1.6,0],'#ffebac',[0,0,Math.PI/4],true),
+]);
 export function villageFrame(input: VillageInput, t: number): Frame {
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
   const labels: Frame['labels'] = [];
@@ -699,6 +705,11 @@ export function villageFrame(input: VillageInput, t: number): Frame {
   input.players.forEach((pl, i) => {
     const s = lot(SEATS[i]);
     const mine = pl.id === input.you;
+    if (mine && input.banner && FLAGS[input.banner-1] && pl.alive && !pl.ruined) {
+      rigs.push(rig('banner'+input.banner,FLAGS[input.banner-1],
+        [s.door[0]+Math.cos(s.rotY)*.94,s.door[1],s.door[2]-Math.sin(s.rotY)*.94],
+        {rotY:s.rotY+Math.sin(t*2)*.11}));
+    }
     // Gündüz herkes meydanda, çemberin kendi evine bakan yerinde; gece yalnızca sen dışarıdasın.
     const gather = gatherSpot(SEATS[i]);
     let pos = input.night ? s.door : gather;
@@ -716,6 +727,10 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       pose = stride(t * 10 + i, gait);
       pos[1] = bob(t * 10 + i, gait);
       rotY = walk.rotY;
+    }
+    if (!commuting) {
+      rotY += .12*Math.sin(t*.87+i*3)*Math.sin(t*.31+i);
+      pos = [pos[0],pos[1]+.009*(1+Math.sin(t*2.15+i)),pos[2]];
     }
     // Son gecenin kurbanı: meydana herkesle yürür, orada sendeleyip yığılır; gece olurken gövdesi yavaşça yok olur.
     if (input.fallen?.includes(pl.id)) {
@@ -1519,11 +1534,16 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     const door = house(first.house).door;
     focus = focus ? mix(focus, door, smooth((t - goEnd) / 0.9)) : door;
   }
+  const impact = steps.reduce((peak,s,i)=>{
+    if(s.t!=='visitor' || s.does!=='attack') return peak;
+    const u = (t-starts[i]-walk)/act;
+    return Math.max(peak,u>0 && u<1 ? Math.sin(u*Math.PI) : 0);
+  },0);
   const z = smooth(t / 0.9) * (1 - smooth((t - (total - 0.8)) / 0.8));
   const target: Vec3 = focus ? [focus[0] * z, 0, focus[2] * z] : [0, 0, 0];
 
   return {
     ...base, rigs, labels: [],
-    camera: { ...base.camera, target, width: 26 - 15.5 * z, height: 16.8 - 10 * z },
+    camera: { ...base.camera, target, width: 26 - (15.5+impact*1.6) * z, height: 16.8 - (10+impact) * z },
   };
 }

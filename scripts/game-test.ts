@@ -413,7 +413,7 @@ import { BotBrain, BotTable, BOT_LEVELS } from '../src/game/bot';
 import { PACE_TIMES, setPace, createLobby as newLobby } from '../src/game/lobby';
 import { ACHIEVEMENTS, EMPTY_STATS, record } from '../src/game/stats';
 import { GHOST_COOLDOWN_MS, LAMP_COUNT, LAMP_OFF_MS } from '../src/game/ghost';
-import { parseClientMessage } from '../src/net/protocol';
+import { LineDecoder, parseClientMessage } from '../src/net/protocol';
 import { symbolMap } from '../src/game/symbols';
 
 { // Gecenin kurbanı sabah ve gündüz "fallen" listesinde, şafakta boş
@@ -467,14 +467,60 @@ import { symbolMap } from '../src/game/symbols';
   check(new Set(Object.values(map)).size === 4 && map.p1 !== map.p10, 'semboller ayrı');
 }
 
+{
+  let bad=false;
+  try{new LineDecoder(3).push('1234\n');}catch{bad=true;}
+  check(bad,'Tek pakette büyük satır engellendi');
+  let now=100000;
+  const room=new Room(()=>now);
+  const boxes:HostMessage[][]=Array.from({length:6},()=>[]);
+  const peers:Peer[]=boxes.map((messages,i)=>({address:'192.168.1.'+(i+1),send:m=>messages.push(m),close:()=>{}}));
+  const connect=(r:Room,i:number,token?:string)=>{
+    r.connect(peers[i],i===0);r.receive(peers[i],{t:'join',v:PROTOCOL_VERSION,name:'Oyuncu'+i,token});
+  };
+  peers.forEach((_,i)=>connect(room,i));
+  SLOTS.forEach(s=>room.setSlot(s,0));
+  room.setSlot('vampir',2);room.setSlot('koy',4);
+  room.start();
+  now+=DURATIONS.reveal+1;
+  peers.forEach(p=>room.receive(p,{t:'ping'}));
+  room.tick();
+  const state=(i:number)=>(boxes[i].filter(m=>m.t==='game').at(-1) as Extract<HostMessage,{t:'game'}>).game;
+  const pack=peers.map((_,i)=>i).filter(i=>state(i).voiceChannel==='vampire');
+  const civilian=peers.findIndex((_,i)=>!pack.includes(i));
+  const frame={t:'voice' as const,channel:'vampire' as const,day:state(0).day,matchId:state(0).matchId!,pcm:'A'.repeat(854)+'=='};
+  check(parseClientMessage(frame)?.t==='voice' && !parseClientMessage({...frame,pcm:'!'}),'Ses paketi biçimi denetlendi');
+  room.receive(peers[civilian],frame);
+  room.receive(peers[pack[0]],frame);
+  room.receive(peers[pack[0]],frame);
+  check(boxes.every((b,i)=>b.filter(m=>m.t==='voice').length===(i===pack[1]?1:0)),'Vampir sesi yalnızca ikinci vampire bir defa iletildi');
+  const before=state(1);
+  room.offer(before.you.id);
+  room.receive(peers[2],{t:'acceptHost'});
+  check(boxes.every(b=>!b.some(m=>m.t==='transfer')),'Yetkisiz oyuncu kurucu olamadı');
+  room.receive(peers[1],{t:'acceptHost'});
+  const hand=boxes[1].find(m=>m.t==='transfer') as Extract<HostMessage,{t:'transfer'}>;
+  const next=new Room(()=>now+90000);
+  next.restore(JSON.parse(JSON.stringify(hand.data)),peers[1]);
+  room.receive(peers[1],{t:'hostReady'});
+  const route=boxes[2].find(m=>m.t==='redirect') as Extract<HostMessage,{t:'redirect'}>;
+  const prev=state(2);
+  connect(next,2,route.token);
+  check(state(1).matchId===before.matchId && state(1).remaining===before.remaining && state(1).you.role===before.you.role &&
+    state(2).you.id===prev.you.id && state(2).players.find(p=>p.id===before.you.id)?.online===true &&
+    boxes[0].some(m=>m.t==='depart') && boxes[1].some(m=>m.t==='takeover') && boxes.every((b,i)=>i===1||!b.some(m=>m.t==='transfer')),
+    'Devirden sonra süre, rol, koltuk ve gizlilik korundu');
+}
+
 { // Her seviyedeki botlar oyunu geçerli hamlelerle bitirir; istatistik bir kez sayılır
   const rnd = (() => { let a = 7; return () => { a = (a * 1664525 + 1013904223) % 4294967296; return a / 4294967296; }; })();
   for (const level of BOT_LEVELS) {
+    const results: Record<string,number> = {};
     let finished = 0, invalid = 0;
-    for (let g = 0; g < 12; g++) {
+    for (let g = 0; g < (process.argv.includes('--balance') ? 1000 : 12); g++) {
       const n = 5 + (g % 8);
       let now = 1;
-      const game = new Game(people(n), dealRoles(presetMix(n, g % 2 ? 'surprise' : 'balanced'), rnd), true, () => now, rnd, 60_000);
+      const game = new Game(people(n), dealRoles(presetMix(n, Math.floor(g/8) % 2 ? 'surprise' : 'balanced'), rnd), true, () => now, rnd, 60_000);
       const table = new BotTable();
       const brains = new Map(people(n).map((p) => [p.id, new BotBrain(level, rnd, table)]));
       for (let step = 0; step < 300 && (game.phase as Phase) !== 'over'; step++) {
@@ -483,6 +529,7 @@ import { symbolMap } from '../src/game/symbols';
           acted = false;
           for (const p of people(n)) {
             const view = game.viewFor(p.id);
+            if (view.phase !== 'over' && (view.story || view.ballots)) throw Error('Erken tekrar');
             brains.get(p.id)!.observe(view);
             if (!view.action || view.action.done) continue;
             const choice = brains.get(p.id)!.decide(view);
@@ -495,12 +542,21 @@ import { symbolMap } from '../src/game/symbols';
       if ((game.phase as Phase) === 'over') {
         finished++;
         const end = game.viewFor('p0');
+        results[end.winner!] = (results[end.winner!] ?? 0)+1;
+        if (!end.matchId || !end.ballots) throw Error('Maç kaydı');
+        if(!game.nominate('p0','p1') || game.nominate('p0','p0') || game.nominate('p0','p1') || game.viewFor('p1').acclaim?.p0!=='p1') invalid++;
         const first = record(EMPTY_STATS, end, 1, 'k');
         const again = record(first.stats, end, 2, 'k');
+        const second=record(first.stats,end,3,'two');
+        const third=record(second.stats,end,4,'three');
+        const fourth=record(third.stats,end,5,'four');
+        if(second.stats.daily?.played!==2 || second.stats.xp!-first.stats.xp! !== 70 + 20*Number(end.winnerIds.includes('p0')) + 10*Number(end.you.alive) ||
+          fourth.stats.xp!-third.stats.xp! !== third.stats.xp!-second.stats.xp!) invalid++;
         if (first.stats.games !== 1 || again.stats.games !== 1 || again.unlocked.length) invalid++;
       }
     }
-    check(finished === 12 && invalid === 0, `${level} botlar 12 oyunu geçerli hamlelerle bitirdi`);
+    if (process.argv.includes('--balance')) console.log(level, results);
+    check(finished === (process.argv.includes('--balance') ? 1000 : 12) && invalid === 0, `${level} botlar ${finished} oyunu geçerli hamlelerle bitirdi`);
   }
   check(ACHIEVEMENTS.length === 16, '16 başarım tanımlı');
 }

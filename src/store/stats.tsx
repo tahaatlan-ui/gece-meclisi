@@ -57,7 +57,7 @@ export function StatsProvider({ children }: { children: ReactNode }) {
   }, []);
 
   const add = (game: GameView): AchievementId[] => {
-    const key = `${game.day}-${game.winner}-${game.you.id}-${game.players.map((p) => p.id).join('')}`;
+    const key = game.matchId ?? `${game.day}-${game.winner}-${game.you.id}-${game.players.map((p) => p.id).join('')}`;
     const result = record(live.current, game, Date.now(), key);
     if (result.stats !== live.current) save(result.stats);
     return result.unlocked;

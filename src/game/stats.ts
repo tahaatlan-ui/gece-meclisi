@@ -12,6 +12,8 @@ export type AchievementId = (typeof ACHIEVEMENTS)[number];
 export interface RoleTally { played: number; won: number }
 
 export interface Stats {
+  xp?: number;
+  daily?: { date: string; played: number; won: number; survived: number };
   games: number;
   wins: number;
   /** Oyun bittiğinde hayatta kalınan oyun sayısı. */
@@ -28,6 +30,18 @@ export interface Stats {
 }
 
 export const EMPTY_STATS: Stats = { games: 0, wins: 0, survived: 0, streak: 0, bestStreak: 0, saves: 0, byRole: {}, achievements: {}, last: '' };
+
+export function localDay(now: number) {
+  const d = new Date(now);
+  return [d.getFullYear(), d.getMonth()+1, d.getDate()].join('-');
+}
+
+export function progress(stats: Stats, now: number) {
+  const xp = stats.xp ?? stats.games*30 + stats.wins*20 + stats.survived*10;
+  const date = localDay(now);
+  const daily = stats.daily?.date === date ? stats.daily : { date, played: 0, won: 0, survived: 0 };
+  return { xp, daily, level: 1 + Math.floor(xp/100)%20, prestige: Math.floor(xp/2000) };
+}
 
 /** Bitmiş bir oyundan, bu oyuncunun başarımlarını belirleyen olgular. */
 export function facts(g: GameView) {
@@ -60,8 +74,13 @@ export function record(stats: Stats, g: GameView, now: number, key: string): { s
   if (g.phase !== 'over' || !g.winner || stats.last === key) return { stats, unlocked: [] };
   const f = facts(g);
   const tally = stats.byRole[f.role] ?? { played: 0, won: 0 };
+  const previous = progress(stats, now);
+  const d = previous.daily;
+  const daily = { date:d.date, played:d.played+1, won:d.won+Number(f.won), survived:d.survived+Number(f.alive) };
+  const bonus = (daily.played===2 ? 40 : 0) + (f.won && !d.won ? 30 : 0) + (f.alive && !d.survived ? 30 : 0);
   const next: Stats = {
     ...stats,
+    daily, xp: previous.xp + 30 + Number(f.won)*20 + Number(f.alive)*10 + bonus,
     games: stats.games + 1,
     wins: stats.wins + (f.won ? 1 : 0),
     survived: stats.survived + (f.alive ? 1 : 0),

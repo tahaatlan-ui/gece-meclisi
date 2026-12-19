@@ -1,5 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Radio } from '../ui/Radio';
+import { Weather } from '../ui/Weather';
 import { useKeepAwake } from 'expo-keep-awake';
 import { play } from '../audio/sounds';
 import type { SoundId } from '../audio/types';
@@ -40,6 +42,9 @@ export function Game({ room }: { room: RoomStore }) {
   const [unlocked, setUnlocked] = useState<AchievementId[]>([]);
   /** Ekrandaki asılma kartı; aşama değişse de kapatılana kadar (en çok 9 sn) durur. */
   const [card, setCard] = useState<string | null>(null);
+  const [film,seek]=useState(-1);
+  const [rolling,run]=useState(false);
+  const filmClock=useRef({index:-1,prev:0,t:0});
   const [credits, setCredits] = useState(false);
   const [sheet, setSheet] = useState<'role' | 'note' | 'findings' | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -131,7 +136,7 @@ export function Game({ room }: { room: RoomStore }) {
 
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
-    players, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
+    players, banner: settings.banner, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
@@ -240,7 +245,29 @@ export function Game({ room }: { room: RoomStore }) {
   const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
   // Köy sağdaki bildirim sütununun solunda kalır: ev etiketleri ve oy sayıları örtülmez.
   const villageInset = inVillage ? Math.round(column * 0.3) : 0;
-  useStage({ frame: scene, clip, night: nightAmount, next, inset: villageInset });
+  const event=g.phase==='over' && credits && !card ? g.story?.[film] : undefined;
+  const filmFrame=(elapsed:number)=>{
+    const clock=filmClock.current;
+    if(clock.index!==film){
+      clock.index=film;clock.prev=0;clock.t=rolling?0:2.7;
+    }
+    if(elapsed>0){
+      if(rolling)clock.t+=Math.max(0,elapsed-clock.prev);
+      clock.prev=elapsed;
+    }
+    const time=clock.t;
+    if(!event)return village(time);
+    if(event.t==='hang')return gallows(event.target)(time);
+    const cast=g.players.map(p=>({...p,alive:true,ruined:false}));
+    const input={players:cast,you:'actor' in event?event.actor:g.you.id,night:true,selected:null,commute:false};
+    if(event.t==='attack'||event.t==='block'||event.t==='trap'||event.t==='bomb'||event.t==='vampireCheck'||event.t==='traceCheck'){
+      const deed=event.t==='attack'?(event.by==='vampire'?'bite':'knife'):event.t==='vampireCheck'?'seer':event.t==='traceCheck'?'inspect':event.t;
+      return replayFrame(input,[{t:'go',house:event.target,deed}],time);
+    }
+    return villageFrame({...input,night:false,blasts:event.t==='blast'?event.dead:[]},time);
+  };
+  useStage(event ? {frame:filmFrame,clip:'story-'+film,night:event.t==='hang'||event.t==='blast'||event.t==='noHang'?0:1,inset:Math.round(screen.width*.45)} :
+    { frame: scene, clip, night: nightAmount, next, inset: villageInset });
 
   const special = g.phase === 'night' && !!g.action && (g.action.kind === 'vest' || g.action.kind === 'bomb') && g.action.targets.includes(g.you.id);
   const pick = (id: string) => {
@@ -314,6 +341,8 @@ export function Game({ room }: { room: RoomStore }) {
   return (
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
+      {!event && <>
+      {inVillage && settings.weather>0 && <Weather mode={settings.weather} night={nightTime} low={settings.quality==='low'} />}
       {inVillage && (
         <HouseLabels frame={village(0)} size={size} inset={villageInset} names={names}
           targets={tappable} chosen={g.action?.chosen} onPick={tappable.length ? pick : undefined} />
@@ -329,6 +358,7 @@ export function Game({ room }: { room: RoomStore }) {
           <Image source={ROLE_ICONS[g.you.role]} style={[styles.emblem, !g.you.alive && styles.faded]} />
           <Text style={[styles.role, { color: theme.gold }]}>{g.you.alive ? '' : '✝ '}{t.roles[g.you.role].name}</Text>
         </Press>
+        <Radio room={room} seconds={seconds} />
       </View>
 
       {room.reconnecting && (
@@ -433,7 +463,7 @@ export function Game({ room }: { room: RoomStore }) {
       )}
       {sheet === 'role' && (
         <RoleCard role={g.you.role} goal={t.goals[ROLES[g.you.role].goal]} lines={roleLines}
-          onClose={() => setSheet(null)} onLeave={() => room.leave()} />
+          onClose={() => setSheet(null)} onLeave={room.leaveGame} />
       )}
 
       {unlocked.length > 0 && (
@@ -445,8 +475,9 @@ export function Game({ room }: { room: RoomStore }) {
       )}
 
       {card && <HangCard game={g} player={card} onClose={() => setCard(null)} />}
+      </>}
       {credits && !card && (
-        <Credits game={g} isHost={room.isHost} onMenu={() => room.leave()}
+        <Credits index={film} seek={seek} running={rolling} run={run} onVote={target=>room.session.current?.send({t:'mvp',target})} game={g} isHost={room.isHost} onMenu={room.leaveGame}
           onLobby={() => room.host.current?.backToLobby()} />
       )}
     </View>

@@ -80,6 +80,10 @@ export interface PublicPlayer {
 }
 
 export interface GameView {
+  acclaim?: Record<string,string>;
+  matchId?: string;
+  ballots?: { day: number; votes: Record<string,string|null> }[];
+  voiceChannel?: ChatMessage['channel'] | null;
   phase: Phase;
   day: number;
   /** Aşamanın bitmesine kalan süre (ms). */
@@ -130,6 +134,18 @@ export interface GameView {
 const isVampire = (p: Player) => ROLES[p.role].team === 'vampir';
 
 export class Game {
+  private acclaim = new Map<string,string>();
+  nominate(from:string,target:string) {
+    if(this.phase!=='over' || from===target || !this.find(from)?.online || !this.find(target) || this.acclaim.get(from)===target)return false;
+    this.acclaim.set(from,target);
+    return true;
+  }
+  readonly matchId = Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+  private ballots: NonNullable<GameView['ballots']> = [];
+  voiceChannel(id: string) {
+    const p = this.find(id);
+    return p?.online ? this.channelFor(p) : null;
+  }
   phase: Phase = 'reveal';
   day = 0;
   private endsAt = 0;
@@ -191,6 +207,30 @@ export class Game {
     this.enter('reveal');
   }
 
+  // Yalnızca devir kabul edilince yeni kurucunun telefonuna gönderilir.
+  checkpoint(): string {
+    return JSON.stringify({ at:this.now(), game:this },(_,v)=>
+      v instanceof Map || v instanceof Set ? [...v] : v);
+  }
+
+  static resume(snapshot:string, now:()=>number=Date.now):Game {
+    const {at,game}=JSON.parse(snapshot);
+    if(!Number.isFinite(at) || !Array.isArray(game.players) || game.players.length>12) throw Error('snapshot');
+    const restored=new Game([],{},true,now);
+    const data=restored as unknown as Record<string,unknown>;
+    for(const key of Object.keys(restored)) {
+      if(typeof data[key]==='function' || !Object.prototype.hasOwnProperty.call(game,key))continue;
+      const v=game[key];
+      data[key]=data[key] instanceof Map ? new Map(v) : data[key] instanceof Set ? new Set(v) : v;
+    }
+    const delta=now()-at;
+    restored.endsAt+=delta;
+    for(const [k,v] of restored.lampsOff) restored.lampsOff.set(k,v+delta);
+    for(const [k,v] of restored.ghostReady) restored.ghostReady.set(k,v+delta);
+    restored.players.forEach(p=>{p.lastChat+=delta;});
+    return restored;
+  }
+
   // ---- Oyuncu eylemleri (hepsi denetlenir) ----
 
   act(id: string, target: string | null, phase: Phase, day: number): boolean {
@@ -245,6 +285,10 @@ export class Game {
     this.ghostDone.set(id, done);
     this.ghostReady.set(id, this.now() + GHOST_COOLDOWN_MS);
     return true;
+  }
+
+  reconnectingHost(online:Set<string>){
+    for(const p of this.players)p.online=online.has(p.id);
   }
 
   setOnline(id: string, online: boolean): void {
@@ -603,6 +647,7 @@ export class Game {
     } else {
       this.tell({ t: 'noHang' });
     }
+    this.ballots.push({ day: this.day, votes });
     this.lastVotes = votes;
     this.afterAnnouncement = 'night';
     // Biri asılıyorsa önce idam sahnesi (yaklaşık 5 sn) oynar, ardından karar ve not kartı 5 sn kalır.
@@ -753,6 +798,10 @@ export class Game {
         return text ? [{ player: p.id, text }] : [];
       }),
       myNote: me.note,
+      matchId: this.matchId,
+      voiceChannel: this.voiceChannel(id),
+      acclaim: over ? Object.fromEntries(this.acclaim) : undefined,
+      ballots: over ? this.ballots : undefined,
       story: over ? this.story : null,
       winner: this.winner,
       winnerIds,

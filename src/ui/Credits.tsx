@@ -9,6 +9,11 @@ import { play } from '../audio/sounds';
 const SPEED = 45;
 
 interface Props {
+  index:number;
+  seek:(index:number)=>void;
+  running:boolean;
+  run:(on:boolean)=>void;
+  onVote: (target:string)=>void;
   game: GameView;
   isHost: boolean;
   onLobby: () => void;
@@ -16,14 +21,16 @@ interface Props {
 }
 
 /** Film sonu jeneriği: ekran kararır, olanlar aşağıdan yukarı akar, sonunda düğmeler kalır. */
-export function Credits({ game, isHost, onLobby, onMenu }: Props) {
-  const { t } = useI18n();
+export function Credits({ index,seek,running,run,onVote, game, isHost, onLobby, onMenu }: Props) {
+  const { t, lang } = useI18n();
   const { height } = useWindowDimensions();
   const [length, setLength] = useState(0);
   const fade = useRef(new Animated.Value(0)).current;
   const scroller = useRef<ScrollView>(null);
   const offset = useRef(0);
   const auto = useRef(true);
+
+  const dissolve = useRef(new Animated.Value(1)).current;
   const end = Math.max(0, length - height);
 
   useEffect(() => {
@@ -31,7 +38,7 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
   }, []);
   // Kendiliğinden akar; sonuna varınca ya da parmak değince durur, sonra elle kaydırılabilir.
   useEffect(() => {
-    if (!length) return;
+    if (!length || index>=0 || !auto.current) return;
     let last = Date.now();
     const start = last + 1200;
     const id = setInterval(() => {
@@ -43,7 +50,7 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
       if (offset.current >= end) { auto.current = false; clearInterval(id); }
     }, 33);
     return () => clearInterval(id);
-  }, [length]);
+  }, [length,index]);
 
   const player = (id: string) => game.players.find((p) => p.id === id);
   const name = (id: string) => player(id)?.name ?? '?';
@@ -64,13 +71,64 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
   };
   const story = game.story ?? [];
   const days = [...new Set(story.map((e) => e.day))];
+  const labels = {
+    tr: ['Tekrar','Jenerik','Kritik hamleler','Oylar','Oynat','Duraklat','Rövanş'],
+    en: ['Replay','Credits','Key moves','Ballots','Play','Pause','Rematch'],
+    es: ['Repetición','Créditos','Jugadas clave','Votos','Reproducir','Pausa','Revancha'],
+  }[lang];
+  const entry = story[index];
+  useEffect(() => {
+    if (!entry) return;
+    dissolve.setValue(0);
+    const anim = Animated.timing(dissolve, {toValue:1,duration:390,useNativeDriver:true});
+    anim.start();
+    return () => anim.stop();
+  }, [index]);
+  useEffect(() => {
+    if (!running || index < 0) return;
+    const timer = setTimeout(() => {
+      if(index+1 < story.length) seek(index+1);
+      else run(false);
+    }, 5800);
+    return () => clearTimeout(timer);
+  }, [running,index,story.length]);
+  const ballots = (day:number) => game.ballots?.find(b=>b.day===day);
+  const votes = (day:number) => {
+    const b = ballots(day);
+    return b ? <Text style={styles.muted}>{labels[3]} · {Object.entries(b.votes).map(([a,v])=>name(a)+' → '+(v?name(v):'—')).join('   ')}</Text> : null;
+  };
+  const score=(id:string)=>Object.values(game.acclaim??{}).filter(v=>v===id).length;
+  const best=Math.max(0,...game.players.map(p=>score(p.id)));
+  const highlights = story.flatMap((e,i)=>e.t==='attack' && e.saver || e.t==='hunter' || e.t==='blast' || e.t==='hang' ? [i] : []);
   const press = (action: () => void) => () => { play('tap'); action(); };
   const button = (label: string, action: () => void) => (
-    <Pressable accessibilityRole="button" style={styles.button} onPress={press(action)}>
+    <Pressable accessibilityRole="button" style={[styles.button,index>=0 && {width:'auto',minWidth:46,paddingHorizontal:12,paddingVertical:8,margin:3}]} onPress={press(action)}>
       <Text style={styles.line}>{label}</Text>
     </Pressable>
   );
 
+  if (entry) return (
+    <View style={[styles.screen,{left:'55%',backgroundColor:'rgba(9,6,16,.93)'}]}>
+      <ScrollView ref={scroller} contentContainerStyle={{alignItems:'center',padding:22}}>
+        <Text style={styles.sub}>{t.game.day.replace('{n}', String(entry.day))}   ·   {index+1} / {story.length}</Text>
+        <Animated.View style={{opacity:dissolve,alignItems:'center',paddingVertical:14,transform:[{translateY:dissolve.interpolate({inputRange:[0,1],outputRange:[10,0]})}]}}>
+          <Text style={[styles.head,{marginTop:0,fontSize:17}]}>{describe(entry)}</Text>
+          {entry.t==='attack' && entry.saver && <Text style={styles.line}>✦ {name(entry.saver)}</Text>}
+          {(entry.t==='hang'||entry.t==='noHang') && votes(entry.day)}
+        </Animated.View>
+        <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center'}}>
+          {button('◀',()=>{run(false);seek(Math.max(0,index-1));})}
+          {button(running?labels[5]:labels[4],()=>{if(!running && index===story.length-1) seek(0);run(!running);})}
+          {button('▶',()=>{run(false);seek(Math.min(story.length-1,index+1));})}
+          {button(labels[1],()=>{run(false);seek(-1);offset.current=0;})}
+        </View>
+        {highlights.length>0 && <Text style={styles.sub}>{labels[2]}</Text>}
+        {highlights.map(i=><Pressable key={i} accessibilityRole="button" style={{padding:10}} onPress={()=>{run(false);seek(i);scroller.current?.scrollTo({y:0});}}>
+          <Text style={styles.line}>{story[i].day} · {describe(story[i])}</Text>
+        </Pressable>)}
+      </ScrollView>
+    </View>
+  );
   return (
     <Animated.View style={[styles.screen, { opacity: fade }]}>
       <ScrollView ref={scroller} showsVerticalScrollIndicator={false} scrollEventThrottle={16}
@@ -91,12 +149,22 @@ export function Credits({ game, isHost, onLobby, onMenu }: Props) {
         {days.map((day) => (
           <View key={day} style={styles.day}>
             <Text style={styles.sub}>— {t.game.day.replace('{n}', String(day))} —</Text>
+            {votes(day)}
             {story.filter((e) => e.day === day).map((e, i) => <Text key={i} style={styles.line}>{describe(e)}</Text>)}
           </View>
         ))}
 
         <Text style={styles.title}>{t.story.end}</Text>
-        {isHost ? button(t.story.lobby, onLobby) : <Text style={styles.muted}>{t.story.hostDecides}</Text>}
+        <Text style={styles.head}>★ MVP {best>0 ? ' · '+game.players.filter(p=>score(p.id)===best).map(p=>p.name).join(', ') : ''}</Text>
+        <View style={{flexDirection:'row',flexWrap:'wrap',justifyContent:'center',gap:6}}>
+          {game.players.filter(p=>p.id!==game.you.id).map(p=>
+            <Pressable key={p.id} accessibilityRole="button" style={{padding:12,borderRadius:10,backgroundColor:'#302238'}}
+              onPress={()=>{auto.current=false;onVote(p.id);}}>
+              <Text style={styles.line}>{game.acclaim?.[game.you.id]===p.id?'★ ':'☆ '}{p.name} · {score(p.id)}</Text>
+            </Pressable>)}
+        </View>
+        {story.length>0 && button('▶ '+labels[0],()=>{auto.current=false;seek(0);run(true);})}
+        {isHost ? button(labels[6]+' · '+t.story.lobby, onLobby) : <Text style={styles.muted}>{t.story.hostDecides}</Text>}
         {button(t.story.menu, onMenu)}
       </View>
       </ScrollView>

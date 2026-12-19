@@ -21,6 +21,7 @@
       "package": "com.gecemeclisi.oyun",
       "permissions": [
         "INTERNET",
+        "RECORD_AUDIO",
         "ACCESS_NETWORK_STATE",
         "ACCESS_WIFI_STATE",
         "CHANGE_WIFI_MULTICAST_STATE"
@@ -76,7 +77,7 @@
         "expo-audio",
         {
           "microphonePermission": false,
-          "recordAudioAndroid": false,
+          "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
       ],
@@ -85,7 +86,7 @@
         {
           "cameraPermission": "The camera is used to scan the room QR code.",
           "microphonePermission": false,
-          "recordAudioAndroid": false
+          "recordAudioAndroid": true
         }
       ],
       "./plugins/kucultme-kapali",

@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { AppState } from 'react-native';
+import { receiveVoice } from '../audio/radio';
+import { Alert, AppState } from 'react-native';
 import { File, Paths } from 'expo-file-system';
 import TcpSocket from 'react-native-tcp-socket';
 import type { GameView } from '../game/engine';
@@ -43,6 +44,8 @@ export function useRoom() {
   const [state, setState] = useState<State>(IDLE);
   const session = useRef<Session | null>(null);
   const host = useRef<HostSession | null>(null);
+  const standby = useRef<HostSession|null>(null);
+  const accepted = useRef(false);
   const unpublish = useRef<(() => void) | null>(null);
   // Kapatılmış bir oturumdan geç gelen olayları yok saymak için.
   const generation = useRef(0);
@@ -61,6 +64,9 @@ export function useRoom() {
 
   const stop = useCallback(() => {
     generation.current++;
+    accepted.current=false;
+    standby.current?.close();
+    standby.current=null;
     if (retryTimer.current) clearTimeout(retryTimer.current);
     retryTimer.current = null;
     connectNow.current = null;
@@ -103,8 +109,64 @@ export function useRoom() {
 
   const handler = () => {
     const mine = generation.current;
-    return (m: HostMessage) => {
+    let buffered:HostMessage[]=[];
+    let successorName='';
+    let committed=false;
+    const receive=(m: HostMessage):void => {
       if (mine !== generation.current) return;
+      if(m.t==='offerHost' && target.current && !host.current){
+        Alert.alert('Oda devri','Bu maçı telefonunda yönetmeyi kabul ediyor musun? Telefonun yerel ağda sunucu olacak.',[
+          {text:'Reddet',onPress:()=>{if(mine===generation.current)session.current?.send({t:'cancelHost'});}},
+          {text:'Kabul et',onPress:()=>{if(mine===generation.current){accepted.current=true;session.current?.send({t:'acceptHost'});}}}
+        ],{cancelable:false});
+        return;
+      }
+      if(m.t==='cancelled'){
+        accepted.current=false;standby.current?.close();standby.current=null;
+        if(host.current)Alert.alert('Devir gerçekleşmedi','Oda bu telefonda devam ediyor.');
+        return;
+      }
+      if(m.t==='transfer' && accepted.current && !standby.current && target.current){
+        accepted.current=false;
+        successorName=target.current.name;
+        buffered=[];
+        standby.current=hostRoom({net,port:PORT,name:successorName,transfer:m.data,
+          onMessage:msg=>{if(committed)receive(msg);else if(buffered.length<100)buffered.push(msg);},
+          onListening:()=>{if(mine===generation.current && standby.current)session.current?.send({t:'hostReady'});},
+          onError:()=>{
+            if(mine!==generation.current)return;
+            if(committed)return leave('server');
+            session.current?.send({t:'cancelHost'});
+            standby.current?.close();standby.current=null;
+          }
+        });
+        return;
+      }
+      if(m.t==='takeover' && standby.current){
+        committed=true;
+        const next=standby.current;
+        standby.current=null;
+        session.current?.close();
+        host.current=next;session.current=next;
+        target.current=null;connectNow.current=null;forget();
+        unpublish.current=publishRoom(successorName,PORT);
+        setState(s=>({...s,isHost:true,reconnecting:false}));
+        buffered.forEach(receive);buffered=[];
+        return;
+      }
+      if(m.t==='redirect' && target.current && !host.current){
+        const ip=m.address.split('.').map(Number);
+        if(ip.length!==4 || ip.some(x=>!Number.isInteger(x)||x<0||x>255) ||
+          !(ip[0]===10 || ip[0]===192 && ip[1]===168 || ip[0]===172 && ip[1]>=16 && ip[1]<=31))return;
+        forget();
+        join(ip.join('.'),PORT,target.current.name,m.token);
+        return;
+      }
+      if(m.t==='depart' && host.current){
+        setTimeout(()=>{if(mine===generation.current)leave();},400);
+        return;
+      }
+      if (m.t==='voice') {receiveVoice(m);return;}
       if (m.t === 'welcome') {
         token.current = m.token;
         lostAt.current = 0;
@@ -119,6 +181,17 @@ export function useRoom() {
       }
       if (m.t === 'lobby') setState((s) => ({ ...s, lobby: m.lobby, game: null, status: 'lobby', reconnecting: false }));
     };
+    return receive;
+  };
+
+  const leaveGame=()=>{
+    const candidate=host.current?.candidate();
+    if(!candidate)return leave();
+    Alert.alert('Odadan ayrıl',candidate.name+' sunuculuğu kabul ederse tüm roller ve özel oyun kayıtları cihazına aktarılır. Yalnızca güvendiğin oyuncuya devret.',[
+      {text:'Vazgeç',style:'cancel'},
+      {text:'Odayı kapat',style:'destructive',onPress:()=>leave()},
+      {text:'Devret',onPress:()=>host.current?.offer(candidate.id)}
+    ]);
   };
 
   const create = (name: string) => {
@@ -163,6 +236,8 @@ export function useRoom() {
         onMessage: handler(),
         onClose: (reason) => {
           if (mine !== generation.current) return;
+          accepted.current=false;
+          standby.current?.close();standby.current=null;
           // Oyundayken kopan bağlantı: aynı koltuğa dönmek için yeniden denenir.
           const inGame = !!token.current && (reason === 'lost' || reason === 'connect');
           const first = !lostAt.current;
@@ -197,7 +272,7 @@ export function useRoom() {
 
   useEffect(() => stop, [stop]);
 
-  return { ...state, create, join, resume, leave, session, host };
+  return { ...state, create, join, resume, leave, leaveGame, session, host };
 }
 
 export type RoomStore = ReturnType<typeof useRoom>;

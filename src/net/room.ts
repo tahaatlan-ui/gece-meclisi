@@ -5,14 +5,16 @@ import { Game } from '../game/engine';
 import { ROLES } from '../game/roles';
 import { addBot, addPlayer, createLobby, pickCharacter, removeBot, removePlayer, setBotLevel, setDaySeconds, setPace, setSlot, PACE_TIMES, type Lobby, type Pace } from '../game/lobby';
 import { BotBrain, BotTable, type BotLevel } from '../game/bot';
-import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type RejectCode } from './protocol';
+import { PROTOCOL_VERSION, TIMEOUT_MS, type ClientMessage, type HostMessage, type Transfer, type RejectCode } from './protocol';
 
 export interface Peer {
+  address?: string;
   send(message: HostMessage): void;
   close(): void;
 }
 
 interface Connection {
+  lastAudio?: number;
   playerId: string | null;
   seen: number;
   /** Kurucunun kendi ekranı: zaman aşımına uğramaz. */
@@ -20,6 +22,49 @@ interface Connection {
 }
 
 export class Room {
+  private handoff?: {peer:Peer;id:string;until:number;data?:Transfer};
+  private ended=false;
+  candidate() {
+    if(!this.game || this.handoff || this.ended)return;
+    for(const [peer,c] of this.peers) {
+      if(!c.local && c.playerId && peer.address && /^(10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.)/.test(peer.address))
+        return this.lobby.players.find(p=>p.id===c.playerId);
+    }
+  }
+  offer(id:string) {
+    if(this.candidate()?.id!==id)return;
+    for(const [peer,c] of this.peers)if(c.playerId===id){
+      this.handoff={peer,id,until:this.now()+20000};
+      peer.send({t:'offerHost'});
+      return;
+    }
+  }
+  private cancel(){
+    const h=this.handoff;
+    this.handoff=undefined;
+    if(h)for(const [p,c] of this.peers) if(c.local||p===h.peer)p.send({t:'cancelled'});
+  }
+  private transfer(){
+    const h=this.handoff;
+    if(!h || !this.game || h.data)return;
+    const tokens:[string,string][]=[];
+    for(const c of this.peers.values()) if(c.playerId&&!c.local)
+      tokens.push([c.playerId, Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)]);
+    h.data={tokens,snapshot:this.game.checkpoint(),nextId:this.nextId,successor:h.id,lobby:this.lobby};
+    h.until=this.now()+10000;
+    h.peer.send({t:'transfer',data:h.data});
+  }
+  restore(data:Transfer,self:Peer){
+    if(this.peers.size || !data.tokens.some(([id])=>id===data.successor))throw Error('transfer');
+    this.game=Game.resume(data.snapshot,this.now);
+    this.lobby={...data.lobby,players:data.lobby.players.map(p=>({...p,isHost:p.id===data.successor}))};
+    this.tokens=new Map(data.tokens);
+    this.nextId=data.nextId;
+    this.game.reconnectingHost(new Set(this.lobby.players.filter(p=>p.bot||p.isHost).map(p=>p.id)));
+    this.connect(self,true);
+    this.receive(self,{t:'join',v:PROTOCOL_VERSION,name:'',token:this.tokens.get(data.successor)});
+  }
+  private speaker = new Map<string,{id:string;until:number}>();
   private lobby: Lobby = createLobby();
   private game: Game | null = null;
   private peers = new Map<Peer, Connection>();
@@ -42,10 +87,46 @@ export class Room {
     conn.seen = this.now();
 
     if (message.t === 'ping') return peer.send({ t: 'pong' });
+    if(this.ended)return;
+    if(message.t==='cancelHost'||message.t==='acceptHost'||message.t==='hostReady'){
+      const h=this.handoff;
+      if(!h || h.peer!==peer)return;
+      if(message.t==='cancelHost')this.cancel();
+      else if(message.t==='acceptHost')this.transfer();
+      else if(h.data && peer.address){
+        this.ended=true;
+        this.handoff=undefined;
+        const tokens=new Map(h.data.tokens);
+        for(const [p,c] of this.peers) if(c.playerId && p!==peer && !c.local && tokens.has(c.playerId))
+          p.send({t:'redirect',address:peer.address,token:tokens.get(c.playerId)!});
+        peer.send({t:'takeover'});
+        for(const [p,c] of this.peers)if(c.local)p.send({t:'depart'});
+      }
+      return;
+    }
+    if(this.handoff?.data)return;
     if (message.t === 'join') return this.join(peer, conn, message);
 
     const id = conn.playerId;
     if (!id) return;
+    if(message.t==='mvp'){
+      if(this.game?.nominate(id,message.target))this.broadcast();
+      return;
+    }
+    if (message.t==='voice') {
+      const game=this.game, now=this.now();
+      if(!game || game.matchId!==message.matchId || game.day!==message.day ||
+        game.voiceChannel(id)!==message.channel || now-(conn.lastAudio??-100)<25) return;
+      const floor=this.speaker.get(message.channel);
+      if(floor && floor.id!==id && floor.until>now) return;
+      conn.lastAudio=now;
+      this.speaker.set(message.channel,{id,until:now+200});
+      for(const [other,c] of this.peers) {
+        if(c.playerId && other!==peer && game.voiceChannel(c.playerId)===message.channel)
+          other.send({...message,from:id});
+      }
+      return;
+    }
     if (message.t === 'character') {
       if (this.game) return;
       this.lobby = pickCharacter(this.lobby, id, message.id);
@@ -93,6 +174,7 @@ export class Room {
     const conn = this.peers.get(peer);
     if (!conn) return;
     this.peers.delete(peer);
+    if(this.handoff?.peer===peer)this.cancel();
     const id = conn.playerId;
     if (!id) return;
     if (this.game) {
@@ -112,6 +194,8 @@ export class Room {
         this.disconnect(peer);
       }
     }
+    if(this.handoff && this.now()>this.handoff.until)this.cancel();
+    if(this.ended || this.handoff?.data)return;
     const moved = this.game?.tick();
     const played = this.playBots();
     if (moved || played) this.broadcast();
@@ -204,7 +288,7 @@ export class Room {
 
   /** Oyun bitince: aynı ekiple lobiye dön, ayrılanları çıkar. */
   backToLobby(): void {
-    if (this.game?.phase !== 'over') return;
+    if (this.handoff || this.ended || this.game?.phase !== 'over') return;
     this.game = null;
     const present = new Set([...this.peers.values()].map((c) => c.playerId));
     this.lobby = { ...this.lobby, players: this.lobby.players.filter((p) => p.bot || present.has(p.id)) };

@@ -184,7 +184,7 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
     const dim = f.night ? k : f.scenery.look.dark ? 1 : 0;
     shadowMaterial.color.lerpColors(SHADOW.day, SHADOW.night, dim);
     shadowMaterial.opacity = 0.26 + 0.08 * dim;
-    haloMaterial.opacity = f.night ? k : 1;
+    haloMaterial.opacity = (f.night ? k : 1) * (0.94 + 0.04*Math.sin(now*.006) + 0.02*Math.sin(now*.017));
     background.lerpColors(SKY.day, SKY.night, dim).multiply(uniforms.uTint.value);
 
     const { zoom, look } = view(f.camera, size.width, size.height, inset);
@@ -207,7 +207,7 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
 }
 
 /** Çizim hızı: düşükte kareler arası beklenir (30 kare), yüksekte ekranın hızında (60). */
-const QUALITY = { low: { gap: 28 }, high: { gap: 0 } };
+const QUALITY = { low: { gap: 1000/30 }, high: { gap: 1000/60 } };
 
 /**
  * Çizimi kendisi sürer: kareler arasında bekler (telefon dinlenir), uygulama arka plana
@@ -221,8 +221,8 @@ function Pace({ gap }: { gap: number }) {
     let raf = 0, last = 0, active = AppState.currentState === 'active';
     const loop = (now: number) => {
       raf = requestAnimationFrame(loop);
-      if (!active || now - last < gap) return;
-      last = now;
+      if (!active || now - last < gap-0.8) return;
+      last = now-last > gap*2 ? now : last+gap;
       advance(now / 1000);
     };
     raf = requestAnimationFrame(loop);
