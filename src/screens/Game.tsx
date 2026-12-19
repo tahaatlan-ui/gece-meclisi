@@ -45,6 +45,7 @@ export function Game({ room }: { room: RoomStore }) {
   const [film,seek]=useState(-1);
   const [rolling,run]=useState(false);
   const filmClock=useRef({index:-1,prev:0,t:0});
+  useEffect(()=>{if(film<0)filmClock.current.index=-1;},[film]);
   const [credits, setCredits] = useState(false);
   const [sheet, setSheet] = useState<'role' | 'note' | 'findings' | null>(null);
   const [chatOpen, setChatOpen] = useState(false);
@@ -136,7 +137,7 @@ export function Game({ room }: { room: RoomStore }) {
 
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
   const village = (time: number) => villageFrame({
-    players, banner: settings.banner, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
+    players, left: 146, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
@@ -244,7 +245,7 @@ export function Game({ room }: { room: RoomStore }) {
   // Karanlık temalı telefonda oyun gece köyüyle açılır; herkesin kendi ekranı, oyunu etkilemez.
   const nightAmount = hanged ? 0 : cutscene || replaying || nightTime || (g.phase === 'reveal' && theme.isDark) ? 1 : 0;
   // Köy sağdaki bildirim sütununun solunda kalır: ev etiketleri ve oy sayıları örtülmez.
-  const villageInset = inVillage ? Math.round(column * 0.3) : 0;
+  const villageInset = inVillage ? column + 8 : 0;
   const event=g.phase==='over' && credits && !card ? g.story?.[film] : undefined;
   const filmFrame=(elapsed:number)=>{
     const clock=filmClock.current;
@@ -486,7 +487,7 @@ export function Game({ room }: { room: RoomStore }) {
 
 const styles = StyleSheet.create({
   fill: { flex: 1 },
-  hud: { position: 'absolute', top: 8, left: 30, width: 124, borderWidth: 1, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 8, alignItems: 'center' },
+  hud: { position: 'absolute', top: 8, left: 14, width: 124, borderWidth: 1, borderRadius: 16, paddingHorizontal: 8, paddingVertical: 8, alignItems: 'center' },
   phase: { fontSize: 21, fontWeight: '800', fontFamily: SERIF, textAlign: 'center' },
   badge: { alignItems: 'center', gap: 2, marginTop: 6 },
   emblem: { width: 58, height: 58 },

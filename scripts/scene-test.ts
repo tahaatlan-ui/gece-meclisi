@@ -1,9 +1,9 @@
-import { villageFrame, replayFrame, gallowsFrame, view } from '../src/three/stage';
+import { villageFrame, replayFrame, gallowsFrame, menuFrame, project, view } from '../src/three/stage';
 import { DEFAULT_LOOKS } from '../src/game/characters';
 let n=0;
 for(const count of [5,8,12]){
   const players=Array.from({length:count},(_,i)=>({id:String(i),character:DEFAULT_LOOKS[i],alive:true}));
-  const input={players,you:'0',night:true,selected:null,banner:4};
+  const input={players,you:'0',night:true,selected:null};
   for(const t of [0,.4,2.6,3.25,5.4]){
     const frames=[
       villageFrame(input,t),gallowsFrame(players[0].character,false,t),
@@ -22,3 +22,19 @@ for(const count of [5,8,12]){
   }
 }
 console.log(n,'scene projections OK');
+
+for(const night of [true,false]){
+  const players=Array.from({length:12},(_,i)=>({id:String(i),character:DEFAULT_LOOKS[i],alive:true}));
+  const f=villageFrame({players,you:'0',night,selected:null,left:146},4);
+  if(f.rigs.some(r=>r.key.startsWith('banner')) || f.labels.length!==12) throw Error('House decorations');
+  for(const [w,h] of [[568,320],[844,390],[1024,768],[1280,720]]){
+    const right=8+Math.min(220,Math.max(160,Math.round(w*.2)));
+    for(const label of f.labels){
+      const {x,y}=project(f.camera,w,h,right,label.pos);
+      if(x<138 || x>w-right || y<0 || y>h) throw Error('House '+[w,h,x,y]);
+    }
+  }
+}
+const menu=menuFrame(3);
+if(new Set(menu.rigs.map(r=>r.key)).size!==menu.rigs.length)throw Error('Duplicate menu rigs');
+console.log('96 house anchors OK');

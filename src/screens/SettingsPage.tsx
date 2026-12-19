@@ -7,9 +7,9 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   const { t, setLang, lang } = useI18n();
   const { settings, update } = useSettings();
   const words = {
-    tr:['Hava','Açık','Yağmur','Kar','Sonbahar','Ev flaması','Bas konuş','Türkçe anlatıcı','Android · Ses aynı Wi-Fi ağında şifresiz iletilir. Yalnızca güvendiğin ağlarda kullan.'],
-    en:['Weather','Clear','Rain','Snow','Autumn','House flag','Push to talk','Turkish narrator','Android · Voice is unencrypted on local Wi-Fi. Use only on trusted networks.'],
-    es:['Clima','Despejado','Lluvia','Nieve','Otoño','Bandera','Pulsar y hablar','Narrador turco','Android · Voz sin cifrar en Wi-Fi local. Usa solo redes de confianza.'],
+    tr:['Hava','Açık','Yağmur','Kar','Sonbahar','Bas konuş','Türkçe anlatıcı','Android · Ses aynı Wi-Fi ağında şifresiz iletilir. Yalnızca güvendiğin ağlarda kullan.'],
+    en:['Weather','Clear','Rain','Snow','Autumn','Push to talk','Turkish narrator','Android · Voice is unencrypted on local Wi-Fi. Use only on trusted networks.'],
+    es:['Clima','Despejado','Lluvia','Nieve','Otoño','Pulsar y hablar','Narrador turco','Android · Voz sin cifrar en Wi-Fi local. Usa solo redes de confianza.'],
   }[lang];
   const toggle = (on: boolean) => (on ? t.settings.on : t.settings.off);
   return (
@@ -40,13 +40,12 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
         </Row>
         <Row>
           <Button small label={words[0]+' · '+words[1+settings.weather]} onPress={()=>update({weather:(settings.weather+1)%4})}/>
-          <Button small label={words[5]+' · '+['—','🔴','🔵','🟢','🟡'][settings.banner]} onPress={()=>update({banner:(settings.banner+1)%5})}/>
         </Row>
         {radio && <>
-          <Label muted>{words[8]}</Label>
+          <Label muted>{words[7]}</Label>
           <Row>
-            <Button small selected={settings.voice} label={words[6]+' · '+toggle(settings.voice)} onPress={()=>update({voice:!settings.voice})}/>
-            <Button small selected={settings.narration} label={words[7]+' · '+toggle(settings.narration)} onPress={()=>update({narration:!settings.narration})}/>
+            <Button small selected={settings.voice} label={words[5]+' · '+toggle(settings.voice)} onPress={()=>update({voice:!settings.voice})}/>
+            <Button small selected={settings.narration} label={words[6]+' · '+toggle(settings.narration)} onPress={()=>update({narration:!settings.narration})}/>
           </Row>
         </>}
         <Label muted>{t.settings.animatedHint}</Label>

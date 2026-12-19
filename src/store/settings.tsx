@@ -8,7 +8,6 @@ export interface Settings {
   /** null = telefonun dilini izle */
   lang: Lang | null;
   weather: number;
-  banner: number;
   narration: boolean;
   voice: boolean;
   sound: boolean;
@@ -33,7 +32,7 @@ export interface Settings {
   vibrate: boolean;
 }
 
-const DEFAULTS: Settings = { lang: null, weather: 0, banner: 0, narration: false, voice: false, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '', bigText: false, colorBlind: false, vibrate: false };
+const DEFAULTS: Settings = { lang: null, weather: 0, narration: false, voice: false, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '', bigText: false, colorBlind: false, vibrate: false };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {

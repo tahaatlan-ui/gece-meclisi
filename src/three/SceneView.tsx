@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSettings } from '../store/settings';
 import { Canvas, useFrame, useThree } from '@react-three/fiber/native';
@@ -88,7 +88,7 @@ const movers = new WeakMap<Part[], BufferGeometry>();
 const FIRE = [{ pos: [1.5, 2, 2.5] as [number, number, number], radius: 7, color: [1.3, 0.8, 0.35] as [number, number, number] }];
 
 /** Sonradan yalnızca yeri değişir. */
-function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: boolean; register: (key: string, g: Group | null) => void }) {
+const Mover = memo(function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: boolean; register: (key: string, g: Group | null) => void }) {
   const geometry = useMemo(() => {
     let g = movers.get(rig.parts);
     if (!g) {
@@ -100,13 +100,14 @@ function Mover({ rig, dual, dark, register }: { rig: Rig; dual: boolean; dark: b
       movers.set(rig.parts, g);
     }
     return g;
-  }, [rig.parts]);
+  }, [rig.parts,dual,dark,rig.night]);
   return (
     <group ref={(g: Group | null) => register(rig.key, g)} visible={false}>
       <mesh geometry={geometry} material={rig.blob ? shadowMaterial : solidMaterial} renderOrder={rig.blob ? 1 : 0} frustumCulled={false} />
     </group>
   );
-}
+},(a,b)=>a.register===b.register && a.dark===b.dark && a.dual===b.dual &&
+  a.rig.parts===b.rig.parts && a.rig.night===b.rig.night && a.rig.blob===b.rig.blob);
 
 export interface SceneProps {
   /** t: sahne başladığından beri geçen saniye. */
@@ -143,7 +144,7 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
     return toGeometry({ pos: Float32Array.from(pos), col: flat, col2: flat });
   }, [glowing.key]);
   useEffect(() => () => shine.dispose(), [shine]);
-  const register = (key: string, g: Group | null) => { if (g) groups.current.set(key, g); else groups.current.delete(key); };
+  const register = useCallback((key: string, g: Group | null) => { if (g) groups.current.set(key, g); else groups.current.delete(key); },[]);
 
   useEffect(() => { scene.background = background; }, [scene]);
 
@@ -166,6 +167,7 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
     for (const r of f.rigs) {
       const g = groups.current.get(r.key);
       if (!g) continue;
+      if (!r.visible) {g.visible=false;continue;}
       g.position.set(...r.pos);
       g.rotation.set(r.tilt, r.rotY, 0, 'YXZ');
       g.scale.setScalar(r.scale);
@@ -218,17 +220,26 @@ function Pace({ gap }: { gap: number }) {
   const setFrameloop = useThree((s) => s.setFrameloop);
   useEffect(() => {
     setFrameloop('never');
-    let raf = 0, last = 0, active = AppState.currentState === 'active';
+    let raf = 0, next = 0, active = false;
     const loop = (now: number) => {
+      if (!active) return;
       raf = requestAnimationFrame(loop);
-      if (!active || now - last < gap-0.8) return;
-      last = now-last > gap*2 ? now : last+gap;
+      if (now+.8 < next) return;
+      // Geç kalınan kareleri peş peşe çizme.
+      next = next===0 || now-next>=gap ? now+gap : next+gap;
       advance(now / 1000);
     };
-    raf = requestAnimationFrame(loop);
-    const sub = AppState.addEventListener('change', (state) => { active = state === 'active'; });
-    return () => { cancelAnimationFrame(raf); sub.remove(); };
-  }, [gap]);
+    const change=(enabled:boolean)=>{
+      if(enabled===active)return;
+      active=enabled;
+      cancelAnimationFrame(raf);
+      next=0;
+      if(active)raf=requestAnimationFrame(loop);
+    };
+    const sub=AppState.addEventListener('change',state=>change(state==='active'));
+    change(AppState.currentState==='active');
+    return ()=>{change(false);sub.remove();};
+  }, [gap,advance,setFrameloop]);
   return null;
 }
 
@@ -238,7 +249,7 @@ export function SceneView(props: SceneProps) {
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
-        <Pace gap={quality.gap} />
+        <Pace gap={props.clip==='menu' ? Math.max(quality.gap,1000/30) : quality.gap} />
         <World {...props} />
       </Canvas>
     </View>

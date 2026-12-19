@@ -29,6 +29,7 @@ export interface Rig {
 }
 
 export interface Camera {
+  left?: number;
   target: Vec3;
   /** Ekran genişliğine sığacak birim sayısı. */
   width: number;
@@ -68,11 +69,11 @@ export interface Frame {
 }
 
 /** Kameranın ekrandaki yerleşimi; `inset` sağdaki panelin kapladığı genişliktir. */
-export function view({ target, width, height, center, yaw, pitch }: Camera, w: number, h: number, inset: number) {
+export function view({ target, width, height, center, yaw, pitch, left=0 }: Camera, w: number, h: number, inset: number) {
   // Panelin solunda kalan alana hem enine hem boyuna sığdır.
-  const zoom = Math.min((w - inset) / width, h / height);
+  const zoom = Math.min(Math.max(1,w - inset - left) / width, h / height);
   // Kamerayı ekranda sağa (panel payı) ve yukarı kaydır.
-  const side = inset / 2 / zoom, flat = Math.cos(pitch);
+  const side = (inset-left) / 2 / zoom, flat = Math.cos(pitch);
   const look: Vec3 = [
     target[0] + Math.cos(yaw) * side - Math.sin(yaw) * Math.sin(pitch) * center,
     target[1] + flat * center,
@@ -108,18 +109,19 @@ export type Pose = Record<m.LimbName, number>;
 const STILL: Pose = { legL: 0, legR: 0, armL: 0, armR: 0 };
 /** Adım: bacaklar makas gibi, kollar ters yönde sallanır. */
 const stride = (phase: number, amount = 1): Pose => {
-  const a = Math.sin(phase) * 0.7 * amount;
-  return { legL: a, legR: -a, armL: -a * 0.85, armR: a * 0.85 };
+  const a = (Math.sin(phase)*.66 + Math.sin(3*phase)*.04)*amount;
+  const arm = Math.sin(phase-.14)*.54*amount;
+  return { legL:a, legR:-a, armL:-arm-.045*amount, armR:arm-.045*amount };
 };
 /** Adımın ortasında beden hafifçe yükselir. */
-const bob = (phase: number, amount = 1) => Math.abs(Math.cos(phase)) * 0.06 * amount;
+const bob = (phase: number, amount = 1) => (1+Math.cos(phase*2)) * 0.026 * amount;
 
 function figure(key: string, f: m.Figure, pos: Vec3, rotY: number, pose: Pose = STILL, extra: Partial<Rig> = {}): Rig[] {
   const k = extra.scale ?? 1, c = Math.cos(rotY), sn = Math.sin(rotY);
   return [
     rig(key, f.body, pos, { ...extra, rotY }),
-    ...f.limbs.map(({ name, pivot: [x, y, z], parts }) => rig(`${key}:${name}`, parts,
-      [pos[0] + (x * c + z * sn) * k, pos[1] + y * k, pos[2] + (z * c - x * sn) * k], { ...extra, rotY, tilt: pose[name], pivot: f.limbs.find((l) => l.name === name)!.pivot })),
+    ...f.limbs.map(({ name, pivot, parts }) => { const [x,y,z]=pivot; return rig(`${key}:${name}`, parts,
+      [pos[0] + (x * c + z * sn) * k, pos[1] + y * k, pos[2] + (z * c - x * sn) * k], { ...extra, rotY, tilt: pose[name], pivot }); }),
   ];
 }
 /** Kol `angle` kadar kaldırılınca elin dünyadaki yeri. */
@@ -201,7 +203,8 @@ function life(night: boolean, t: number): Rig[] {
 // ---- Köy ----
 
 export interface VillageInput {
-  banner?: number;
+  left?: number;
+  backdrop?: boolean;
   players: { id: string; character: CharacterId; alive: boolean; ruined?: boolean }[];
   you: string;
   night: boolean;
@@ -677,11 +680,6 @@ function boom(key: string, at: Vec3, u: number): Rig[] {
   return out;
 }
 
-const FLAGS = ['#901b35','#3057ac','#238463','#f3b434'].map(color=>[
-  m.cyl(.032,1.9,[0,.95,0],'#5b402d',6),
-  m.box([.62,.43,.04],[.31,1.6,0],color),
-  m.box([.17,.17,.06],[.31,1.6,0],'#ffebac',[0,0,Math.PI/4],true),
-]);
 export function villageFrame(input: VillageInput, t: number): Frame {
   const rigs: Rig[] = [rig('flames', m.flames, PLAZA, { rotY: t * 1.7, scale: 1 + Math.sin(t * 9) * 0.08 })];
   const labels: Frame['labels'] = [];
@@ -702,14 +700,9 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     if (idx >= 0) rigs.push(...boom(`boom${n}`, lot(SEATS[idx]).home, t - BLAST_START - n * BLAST_GAP));
   });
 
-  input.players.forEach((pl, i) => {
+  if (!input.backdrop) input.players.forEach((pl, i) => {
     const s = lot(SEATS[i]);
     const mine = pl.id === input.you;
-    if (mine && input.banner && FLAGS[input.banner-1] && pl.alive && !pl.ruined) {
-      rigs.push(rig('banner'+input.banner,FLAGS[input.banner-1],
-        [s.door[0]+Math.cos(s.rotY)*.94,s.door[1],s.door[2]-Math.sin(s.rotY)*.94],
-        {rotY:s.rotY+Math.sin(t*2)*.11}));
-    }
     // Gündüz herkes meydanda, çemberin kendi evine bakan yerinde; gece yalnızca sen dışarıdasın.
     const gather = gatherSpot(SEATS[i]);
     let pos = input.night ? s.door : gather;
@@ -744,7 +737,6 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       });
       const standing = !input.night && fall <= 0;
       rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), standing ? pos : gather, standing ? rotY : 0, standing ? pose : STILL, { visible: standing }), blob(`player-${pl.id}`, pos, standing), lying);
-      rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
       rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5, s.home[2]], { visible: false }));
       rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35, pos[2]], { visible: false }));
       labels.push({ id: pl.id, pos: [s.home[0], 3.55, s.home[2]], body: [s.home[0], 1.3, s.home[2]] });
@@ -753,7 +745,6 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     // Gece herkes evinde; sen yalnızca bir eve gidip gelirken görünürsün.
     const visible = pl.alive && (!input.night || commuting);
     rigs.push(...figure(`player-${pl.id}`, m.figure(pl.character), pos, rotY, pose, { visible }), blob(`player-${pl.id}`, pos, visible));
-    rigs.push(rig(`banner-${pl.id}`, m.banner(m.characterColor(pl.character)), s.home, { rotY: s.rotY, scale: 0.94 }));
     rigs.push(rig(`mark-${pl.id}`, MARK, [s.home[0], 5 + Math.sin(t * 4) * 0.15, s.home[2]], { visible: input.selected === pl.id, rotY: t * 2 }));
     rigs.push(rig(`me-${pl.id}`, ME, [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], { visible: mine && visible }));
     if (mine && pl.alive) {
@@ -775,16 +766,16 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const pos = at(u * SPREAD, v * SPREAD);
     rigs.push(rig(`lampoff${i}`, LAMP_CAP, [pos[0], 1.66, pos[2]]));
   }
-  return { scenery: scenery({ players: input.players, isDark: false, lampsOff: input.lampsOff }), night: scenery({ players: input.players, isDark: true, lampsOff: input.lampsOff }), rigs, labels, camera: { target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
+  return { scenery: scenery({ players: input.players, isDark: false, lampsOff: input.lampsOff }), night: scenery({ players: input.players, isDark: true, lampsOff: input.lampsOff }), rigs, labels, camera: { left:input.left, target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
 }
 
 // ---- Özelleştirme: kendi karakterine yakından bak ----
 
 export function wardrobeFrame(input: VillageInput, look: CharacterId, t: number): Frame {
-  const frame = villageFrame(input, t);
+  const frame = villageFrame({...input,backdrop:true}, t);
   // Ateşin önünde, kameraya dönük durur; köydeki küçük figürler ve işaretler gizlenir.
   const spot: Vec3 = [PLAZA[0] + 2.5, 0, PLAZA[2] + 1.15];
-  const rigs = frame.rigs.map((r) => (/^(player|me|mark|blob)-|^myhome$/.test(r.key) ? { ...r, visible: false } : r));
+  const rigs = frame.rigs;
   // Gece de renkler olduğu gibi görünsün.
   rigs.push(rig('wardrobe', m.character(look), spot, { rotY: Math.PI / 4 + Math.sin(t * 0.7) * 0.7, night: m.lit(look) }));
   rigs.push(blob('wardrobe', spot, true));
@@ -811,15 +802,17 @@ const MENU_PLAYERS = DEFAULT_LOOKS.slice(0, 10).map((character) => ({ id: charac
 
 /** Menünün arkasındaki köy: köylüler ateşin çevresinde dolaşır, kamera usulca yaklaşıp uzaklaşır. */
 export function menuFrame(t: number): Frame {
-  const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, selected: null }, t);
-  const rigs = frame.rigs.filter((r) => !/^(blob-)?player-/.test(r.key));
+  const frame = villageFrame({ players: MENU_PLAYERS, you: '', night: false, selected: null, backdrop:true }, t);
+  const rigs = frame.rigs;
   MENU_PLAYERS.forEach((p, i) => {
     const a = (i / MENU_PLAYERS.length) * Math.PI * 2 + t * 0.14;
     const pos: Vec3 = [PLAZA[0] + Math.sin(a) * 2.35, bob(t * 4 + i, 0.7), PLAZA[2] + Math.cos(a) * 2.35];
     // Yürüdüğü yöne bakar.
     rigs.push(...figure(`player-${p.id}`, m.figure(p.character), pos, a + Math.PI / 2, stride(t * 4 + i, 0.6)), blob(`player-${p.id}`, pos, true));
   });
-  const camera = { ...frame.camera, width: 25.6, height: 16.4, target: [0, 0, 0] as Vec3 };
+  const drift = Math.sin(t*.16);
+  const camera = { ...frame.camera, width: 25.6 + .45*drift, height: 16.4 + .29*drift,
+    target: [.16*Math.sin(t*.12),0,.12*Math.cos(t*.12)] as Vec3 };
   return { ...frame, rigs, labels: [], camera };
 }
 
