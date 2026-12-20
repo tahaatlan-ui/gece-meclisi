@@ -76,7 +76,7 @@
       [
         "expo-audio",
         {
-          "microphonePermission": false,
+          "microphonePermission": "Hold to talk with other players during a game.",
           "recordAudioAndroid": true,
           "enableBackgroundPlayback": false
         }
@@ -85,7 +85,7 @@
         "expo-camera",
         {
           "cameraPermission": "The camera is used to scan the room QR code.",
-          "microphonePermission": false,
+          "microphonePermission": "Hold to talk with other players during a game.",
           "recordAudioAndroid": true
         }
       ],

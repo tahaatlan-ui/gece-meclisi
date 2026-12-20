@@ -24,9 +24,10 @@ export function Wardrobe({ code, onPick }: { code: CharacterId; onPick: (code: C
 
   return (
     <View style={styles.box}>
-      <View style={{flexDirection:'row',gap:6,justifyContent:'center'}}>
+      <View style={{flexDirection:'row',flexWrap:'wrap',gap:6,justifyContent:'center'}}>
       <Button small label={xp<100?'🔒 100 XP':'🌙'} onPress={()=>{if(xp>=100)onPick('14.15.13.9.11');}}/>
       <Button small label={xp<400?'🔒 400 XP':'🔥'} onPress={()=>{if(xp>=400)onPick('5.3.7.5.6');}}/>
+      <Button small disabled={xp<800} label={xp<800?'800 XP':'❄️'} onPress={()=>onPick('8.12.16.3.14')}/>
       <Button small primary label={`🎲 ${t.wardrobe.random}`} onPress={() => onPick(randomLook())} /></View>
       <View style={styles.tabs}>
         {LOOK_PARTS.map((p) => (

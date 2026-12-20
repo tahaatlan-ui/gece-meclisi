@@ -8,6 +8,7 @@ import type { Lobby } from '../game/lobby';
 import { joinRoom, type CloseReason, type Session } from '../net/client';
 import { publishRoom } from '../net/discovery';
 import { PORT, type HostMessage } from '../net/protocol';
+import {internet,validInvite} from '../net/internet';
 import { hostRoom, type HostSession } from '../net/server';
 import type { Net } from '../net/types';
 
@@ -16,6 +17,7 @@ const net = TcpSocket as unknown as Net;
 export type RoomError = CloseReason | 'server';
 
 interface State {
+  invite?:string;
   status: 'idle' | 'connecting' | 'lobby';
   lobby: Lobby | null;
   game: GameView | null;
@@ -230,7 +232,7 @@ export function useRoom() {
       if (retryTimer.current) clearTimeout(retryTimer.current);
       retryTimer.current = null;
       session.current?.close();
-      session.current = joinRoom({
+      const options:Parameters<typeof joinRoom>[0]={
         net, host: address, port, name,
         token: token.current,
         onMessage: handler(),
@@ -250,7 +252,19 @@ export function useRoom() {
           lostAt.current = 0;
           leave(reason);
         },
-      });
+      };
+      if(validInvite(address)){
+        try{
+          const client=internet(options,(invite,leader)=>{
+            if(mine!==generation.current)return;
+            address=invite;
+            target.current={address,port,name};
+            host.current=leader?client:null;
+            setState(s=>({...s,invite,isHost:leader}));
+          });
+          session.current=client;
+        }catch{leave('connect')}
+      }else session.current=joinRoom(options);
     };
     connectNow.current = () => { lostAt.current = lostAt.current || Date.now(); connect(); };
     lostAt.current = 0;

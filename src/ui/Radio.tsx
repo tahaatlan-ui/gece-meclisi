@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { AppState, PermissionsAndroid, Pressable, Text } from 'react-native';
+import { AppState, Platform, PermissionsAndroid, Pressable, Text } from 'react-native';
 import { monitor, radio } from '../audio/radio';
 import type { RoomStore } from '../store/useRoom';
 import { useSettings } from '../store/settings';
@@ -41,12 +41,21 @@ export function Radio({room,seconds}:{room:RoomStore;seconds:number}) {
     const off=monitor(m=>{
       if(AppState.currentState==='active' && !held.current && m.channel===channel && m.day===day && m.matchId===matchId) radio.play(m.pcm);
     });
-    const sub=radio.addListener('frame',e=>{
-      if(held.current===e.epoch && AppState.currentState==='active')
+    const queue:{epoch:number;pcm:string}[]=[];
+    const pump=()=>{
+      const e=queue.shift();
+      if(e&&held.current===e.epoch && AppState.currentState==='active')
         room.session.current?.send({t:'voice',channel,day,matchId,pcm:e.pcm});
+    };
+    const timer=Platform.OS==='ios'?setInterval(pump,20):undefined;
+    const sub=radio.addListener('frame',e=>{
+      if(held.current!==e.epoch)return;
+      if(queue.length>=12)queue.shift();
+      queue.push(e);
+      if(!timer)pump();
     });
     const app=AppState.addEventListener('change',s=>{if(s!=='active'){stop();radio.quiet();radio.speak('');}});
-    return ()=>{off();sub.remove();app.remove();stop();radio.quiet();};
+    return ()=>{clearInterval(timer);off();sub.remove();app.remove();stop();radio.quiet();};
   },[channel,g.matchId,g.day]);
   useEffect(()=>{if(active){const timer=setTimeout(stop,20000);return ()=>clearTimeout(timer);}},[active]);
   if(!channel || !radio || !g.matchId)return null;
@@ -54,11 +63,15 @@ export function Radio({room,seconds}:{room:RoomStore;seconds:number}) {
     const id=++epoch;
     held.current=id;
     try{
+      if(Platform.OS==='ios'){
+        if(!await radio.permission?.()){stop();deny(true);return}
+      }else{
       const perm=PermissionsAndroid.PERMISSIONS.RECORD_AUDIO;
       if(!await PermissionsAndroid.check(perm)){
         stop();
         deny(await PermissionsAndroid.request(perm)!==PermissionsAndroid.RESULTS.GRANTED);
         return;
+      }
       }
       if(held.current!==id || AppState.currentState!=='active')return;
       radio.quiet();

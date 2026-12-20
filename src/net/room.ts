@@ -75,7 +75,11 @@ export class Room {
   private brains = new Map<string, BotBrain>();
   private table = new BotTable();
 
-  constructor(private now: () => number = Date.now, private random: () => number = Math.random) {}
+  constructor(private now: () => number = Date.now, private random: () => number = Math.random, private issueToken=()=>Math.random().toString(36).slice(2)+Math.random().toString(36).slice(2)) {}
+  leader(id:string){
+    this.lobby={...this.lobby,players:this.lobby.players.map(p=>({...p,isHost:p.id===id}))};
+    this.broadcast();
+  }
 
   connect(peer: Peer, local = false): void {
     this.peers.set(peer, { playerId: null, seen: this.now(), local });
@@ -116,7 +120,7 @@ export class Room {
     if (message.t==='voice') {
       const game=this.game, now=this.now();
       if(!game || game.matchId!==message.matchId || game.day!==message.day ||
-        game.voiceChannel(id)!==message.channel || now-(conn.lastAudio??-100)<25) return;
+        game.voiceChannel(id)!==message.channel || now-(conn.lastAudio??-100)<12) return;
       const floor=this.speaker.get(message.channel);
       if(floor && floor.id!==id && floor.until>now) return;
       conn.lastAudio=now;
@@ -162,7 +166,7 @@ export class Room {
     const id = `p${this.nextId++}`;
     const result = addPlayer(this.lobby, id, message.name, conn.local);
     if (typeof result === 'string') return this.reject(peer, result);
-    const token = Math.random().toString(36).slice(2) + Math.random().toString(36).slice(2);
+    const token = this.issueToken();
     this.tokens.set(id, token);
     conn.playerId = id;
     this.lobby = result;

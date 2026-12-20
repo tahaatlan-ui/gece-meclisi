@@ -23,6 +23,11 @@ class VillageRadioModule : Module() {
   override fun definition() = ModuleDefinition {
     Name("VillageRadio")
     Events("frame")
+    Function("thermal") {
+      if (android.os.Build.VERSION.SDK_INT >= 29)
+        appContext.reactContext?.getSystemService(android.os.PowerManager::class.java)?.currentThermalStatus ?: 0
+      else 0
+    }
     Function("begin") { epoch: Int -> startMic(epoch) }
     Function("end") { stopMic() }
     Function("play") { data: String -> output(data) }
@@ -60,7 +65,7 @@ class VillageRadioModule : Module() {
     recorder = mic
     Thread {
       try {
-        val frame = ByteArray(640)
+        val frame = ByteArray(320)
         var offset = 0
         val until = android.os.SystemClock.elapsedRealtime() + 20000
         while (recorder === mic && android.os.SystemClock.elapsedRealtime() < until) {
@@ -83,12 +88,12 @@ class VillageRadioModule : Module() {
   }
 
   @Synchronized private fun output(data: String) {
-    if (data.length != 856 || recorder != null) return
+    if (data.length != 428 || recorder != null) return
     runCatching {
       val bytes = Base64.decode(data,Base64.NO_WRAP)
-      if (bytes.size != 640) return
+      if (bytes.size != 320) return
       val out = speaker ?: AudioTrack(AudioManager.STREAM_MUSIC,rate,mono,pcm,
-        max(2560, AudioTrack.getMinBufferSize(rate,mono,pcm)),AudioTrack.MODE_STREAM)
+        max(1280, AudioTrack.getMinBufferSize(rate,mono,pcm)),AudioTrack.MODE_STREAM)
         .also { speaker=it; it.play() }
       out.write(bytes,0,bytes.size,AudioTrack.WRITE_NON_BLOCKING)
     }.onFailure { quiet() }

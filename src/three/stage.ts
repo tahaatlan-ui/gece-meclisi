@@ -204,6 +204,9 @@ function life(night: boolean, t: number): Rig[] {
 
 export interface VillageInput {
   left?: number;
+  lift?:number;
+  day?:number;
+  abandoned?:Record<string,number>;
   backdrop?: boolean;
   players: { id: string; character: CharacterId; alive: boolean; ruined?: boolean }[];
   you: string;
@@ -286,7 +289,9 @@ const lanes=Array.from({length:LOTS},(_,k)=>{
   return k===0 || k===11 ? lane(door,end,k===0?1:-1) : [door,end];
 });
 export function commutePath(k:number,night:boolean,u:number){
-  const walk=along(lanes[k],night?1-u:u);
+  const t=night?1-u:u;
+  // Yan şeritteki oyuncular, üst sıraya geçiş önceliği verir.
+  const walk=along(lanes[k],k===1 || k===10 ? t-.56*t*(1-t) : t);
   if(night)walk.rotY+=Math.PI;
   return walk;
 }
@@ -610,7 +615,7 @@ function scenery(input: { players: VillageInput['players']; isDark: boolean; lam
       for (const [x, y, z, r, strength] of HOUSE_GLOWS) {
         const pos: Vec3 = [s.home[0] + (x * c + z * si) * 0.94, y * 0.96, s.home[2] + (-x * si + z * c) * 0.94];
         lights.push({ pos, radius: r, color: WARM });
-        if (p.dark) glows.push({ pos, radius: 0.8, color: '#ff9a2e', strength: strength * 0.6 });
+        if (p.dark) glows.push({ pos, radius: 0.8, color: '#ffb34f', strength: strength * 0.72 });
       }
       // Kapının önüne vuran sıcak ışık.
       if (p.dark) glows.push({ pos: [s.door[0], 0.3, s.door[2]], radius: 1.9, color: '#ff8a26', strength: 0.2 });
@@ -656,6 +661,7 @@ const ME: Part[] = [m.cone(0.16, 0.3, [0, 0, 0], '#ffffff', 4, [Math.PI, 0, 0], 
 const puff = (tone: string): Part[] => [
   m.ball(0.34, [0, 0, 0], tone, 8), m.ball(0.24, [0.28, -0.06, 0.05], tone, 8), m.ball(0.2, [-0.26, -0.1, -0.04], tone, 8),
 ].map((part) => ({ ...part, glow: true }));
+const bramble: Part[] = Array.from({length:7},(_,i)=>m.cone(.085,.34+.08*(i%3),[i*.19-.57,.13,Math.sin(i)*.1],i%2?'#7c7536':'#5c672c',4,[0,0,Math.sin(i)*.47]));
 const PUFF = { dark: puff('#8b7478'), light: puff('#d9cbc4') };
 
 /** Sabah patlamaları: ilki BLAST_START sn'de, sonrakiler BLAST_GAP sn arayla. */
@@ -699,7 +705,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const bz = HALL[2] - x * Math.sin(HALL_TURN) - 0.75 * Math.cos(HALL_TURN);
     for (let i = 0; i < 4; i++) {
       const k = (t * 0.16 + i / 4 + c * 0.13) % 1;
-      rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx + Math.sin(k * 5 + i + c) * 0.06 * k, 4.4 + k * 2.4, bz + Math.cos(k * 4 + i) * 0.06 * k], { scale: Math.sin(k * Math.PI) * 0.85, night: PUFF.dark }));
+      rigs.push(rig(`smoke${c}${i}`, PUFF.light, [bx + k*k*(.75+.3*Math.sin(t*.57)) + Math.sin(k*5+i+c)*.18*k, 4.4 + k*(2.1+.4*k), bz + Math.cos(k*4+i)*.18*k], { scale: Math.sin(k * Math.PI) * 0.85, night: PUFF.dark }));
     }
   });
 
@@ -711,6 +717,10 @@ export function villageFrame(input: VillageInput, t: number): Frame {
   if (!input.backdrop) input.players.forEach((pl, i) => {
     const s = lot(SEATS[i]);
     const mine = pl.id === input.you;
+    if(!pl.alive && !pl.ruined){
+      const days=Math.max(0,(input.day??0)-(input.abandoned?.[pl.id]??input.day??0));
+      rigs.push(rig('weeds-'+i,bramble,s.door,{rotY:s.rotY,scale:.36+Math.min(3,days)*.31}));
+    }
     // Gündüz herkes meydanda, çemberin kendi evine bakan yerinde; gece yalnızca sen dışarıdasın.
     const gather = gatherSpot(SEATS[i]);
     let pos = input.night ? s.door : gather;
@@ -724,9 +734,13 @@ export function villageFrame(input: VillageInput, t: number): Frame {
       pos = [...walk.pos] as Vec3;
       // Yola çıkarken ve varırken adımlar kısalır.
       const gait = Math.min(1, Math.sin(Math.PI * (t / COMMUTE)) * 2.5);
-      pose = stride(t * 10 + i, gait);
-      pos[1] = bob(t * 10 + i, gait);
-      rotY = walk.rotY;
+      const seat=SEATS[i];
+      const phase=k*Math.PI*(seat===0||seat===11?12:8)+i;
+      pose=stride(phase,gait);
+      pos[1]=bob(phase,gait);
+      const ahead=commutePath(seat,input.night,clamp(k+.035));
+      const behind=commutePath(seat,input.night,clamp(k-.035));
+      rotY=Math.atan2(ahead.pos[0]-behind.pos[0],ahead.pos[2]-behind.pos[2]);
     }
     if (!commuting) {
       rotY += .12*Math.sin(t*.87+i*3)*Math.sin(t*.31+i);
@@ -773,7 +787,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     const pos = at(u * SPREAD, v * SPREAD);
     rigs.push(rig(`lampoff${i}`, LAMP_CAP, [pos[0], 1.66, pos[2]]));
   }
-  return { scenery: scenery({ players: input.players, isDark: false, lampsOff: input.lampsOff }), night: scenery({ players: input.players, isDark: true, lampsOff: input.lampsOff }), rigs, labels, camera: { left:input.left, target: [0, 0, 0], width: 26, height: 16.8, center: 1, yaw: Math.PI / 4, pitch: 0.66 } };
+  return { scenery: scenery({ players: input.players, isDark: false, lampsOff: input.lampsOff }), night: scenery({ players: input.players, isDark: true, lampsOff: input.lampsOff }), rigs, labels, camera: { left:input.left, target: [0, 0, 0], width: 26+1.3*(input.lift??0), height: 16.8+.8*(input.lift??0), center: 1, yaw: Math.PI / 4, pitch: 0.66+.11*(input.lift??0) } };
 }
 
 // ---- Özelleştirme: kendi karakterine yakından bak ----
@@ -1000,7 +1014,7 @@ function apply(s: State, b: Beat, p: number, running: boolean): void {
       s.shade = mix(OUTSIDE, NEAR, smooth(p));
       s.walking = running;
       break;
-    case 'atesEt': s.reach = -1.5; if (running) s.bolt = p; break;
+    case 'atesEt': s.reach = -1.5; if (running) s.bolt = .5+4*Math.pow(p-.5,3); break;
     case 'iyilestir': if (running) s.reach = -1.4 + Math.sin(p * 22) * 0.35; break;
     case 'sinsi':
       s.shadeOn = true; s.killer = true;
@@ -1173,7 +1187,7 @@ export function cutsceneFrame(events: SceneId[], character: CharacterId, isDark:
     rigs.push(rig(`blastSmoke${i}`, smoke, [0.2 + Math.sin(i * 2.1) * puffUp * 1.3, 1.7 + Math.cos(i * 1.3) * 0.4 + puffUp * 0.9, -0.2 + (i % 3) * 0.2],
       { visible: s.blast >= 0.2, scale: 0.4 + Math.sin(puffUp * Math.PI) * 1.1 }));
   }
-  const zoom = s.stab >= 0 ? smooth(s.stab * 3) * (1 - smooth((s.stab - 0.75) * 4)) : s.raise >= 0 ? s.raise * 0.35 : s.bite >= 0 ? smooth(s.bite * 2.5) * (1 - smooth((s.bite - 0.75) * 4)) : s.soul >= 0 ? 0 : s.vampire ? s.cape * 0.25 : 0;
+  const zoom = s.plus>=0 ? .48*Math.sin(Math.PI*s.plus) : s.bolt>=0 ? .34*Math.sin(Math.PI*s.bolt) : s.stab >= 0 ? smooth(s.stab * 3) * (1 - smooth((s.stab - 0.75) * 4)) : s.raise >= 0 ? s.raise * 0.35 : s.bite >= 0 ? smooth(s.bite * 2.5) * (1 - smooth((s.bite - 0.75) * 4)) : s.soul >= 0 ? 0 : s.vampire ? s.cape * 0.25 : 0;
   const color = m.characterColor(character);
   const key = `window:${isDark}:${color}`;
   if (!facades.has(key)) facades.set(key, facade(isDark, color));
@@ -1250,6 +1264,11 @@ export function gallowsFrame(character: CharacterId, isDark: boolean, t: number)
       glows: isDark ? [-3.7, 3.3].map((x) => ({ pos: [x, 2.16, 0.9] as Vec3, radius: 1.1, color: '#ff9a2e', strength: 0.5 })) : [],
     },
     rigs: [
+      ...[-1,1].flatMap((side)=>[0,1,2].map(i=>{
+        const shock=smooth((t-TRAPDOOR_AT-.065*i)/.28)*(1-smooth((t-TRAPDOOR_AT-.5)/1.1));
+        return rig('crowd'+side+'-'+i,m.character(DEFAULT_LOOKS[(side>0?3:0)+i]),
+          [side*(1.95+.57*i+.16*shock),0,.88-.24*i],{rotY:-side*1.98,scale:.8,tilt:-.23*shock});
+      })),
       rig('me', m.character(character), [Math.sin(t * 41) * 0.018 * dread + swing, y, 0.05], { scale: 1.1 }),
       rig('hatch', hatch, [0, DECK - 0.06, -0.45], { tilt: open * 1.45 }),
       // Boş kalan ilmik yerinde sallanır.
@@ -1384,8 +1403,16 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
         case 'bite': pose = arms(-2.2 + Math.sin(t * 10) * 0.2, -2.2 - Math.sin(t * 10) * 0.2); break;
       }
     }
+    const flight=go.deed==='bite' && moving && !stuck ? Math.sin(Math.PI*clamp(back>0?back:t/walk)) : 0;
     const pos: Vec3 = [p.pos[0] + shake, moving ? bob(t * 10) : -low, p.pos[2]];
-    redraw(`player-${input.you}`, figure(`player-${input.you}`, m.figure(input.players.find((x) => x.id === input.you)!.character), pos, rotY, pose, { visible }));
+    if(go.deed==='bite'){
+      for(let j=0;j<3;j++){
+        const a=t*6+j*2.094, up=Math.sin(29*t+j)>0;
+        const point:Vec3=[pos[0]+Math.cos(a)*flight*.53,1+flight*(1.28+.24*Math.sin(a)),pos[2]+Math.sin(a)*flight*.53];
+        for(const flap of [true,false])rigs.push(rig('flight'+j+flap,flap?batUp:batDown,point,{visible:visible&&flight>.15&&up===flap,scale:flight*1.25,rotY}));
+      }
+    }
+    redraw(`player-${input.you}`, figure(`player-${input.you}`, m.figure(input.players.find((x) => x.id === input.you)!.character), pos, rotY, pose, { visible:visible&&flight<.52,scale:1-smooth(flight/.55)*.98 }));
     patch(`blob-player-${input.you}`, { pos: [pos[0], 0.075, pos[2]], visible });
     patch(`me-${input.you}`, { pos: [pos[0], 2.35 + Math.sin(t * 3) * 0.08, pos[2]], visible: visible && !doing });
     focus = pos;
@@ -1413,6 +1440,7 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
       }
       fx('vision', eye, overDoor, { scale: smooth((u - 0.4) * 3) * 0.8 }, u > 0.4);
     } else if (go.deed === 'inspect') {
+      for(let i=0;i<4;i++)fx('trail'+i,print,[to[0]+.24*i,.055,to[2]+.24*i+(i%2)*.14],{scale:smooth((u-i*.11)*6),rotY:-2.35});
       const sweep: Vec3 = [rightHand[0] + Math.sin(t * 4) * 0.12, rightHand[1] + 0.5, rightHand[2] - Math.sin(t * 4) * 0.12];
       fx('lens', lens, sweep, { scale: 0.6 + pop * 0.5 });
       fx('clue', clueMark, overDoor, { scale: Math.sin(clamp((u - 0.55) * 2.6) * Math.PI / 2) * 1.2 }, u > 0.55);
@@ -1498,13 +1526,15 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     if (s.t !== 'visitor') return;
     const j = n++;
     const door = house(s.house).door;
-    const side = [0, 0.6, -0.6][j % 3];
+    const side = [-1.14,-.38,.38,1.14][j % 4];
     const stand: Vec3 = [door[0] + side, 0, door[2] - side];
-    const away = mix(door, PLAZA, 0.92);
+
     const lt = t - starts[i];
     const back = clamp((lt - walk - act) / walk);
     const moving = lt < walk || (back > 0 && back < 1);
-    const p = mix(away, stand, clamp(lt / walk) - back);
+    const progress=clamp(lt/walk)-back;
+    const pathPoint=along(aroundHall(PLAZA,door),progress);
+    const p:Vec3=[pathPoint.pos[0]+side,0,pathPoint.pos[2]-side];
     const acting = lt >= walk && lt < walk + act;
     const shake = acting && s.does === 'trapped' ? Math.sin(t * 40) * 0.09 : 0;
     const dir = back > 0 ? -1 : 1;
@@ -1514,7 +1544,7 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
       : s.does === 'walk' ? { legL: 0, legR: 0, armL: 0, armR: -1.45 + Math.sin(t * 14) * 0.35 }
       : { legL: 0, legR: 0, armL: -2.2, armR: -2.2 + Math.sin(t * 12) * 0.3 };
     rigs.push(...figure(`ghost${i}`, m.shadowFigure(), [p[0] + shake, moving ? bob(t * 10 + j) : 0, p[2]],
-      Math.atan2((stand[0] - away[0]) * dir, (stand[2] - away[2]) * dir), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }),
+      pathPoint.rotY+(dir<0?Math.PI:0), pose, { visible: lt >= 0 && lt < walk * 2 + act, scale: 1.05 }),
     blob(`ghost${i}`, p, lt >= 0 && lt < walk * 2 + act));
     if (s.does === 'attack') {
       for (let b = 0; b < 5; b++) {
@@ -1547,3 +1577,4 @@ export function replayFrame(input: VillageInput, steps: Step[], t: number): Fram
     camera: { ...base.camera, target, width: 26 - (15.5+impact*1.6) * z, height: 16.8 - (10+impact) * z },
   };
 }
+

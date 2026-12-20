@@ -1,5 +1,5 @@
 import { useEffect, useRef, useState } from 'react';
-import { StyleSheet, Text, useWindowDimensions, View } from 'react-native';
+import { Share,StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { useKeepAwake } from 'expo-keep-awake';
 import * as Network from 'expo-network';
 import { useI18n } from '../i18n';
@@ -62,7 +62,7 @@ export function Lobby({ room }: { room: RoomStore }) {
   if (!lobby) return null;
   const errors = validateMix(lobby.mix, lobby.players.length);
   const total = SLOTS.reduce((sum, s) => sum + lobby.mix[s], 0);
-  const showQr = room.isHost && !!ip && ip !== '0.0.0.0';
+  const showQr = !room.invite && room.isHost && !!ip && ip !== '0.0.0.0';
   const symbols = settings.colorBlind ? symbolMap(lobby.players.map((p) => p.id)) : null;
   const sym = (id: string) => (symbols ? `${symbols[id]} ` : '');
 
@@ -73,8 +73,11 @@ export function Lobby({ room }: { room: RoomStore }) {
   };
 
   const playerName = (p: (typeof lobby.players)[number]) => (
-    <Text key={p.id} numberOfLines={1} style={[styles.player, !showQr && styles.halfName, { color: p.id === room.you ? c.gold : c.text, fontSize: 14 * scale }]}>
-      {p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{sym(p.id)}{p.name}
+    <Text onPress={p.bot||p.id===room.you?undefined:()=>{
+        const names=settings.friends??[];
+        update({friends:names.includes(p.name)?names.filter(n=>n!==p.name):[p.name,...names].slice(0,100)});
+      }} key={p.id} numberOfLines={1} style={[styles.player, !showQr && styles.halfName, { color: p.id === room.you ? c.gold : c.text, fontSize: 14 * scale }]}>
+      {settings.friends?.includes(p.name)?'★ ':''}{p.isHost ? '♛ ' : p.bot ? '⚙ ' : '• '}{sym(p.id)}{p.name}
     </Text>
   );
 
@@ -96,6 +99,7 @@ export function Lobby({ room }: { room: RoomStore }) {
         <FitScroll key={tab} contentStyle={styles.body}>
           {tab === 'players' && (
             <>
+              {room.invite && <Button small label={'↗ '+room.invite} onPress={()=>{void Share.share({message:room.invite!}).catch(()=>{})}}/>}
               {showQr ? (
                 // QR kod tam ortada; isimler iki yanında.
                 <View style={styles.columns}>

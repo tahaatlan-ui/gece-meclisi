@@ -408,13 +408,19 @@ export const house = (p: Palette, style = 0, state: HouseState = 'alive'): Part[
   const tall = style % 3 === 1 ? 0.3 : 0;
   return [
     ...settle(style),
+    // Dört cephe ve üç farklı çatı profili. Kapı ve pencere konumları sabit.
+    ...(style%4===0 ? [-1,1].map(x=>box([.18,2.06,.18],[x*1.02,1.05,.88],'#745441')) :
+      style%4===1 ? [box([1.36,.1,.56],[-.18,1.31,1.11],roofColor,[.16,0,0]),box([1.4,.09,.09],[-.18,1.26,1.4],'#ba864d')] :
+      style%4===2 ? [-1,1].map(x=>box([.28,1.05,.28],[x*.99,.57,.89],'#73665b',[0,0,x*.13])) :
+      [box([1.56,.1,.34],[0,1.7,1.16],'#5b3927'),...[-.7,-.47,.47,.7].map(x=>box([.055,.36,.06],[x,1.87,1.3],'#9f714a'))]),
+    ...(open ? [box([.68,.1,.08],[.55,1,1.01],'#5b4436',[0,0,.42]),box([.72,.11,.08],[.54,.92,1.02],'#6d5040',[0,0,-.37])] : []),
     box([2.2, 0.34, 1.9], [0, 0.17, 0], '#8b7a70'), ...rocks(2.3, 2),
     box([1.9, 1.2 + tall, 1.65], [0, 0.94 + tall / 2, 0], wood),
     ...planks(1.9, 1.2 + tall, 0.94 + tall / 2, 0.84, wood),
     ...[[-0.96, 0.84], [0.96, 0.84], [0.96, -0.84]].map(([x, z]) => box([0.15, 1.3 + tall, 0.15], [x, 0.96 + tall / 2, z], '#59321f')),
     box([2.04, 0.11, 1.78], [0, 1.53 + tall, 0], '#59321f'),
     // Ana çatı (mahya sağdan sola) ve kapının üstünde öne bakan ikinci çatı.
-    ...roof({ z: 0, y: 1.55 + tall, half: 1.34, rise: 1.45, length: 2.25, color: roofColor, turn: true, wall: wood }),
+    ...roof({ z: 0, y: 1.55 + tall, half: 1.34, rise: 1.31+.14*Math.floor(style/4), length: 2.25, color: roofColor, turn: true, wall: wood }),
     ...roof({ x: -0.22, z: 0.55, y: 1.5 + tall, half: 0.92, rise: 1.2, length: 1.35, color: roofColor, wall: wood }),
     ...litWindow(-0.22, 1.98 + tall, 1.2, 0.34, 0.34, win),
     // Kapı, basamaklar, sundurma direkleri
@@ -738,3 +744,4 @@ export const grave = (): Part[] => once('grave', () => [
   cyl(0.26, 0.18, [0, 0.75, -0.15], '#b4b1ab', 12, [Math.PI / 2, 0, 0]), box([0.07, 0.32, 0.03], [0, 0.55, -0.045], '#6d6a66'), box([0.24, 0.07, 0.03], [0, 0.6, -0.045], '#6d6a66'),
   ...flowers(0, 0.16, 0.5),
 ]);
+

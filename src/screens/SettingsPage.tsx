@@ -7,10 +7,13 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
   const { t, setLang, lang } = useI18n();
   const { settings, update } = useSettings();
   const words = {
-    tr:['Hava','Açık','Yağmur','Kar','Sonbahar','Bas konuş','Türkçe anlatıcı','Android · Ses aynı Wi-Fi ağında şifresiz iletilir. Yalnızca güvendiğin ağlarda kullan.'],
-    en:['Weather','Clear','Rain','Snow','Autumn','Push to talk','Turkish narrator','Android · Voice is unencrypted on local Wi-Fi. Use only on trusted networks.'],
-    es:['Clima','Despejado','Lluvia','Nieve','Otoño','Pulsar y hablar','Narrador turco','Android · Voz sin cifrar en Wi-Fi local. Usa solo redes de confianza.'],
+    tr:['Hava','Açık','Yağmur','Kar','Sonbahar','Bas konuş','Türkçe anlatıcı','Ses aynı Wi-Fi yerel odalarında şifresiz iletilir. Yalnızca güvendiğin ağlarda kullan.'],
+    en:['Weather','Clear','Rain','Snow','Autumn','Push to talk','Turkish narrator','Voice is unencrypted on local Wi-Fi. Use only on trusted networks.'],
+    es:['Clima','Despejado','Lluvia','Nieve','Otoño','Pulsar y hablar','Narrador turco','Voz sin cifrar en Wi-Fi local. Usa solo redes de confianza.'],
   }[lang];
+  const levels=['auto','low','medium','high','ultra'] as const;
+  const i=levels.indexOf(settings.quality);
+  const labels={tr:['Otomatik','Düşük','Orta','Yüksek','Ultra','Pil tasarrufu'],en:['Auto','Low','Medium','High','Ultra','Battery saver'],es:['Auto','Baja','Media','Alta','Ultra','Ahorro de batería']}[lang];
   const toggle = (on: boolean) => (on ? t.settings.on : t.settings.off);
   return (
     <>
@@ -31,8 +34,9 @@ export function SettingsPage({ onBack }: { onBack: () => void }) {
             onPress={() => update({ music: !settings.music })} />
           <Button small selected={settings.tips} label={`${t.settings.tips}: ${toggle(settings.tips)}`}
             onPress={() => update({ tips: !settings.tips })} />
-          <Button small label={`${t.settings.quality}: ${t.settings.qualities[settings.quality]}`}
-            onPress={() => update({ quality: settings.quality === 'low' ? 'high' : 'low' })} />
+          <Button small label={`${t.settings.quality}: ${labels[i]}`}
+            onPress={() => update({ quality: levels[(i+1)%levels.length] })} />
+          <Button small label={labels[5]+' · '+toggle(!!settings.battery)} onPress={()=>update({battery:!settings.battery})}/>
           <Button small selected={settings.textures} label={`${t.settings.textures}: ${toggle(settings.textures)}`}
             onPress={() => update({ textures: !settings.textures })} />
           <Button small selected={settings.animatedMenu} label={`${t.settings.animated}: ${toggle(settings.animatedMenu)}`}

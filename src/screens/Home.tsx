@@ -9,6 +9,7 @@ interface Props {
   name: string;
   onName: (name: string) => void;
   onCreate: () => void;
+  onOnline:()=>void;
   onJoin: () => void;
   onGuide: () => void;
   onSettings: () => void;
@@ -38,7 +39,7 @@ function Entry({ title, hint, onPress, disabled, primary }: {
   );
 }
 
-export function Home({ name, onName, onCreate, onJoin, onGuide, onSettings, onStats, resume, onResume, error, busy }: Props) {
+export function Home({ name, onName, onCreate, onJoin, onOnline, onGuide, onSettings, onStats, resume, onResume, error, busy }: Props) {
   const { t } = useI18n();
   const c = useTheme();
   const disabled = busy || !name.trim();
@@ -54,6 +55,7 @@ export function Home({ name, onName, onCreate, onJoin, onGuide, onSettings, onSt
       <Field value={name} onChangeText={onName} placeholder={t.ui.nickname} maxLength={NAME_LIMIT} />
       {resume && <Entry primary title={`${t.menu.resume} (${resume})`} hint={t.menu.resumeHint} onPress={onResume} disabled={busy} />}
       <Entry primary={!resume} title={t.menu.create} hint={t.menu.createHint} onPress={onCreate} disabled={disabled} />
+      <Entry title="Online" hint="WSS · Android / iOS" onPress={onOnline} disabled={disabled} />
       <Entry title={t.menu.join} hint={t.menu.joinHint} onPress={onJoin} disabled={disabled} />
       <View style={styles.links}>
         {([[t.menu.guide, onGuide], [t.menu.stats, onStats], [t.menu.settings, onSettings]] as const).map(([label, press]) => (

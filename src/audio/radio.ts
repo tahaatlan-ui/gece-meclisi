@@ -2,6 +2,8 @@ import { requireOptionalNativeModule, type NativeModule } from 'expo';
 import type { Voice } from '../net/protocol';
 
 interface Radio extends NativeModule<{ frame:(event:{pcm:string;epoch:number})=>void }> {
+  permission?():Promise<boolean>;
+  thermal?():number;
   begin(epoch:number):boolean;
   end():void;
   play(pcm:string):void;

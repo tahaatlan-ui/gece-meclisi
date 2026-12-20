@@ -20,7 +20,9 @@ export interface Settings {
   /** Yüzey dokuları; eski telefonlarda kapatılabilir. */
   textures: boolean;
   /** Çizim hızı: düşük (30 kare, az yorar) ya da yüksek (60 kare). */
-  quality: 'low' | 'high';
+  quality: 'auto'|'low'|'medium'|'high'|'ultra';
+  battery?:boolean;
+  friends?:string[];
   /** "Nasıl oynanır" bir kez gösterildi. */
   seenTutorial: boolean;
   name: string;
@@ -32,7 +34,7 @@ export interface Settings {
   vibrate: boolean;
 }
 
-const DEFAULTS: Settings = { lang: null, weather: 0, narration: false, voice: false, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'low', seenTutorial: false, name: '', look: '', bigText: false, colorBlind: false, vibrate: false };
+const DEFAULTS: Settings = { lang: null, weather: 0, narration: false, voice: false, sound: true, animatedMenu: true, tips: true, music: true, textures: true, quality: 'auto', seenTutorial: false, name: '', look: '', bigText: false, colorBlind: false, vibrate: false };
 const file = () => new File(Paths.document, 'settings.json');
 
 interface Store {

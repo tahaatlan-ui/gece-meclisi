@@ -1,1 +1,1 @@
-{"platforms":["android"],"android":{"modules":["com.gecemeclisi.radio.VillageRadioModule"]}}
+{"platforms":["android","apple"],"apple":{"modules":["VillageRadioModule"]},"android":{"modules":["com.gecemeclisi.radio.VillageRadioModule"]}}

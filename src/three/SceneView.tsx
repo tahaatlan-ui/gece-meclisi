@@ -1,3 +1,4 @@
+import {radio} from '../audio/radio';
 import { memo, useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { AppState, StyleSheet, View } from 'react-native';
 import { useSettings } from '../store/settings';
@@ -162,6 +163,7 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
       playing.current = clip;
       elapsed.current = 0;
     }
+    uniforms.uTime.value=now/1000;
     elapsed.current += delta;
     const f = frame(elapsed.current);
     for (const r of f.rigs) {
@@ -208,23 +210,37 @@ function Stage({ frame, clip, night = 0, inset = 0, layers }: SceneProps & { lay
   );
 }
 
-/** Çizim hızı: düşükte kareler arası beklenir (30 kare), yüksekte ekranın hızında (60). */
-const QUALITY = { low: { gap: 1000/30 }, high: { gap: 1000/60 } };
+/** Çizim hızı: moda göre üst sınır, ısı ve yük durumuna göre ek kısıtlama. */
+const QUALITY={low:24,medium:30,high:45,ultra:60,auto:60};
+
 
 /**
  * Çizimi kendisi sürer: kareler arasında bekler (telefon dinlenir), uygulama arka plana
  * ya da bildirim çekmecesine geçince durur. Böylece sistem menüleri takılmaz.
  */
-function Pace({ gap }: { gap: number }) {
+function Pace({ gap:base, auto }: { gap: number; auto:boolean }) {
   const advance = useThree((s) => s.advance);
   const setFrameloop = useThree((s) => s.setFrameloop);
   useEffect(() => {
     setFrameloop('never');
     let raf = 0, next = 0, active = false;
+    let gap=base, sample=0, count=0, slow=0, fast=0, cap=60;
     const loop = (now: number) => {
       if (!active) return;
       raf = requestAnimationFrame(loop);
       if (now+.8 < next) return;
+      if(!sample)sample=now;
+      if(now-sample>=3000){
+        const fps=count*1000/(now-sample);
+        slow=fps<800/gap ? slow+1 : 0;
+        fast=fps>940/gap ? fast+1 : 0;
+        if(auto && slow>=2){cap=cap>45?45:cap>30?30:24;slow=0;}
+        if(auto && fast>=5){cap=cap<30?30:cap<45?45:60;fast=0;}
+        const heat=radio?.thermal?.()??0;
+        gap=Math.max(base,1000/cap,heat>=3?50:heat>=2?33.33:0);
+        sample=now;count=0;
+      }
+      count++;
       // Geç kalınan kareleri peş peşe çizme.
       next = next===0 || now-next>=gap ? now+gap : next+gap;
       advance(now / 1000);
@@ -233,23 +249,24 @@ function Pace({ gap }: { gap: number }) {
       if(enabled===active)return;
       active=enabled;
       cancelAnimationFrame(raf);
-      next=0;
+      next=sample=count=0;
       if(active)raf=requestAnimationFrame(loop);
     };
     const sub=AppState.addEventListener('change',state=>change(state==='active'));
     change(AppState.currentState==='active');
     return ()=>{change(false);sub.remove();};
-  }, [gap,advance,setFrameloop]);
+  }, [base,auto,advance,setFrameloop]);
   return null;
 }
 
 export function SceneView(props: SceneProps) {
   const { settings } = useSettings();
-  const quality = QUALITY[settings.quality] ?? QUALITY.low;
+  const quality = {gap:1000/(settings.battery?20:QUALITY[settings.quality]??30)};
+  uniforms.uRain.value=settings.weather===1 && props.clip.startsWith('village') && !settings.battery?1:0;
   return (
     <View style={StyleSheet.absoluteFill} pointerEvents="none">
       <Canvas orthographic flat camera={{ near: 20, far: 170 }}>
-        <Pace gap={props.clip==='menu' ? Math.max(quality.gap,1000/30) : quality.gap} />
+        <Pace auto={settings.quality==='auto'} gap={props.clip==='menu' ? Math.max(quality.gap,1000/30) : quality.gap} />
         <World {...props} />
       </Canvas>
     </View>

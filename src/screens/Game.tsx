@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Image, StyleSheet, Text, useWindowDimensions, View } from 'react-native';
 import { Radio } from '../ui/Radio';
+import { NightSky } from '../ui/NightSky';
 import { Weather } from '../ui/Weather';
 import { useKeepAwake } from 'expo-keep-awake';
 import { play } from '../audio/sounds';
@@ -136,8 +137,23 @@ export function Game({ room }: { room: RoomStore }) {
   });
 
   // Gece sahneleri hep gece, idam hep gündüz ışığında; köy aşamaya göre kararır ve aydınlanır.
+  const [lift,setLift]=useState(0);
+  useEffect(()=>{
+    setLift(0);
+    if(!commute||!nightTime||!inVillage||settings.battery)return;
+    const start=performance.now();
+    const id=setInterval(()=>{
+      const k=(performance.now()-start)/3000;
+      setLift(k<1?Math.sin(Math.PI*k)**2:0);
+      if(k>=1)clearInterval(id);
+    },40);
+    return ()=>clearInterval(id);
+  },[commute,nightTime,inVillage,settings.battery,villageClip]);
+  const ruins=useRef({id:g.matchId,days:{} as Record<string,number>});
+  if(ruins.current.id!==g.matchId)ruins.current={id:g.matchId,days:{}};
+  for(const p of players)if(!p.alive)ruins.current.days[p.id]??=g.day;
   const village = (time: number) => villageFrame({
-    players, left: 146, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
+    players,lift, day:g.day,abandoned:ruins.current.days,left: 146, you: g.you.id, night: nightTime, blasts: blastsNow, fallen: g.fallen, lampsOff: g.lamps,
     selected: g.phase === 'day' ? null : g.action?.chosen ?? null, commute,
   }, time);
   const night_ = (time: number) => replayFrame({ players: g.players, you: g.you.id, night: true, selected: null }, g.replay, time);
@@ -343,7 +359,8 @@ export function Game({ room }: { room: RoomStore }) {
     <View style={styles.fill}
       onLayout={(e: { nativeEvent: { layout: { width: number; height: number } } }) => setSize(e.nativeEvent.layout)}>
       {!event && <>
-      {inVillage && settings.weather>0 && <Weather mode={settings.weather} night={nightTime} low={settings.quality==='low'} />}
+      {inVillage && nightTime && !settings.weather && !settings.battery && <NightSky/>}
+      {inVillage && settings.weather>0 && <Weather mode={settings.weather} night={nightTime} low={!!settings.battery||settings.quality==='low'} />}
       {inVillage && (
         <HouseLabels frame={village(0)} size={size} inset={villageInset} names={names}
           targets={tappable} chosen={g.action?.chosen} onPick={tappable.length ? pick : undefined} />

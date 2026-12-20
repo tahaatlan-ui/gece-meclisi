@@ -5,6 +5,18 @@ import type { GameView } from '../game/engine';
 import type { StoryEntry } from '../game/story';
 import { play } from '../audio/sounds';
 
+function Jester({name}:{name:string}){
+  const v=useRef(new Animated.Value(0)).current;
+  useEffect(()=>{
+    const a=Animated.timing(v,{toValue:1,duration:1550,useNativeDriver:true});
+    a.start();return ()=>a.stop();
+  },[v]);
+  return <Animated.Text style={[styles.line,{color:'#ffce65',transform:[
+    {rotate:v.interpolate({inputRange:[0,.35,.68,1],outputRange:['-14deg','11deg','-6deg','0deg']})},
+    {scale:v.interpolate({inputRange:[0,.45,1],outputRange:[.4,1.32,1]})}
+  ]}]}>✦ 🃏 {name} ✦</Animated.Text>;
+}
+
 /** Saniyede kayan nokta sayısı. */
 const SPEED = 45;
 
@@ -135,6 +147,7 @@ export function Credits({ index,seek,running,run,onVote, game, isHost, onLobby, 
         onScrollBeginDrag={() => { auto.current = false; }}
         onScroll={(e: { nativeEvent: { contentOffset: { y: number } } }) => { if (!auto.current) offset.current = e.nativeEvent.contentOffset.y; }}>
       <View style={[styles.roll, { paddingTop: height }]} onLayout={(e: { nativeEvent: { layout: { height: number } } }) => setLength(e.nativeEvent.layout.height)}>
+        {game.players.filter(p=>p.role==='soytari'&&game.winnerIds.includes(p.id)).map(p=><Jester key={p.id} name={p.name}/>)}
         {game.winner && <Text style={styles.title}>{t.game.win[game.winner]}</Text>}
         {game.winnerIds.length > 0 && <Text style={styles.line}>{t.game.winners}: {game.winnerIds.map(name).join(', ')}</Text>}
 

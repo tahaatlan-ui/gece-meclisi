@@ -1,12 +1,15 @@
 import { useState } from 'react';
 import { useI18n } from '../i18n';
-import { ACHIEVEMENTS, progress } from '../game/stats';
+import {useSettings} from "../store/settings";
+import { season,ACHIEVEMENTS, progress } from '../game/stats';
 import { ROLES, type RoleId } from '../game/roles';
 import { useStats } from '../store/stats';
 import { Button, Card, Label, Row, Title } from '../ui/components';
 
 export function StatsPage({ onBack }: { onBack: () => void }) {
   const { t, lang } = useI18n();
+  const {settings,update}=useSettings();
+  const friends=settings.friends??[],id=season(Date.now());
   const { stats, reset } = useStats();
   const [sure, setSure] = useState(false);
   const { xp, level, prestige, daily } = progress(stats, Date.now());
@@ -20,7 +23,13 @@ export function StatsPage({ onBack }: { onBack: () => void }) {
   const earned = ACHIEVEMENTS.filter((id) => stats.achievements[id]).length;
   return (
     <>
-      <Title>{t.menu.stats}</Title>
+      <Title>{settings.name} · {t.menu.stats}</Title>
+      <Card>
+        <Label bold>{earned>=12?'🥇':earned>=6?'🥈':earned?'🥉':'☆'} {earned}/{ACHIEVEMENTS.length}</Label>
+        {Object.entries({[id]:{played:0,won:0,xp:0},...stats.seasons}).sort(([a],[b])=>b.localeCompare(a)).map(([k,s])=><Label key={k}>{k} · 🏆 {s.won}/{s.played} · {s.xp} XP</Label>)}
+        <Label>{{tr:'Arkadaşlar · Lobide isme dokunarak ekle',en:'Friends · Tap a name in the lobby',es:'Amigos · Toca un nombre en la sala'}[lang]}</Label>
+        {friends.map(n=><Button small key={n} label={'★ '+n+' ×'} onPress={()=>update({friends:friends.filter(f=>f!==n)})}/>)}
+      </Card>
       <Button small label={t.ui.back} onPress={onBack} />
 
       <Card>

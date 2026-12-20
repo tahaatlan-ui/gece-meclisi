@@ -488,7 +488,7 @@ import { symbolMap } from '../src/game/symbols';
   const state=(i:number)=>(boxes[i].filter(m=>m.t==='game').at(-1) as Extract<HostMessage,{t:'game'}>).game;
   const pack=peers.map((_,i)=>i).filter(i=>state(i).voiceChannel==='vampire');
   const civilian=peers.findIndex((_,i)=>!pack.includes(i));
-  const frame={t:'voice' as const,channel:'vampire' as const,day:state(0).day,matchId:state(0).matchId!,pcm:'A'.repeat(854)+'=='};
+  const frame={t:'voice' as const,channel:'vampire' as const,day:state(0).day,matchId:state(0).matchId!,pcm:'A'.repeat(427)+'='};
   check(parseClientMessage(frame)?.t==='voice' && !parseClientMessage({...frame,pcm:'!'}),'Ses paketi biçimi denetlendi');
   room.receive(peers[civilian],frame);
   room.receive(peers[pack[0]],frame);
@@ -550,6 +550,9 @@ import { symbolMap } from '../src/game/symbols';
         const second=record(first.stats,end,3,'two');
         const third=record(second.stats,end,4,'three');
         const fourth=record(third.stats,end,5,'four');
+        const rollover=record(fourth.stats,end,Date.UTC(2026,6,15),'new-season');
+        const quarters=Object.values(rollover.stats.seasons??{});
+        if(quarters.length!==2||quarters[0].played!==4||quarters[1].played!==1||quarters[0].xp!==fourth.stats.xp)invalid++;
         if(second.stats.daily?.played!==2 || second.stats.xp!-first.stats.xp! !== 70 + 20*Number(end.winnerIds.includes('p0')) + 10*Number(end.you.alive) ||
           fourth.stats.xp!-third.stats.xp! !== third.stats.xp!-second.stats.xp!) invalid++;
         if (first.stats.games !== 1 || again.stats.games !== 1 || again.unlocked.length) invalid++;

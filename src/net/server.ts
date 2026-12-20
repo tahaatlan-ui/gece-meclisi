@@ -49,6 +49,7 @@ export function hostRoom({ transfer, net, port, name, onMessage, onListening, on
       socket.destroy();
     };
     room.connect(peer);
+    socket.setNoDelay?.(true);
     socket.setEncoding('utf8');
     socket.on('data', (data) => {
       try {

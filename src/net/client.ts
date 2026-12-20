@@ -51,6 +51,7 @@ export function joinRoom({ net, host, port, name, token, onMessage, onClose }: J
     else send({ t: 'ping' });
   }, PING_MS);
 
+  socket.setNoDelay?.(true);
   socket.setEncoding('utf8');
   socket.on('data', (data) => {
     seen = Date.now();

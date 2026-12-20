@@ -11,7 +11,12 @@ export type AchievementId = (typeof ACHIEVEMENTS)[number];
 
 export interface RoleTally { played: number; won: number }
 
+export function season(now:number){
+  const d=new Date(now);
+  return d.getFullYear()+' · S'+(1+Math.floor(d.getMonth()/3));
+}
 export interface Stats {
+  seasons?:Record<string,RoleTally & {xp:number}>;
   xp?: number;
   daily?: { date: string; played: number; won: number; survived: number };
   games: number;
@@ -78,9 +83,12 @@ export function record(stats: Stats, g: GameView, now: number, key: string): { s
   const d = previous.daily;
   const daily = { date:d.date, played:d.played+1, won:d.won+Number(f.won), survived:d.survived+Number(f.alive) };
   const bonus = (daily.played===2 ? 40 : 0) + (f.won && !d.won ? 30 : 0) + (f.alive && !d.survived ? 30 : 0);
+  const id=season(now),old=stats.seasons?.[id]??{played:0,won:0,xp:0};
+  const gain=30+Number(f.won)*20+Number(f.alive)*10+bonus;
   const next: Stats = {
     ...stats,
-    daily, xp: previous.xp + 30 + Number(f.won)*20 + Number(f.alive)*10 + bonus,
+    seasons:{...stats.seasons,[id]:{played:old.played+1,won:old.won+Number(f.won),xp:old.xp+gain}},
+    daily, xp: previous.xp + gain,
     games: stats.games + 1,
     wins: stats.wins + (f.won ? 1 : 0),
     survived: stats.survived + (f.alive ? 1 : 0),

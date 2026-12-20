@@ -46,3 +46,25 @@ for(let seat=0;seat<12;seat++)for(let i=0;i<=300;i++){
     (seat===0 && u<=0)||(seat===11 && u>=0))throw Error('Route '+[seat,i,u,v]);
 }
 console.log('3612 return-path pairs OK');
+
+let closest=Infinity;
+for(let i=0;i<=600;i++){
+  const points=Array.from({length:12},(_,k)=>commutePath(k,false,i/600).pos);
+  for(let j=0;j<12;j++)for(let k=0;k<j;k++){
+    closest=Math.min(closest,Math.hypot(points[j][0]-points[k][0],points[j][2]-points[k][2]));
+  }
+}
+if(!(closest>1.1))throw Error('Collision '+closest);
+console.log('Walking clearance',closest.toFixed(3));
+const cast=Array.from({length:12},(_,i)=>({id:String(i),character:DEFAULT_LOOKS[i],alive:true}));
+for(const deed of ['bite','heal','seer','inspect','trap','guard','bomb','track','watch','block','knife'] as const){
+  let keys='';
+  for(const t of [0,.8,1.8,2.15,2.71,3.3,4.15,6,8]){
+    const f=replayFrame({players:cast,you:'0',night:true,selected:null},[{t:'go',deed,house:'1'},{t:'visitor',house:'0',does:'attack'}],t);
+    const list=f.rigs.map(r=>r.key);
+    if(new Set(list).size!==list.length || (keys&&keys!==list.join()))throw Error('Rig topology '+deed);
+    keys=list.join();
+    if(f.rigs.some(r=>r.pos.some(x=>!Number.isFinite(x))))throw Error(deed);
+  }
+}
+console.log('11 night action sequences OK');

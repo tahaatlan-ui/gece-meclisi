@@ -1,5 +1,6 @@
 // react-native-tcp-socket ile Node'un "net" modülünün ortak alt kümesi.
 export interface Sock {
+  setNoDelay?(on:boolean):unknown;
   write(data: string): unknown;
   end(): unknown;
   destroy(): unknown;

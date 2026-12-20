@@ -1,0 +1,1 @@
+{"private":true,"type":"module","scripts":{"start":"tsx start.ts","test":"tsx test.ts"},"dependencies":{"tsx":"^4.20.0","ws":"^8.18.3"},"devDependencies":{"@types/ws":"^8.18.1","@types/node":"^24.0.0"}}
