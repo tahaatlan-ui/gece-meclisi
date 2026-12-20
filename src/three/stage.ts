@@ -243,6 +243,8 @@ const SEATS = [0, 6, 3, 9, 1, 7, 4, 10, 2, 8, 5, 11];
 const angle = (k: number) => (k / LOTS) * Math.PI * 2 + Math.PI / LOTS;
 
 export function gatherSpot(k: number): Vec3 {
+  if (k===0 || k===11) return at(k===0 ? 1.04 : -1.04, -.48);
+  if (k===1 || k===10) return at(k===1 ? 2.65 : -2.65, -.91);
   const fire = toUV(PLAZA[0], PLAZA[2]);
   return at(fire[0] + Math.sin(angle(k)) * RING_U, fire[1] + Math.cos(angle(k)) * RING_V);
 }
@@ -269,29 +271,32 @@ const COMMUTE = 3;
 /** Meclis binasının zemindeki izi (ekran yönünde, kenarlardan pay bırakılmış). */
 const HALL_UV = toUV(HALL[0], HALL[2]);
 const HALL_BOX = { u0: HALL_UV[0] - 2.9, u1: HALL_UV[0] + 2.9, v0: HALL_UV[1] - 2.2, v1: HALL_UV[1] + 2.3 };
-const hitsHall = (a: Vec3, b: Vec3): boolean => {
-  const [au, av] = toUV(a[0], a[2]), [bu, bv] = toUV(b[0], b[2]);
-  for (let i = 1; i < 24; i++) {
-    const k = i / 24, u = au + (bu - au) * k, v = av + (bv - av) * k;
-    if (u > HALL_BOX.u0 && u < HALL_BOX.u1 && v > HALL_BOX.v0 && v < HALL_BOX.v1) return true;
+// Üstteki iki kapıdan merdivenlerin önüne, meclisin iki yanından in.
+function lane(door:Vec3,end:Vec3,side:number):Vec3[]{
+  let pts=[door,at(3.34*side,5.48),at(3.39*side,4.54),at(3.39*side,.39),at(3.17*side,-.41),end];
+  for(let pass=0;pass<2;pass++){
+    const out=[door];
+    for(let j=1;j<pts.length;j++)out.push(mix(pts[j-1],pts[j],.25),mix(pts[j-1],pts[j],.75));
+    pts=[...out,end];
   }
-  return false;
-};
-/** a'dan b'ye giden yol meclis binasının içinden geçmesin: sol taraftakiler binanın solundan, sağdakiler sağından dolanır. */
-function aroundHall(a: Vec3, b: Vec3): Vec3[] {
-  if (!hitsHall(a, b)) return [a, b];
-  const [au] = toUV(a[0], a[2]);
-  const side = au < HALL_UV[0] ? -1 : 1;
-  const u = side < 0 ? HALL_BOX.u0 - 0.5 : HALL_BOX.u1 + 0.5;
-  const top = at(u, HALL_BOX.v1 + 0.5), bottom = at(u, HALL_BOX.v0 - 0.5);
-  // Yukarıdan gelen (v büyük) üst köşeden girer, aşağıdan gelen alt köşeden.
-  const [, av] = toUV(a[0], a[2]);
-  const first = av > HALL_UV[1] ? top : bottom, second = av > HALL_UV[1] ? bottom : top;
-  for (const route of [[first], [first, second]]) {
-    const pts = [a, ...route, b];
-    if (pts.slice(1).every((q, i) => !hitsHall(pts[i], q))) return pts;
-  }
-  return [a, first, second, b];
+  return pts;
+}
+const lanes=Array.from({length:LOTS},(_,k)=>{
+  const door=lot(k).door, end=gatherSpot(k);
+  return k===0 || k===11 ? lane(door,end,k===0?1:-1) : [door,end];
+});
+export function commutePath(k:number,night:boolean,u:number){
+  const walk=along(lanes[k],night?1-u:u);
+  if(night)walk.rotY+=Math.PI;
+  return walk;
+}
+function aroundHall(a:Vec3,b:Vec3):Vec3[]{
+  const [au,av]=toUV(a[0],a[2]),[,bv]=toUV(b[0],b[2]);
+  if(av<bv)return aroundHall(b,a).reverse();
+  if(av>HALL_BOX.v1 && Math.abs(au)<3.5)return lane(a,b,au<0?-1:1);
+  if(av>HALL_BOX.v0 && Math.abs(au)>HALL_BOX.u1 && bv<HALL_BOX.v0)
+    return [a,at(Math.sign(au)*3.35,-.45),b];
+  return [a,b];
 }
 /** Kırık çizgi üzerinde 0..1 konumu; yürüyüş yönü ile birlikte. */
 function along(points: Vec3[], k: number): { pos: Vec3; rotY: number } {
@@ -351,7 +356,10 @@ function network(): (p: Point) => number {
   doors.forEach((door, i) => {
     // Evden meydana hafif kıvrılan yol.
     const mid: Point = [(door[0] + plaza[0]) / 2 + (noise(i, 1) - 0.5) * 1.2, (door[1] + plaza[1]) / 2 + (noise(i, 2) - 0.5) * 1.2];
-    roads.push(...curve(door, door, mid, plaza), ...curve(door, mid, plaza, plaza));
+    if(i===0 || i===11){
+      const path=[...lanes[i].map(flat2),plaza];
+      for(let j=1;j<path.length;j++)roads.push([path[j-1],path[j]]);
+    }else roads.push(...curve(door, door, mid, plaza), ...curve(door, mid, plaza, plaza));
     // Kapıdan kapıya yuvarlak halka.
     roads.push(...curve(doors[(i + LOTS - 1) % LOTS], door, doors[(i + 1) % LOTS], doors[(i + 2) % LOTS]));
   });
@@ -712,8 +720,7 @@ export function villageFrame(input: VillageInput, t: number): Frame {
     let pose: Pose = { legL: 0, legR: 0, armL: Math.sin(t * 1.4 + i) * 0.07, armR: -Math.sin(t * 1.4 + i) * 0.07 };
     if (commuting) {
       const k = smooth(t / COMMUTE);
-      const [from, to] = input.night ? [gather, s.door] : [s.door, gather];
-      const walk = along(aroundHall(from, to), k);
+      const walk = commutePath(SEATS[i],input.night,k);
       pos = [...walk.pos] as Vec3;
       // Yola çıkarken ve varırken adımlar kısalır.
       const gait = Math.min(1, Math.sin(Math.PI * (t / COMMUTE)) * 2.5);

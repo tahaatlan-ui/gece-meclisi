@@ -1,4 +1,4 @@
-import { villageFrame, replayFrame, gallowsFrame, menuFrame, project, view } from '../src/three/stage';
+import { villageFrame, replayFrame, gallowsFrame, menuFrame, commutePath, project, view } from '../src/three/stage';
 import { DEFAULT_LOOKS } from '../src/game/characters';
 let n=0;
 for(const count of [5,8,12]){
@@ -38,3 +38,11 @@ for(const night of [true,false]){
 const menu=menuFrame(3);
 if(new Set(menu.rigs.map(r=>r.key)).size!==menu.rigs.length)throw Error('Duplicate menu rigs');
 console.log('96 house anchors OK');
+
+for(let seat=0;seat<12;seat++)for(let i=0;i<=300;i++){
+  const a=commutePath(seat,false,i/300).pos,b=commutePath(seat,true,1-i/300).pos;
+  const u=(a[0]-a[2])*Math.SQRT1_2,v=-(a[0]+a[2])*Math.SQRT1_2;
+  if(Math.hypot(a[0]-b[0],a[2]-b[2])>1e-6 || (Math.abs(u)<2.9 && v>.4 && v<4.9) ||
+    (seat===0 && u<=0)||(seat===11 && u>=0))throw Error('Route '+[seat,i,u,v]);
+}
+console.log('3612 return-path pairs OK');
